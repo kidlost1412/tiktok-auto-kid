@@ -2594,7 +2594,7 @@ function hcVe() {
     dong = {cat: 'Máy đang cắt cảnh…', hoc: 'Antigravity đang xem video và điền phiếu…', ghi: 'Đang ghi kết quả…'}[j.giai_doan] || 'Đang chuẩn bị…';
     pc = j.tong ? Math.round(100 * j.xong / j.tong) : 0;
     if (j.tong) {
-      phu = `Đã học ${j.xong}/${j.tong} video`;
+      phu = `Lần này: ${j.xong}/${j.tong} video`;           // chỉ đếm video còn thiếu; video đã học từ trước được giữ, không học lại
       if (j.hien_tai) phu += ' · đang xem: ' + (j.hien_tai.length > 70 ? j.hien_tai.slice(0, 70) + '…' : j.hien_tai);
       const m = (h.models || []).find(x => x.v === j.model); if (m) phu += ' · model ' + m.t.replace(/\s*\(mặc định\)/, '');
       if (j.xong >= 1 && j.tong > j.xong && j.bat_dau) {      // ước lượng thô, chỉ khi đã xong ít nhất 1 video
@@ -2621,8 +2621,9 @@ function hcVe() {
     dong = v3 ? (chuaV3 > 0 ? `Còn ${chuaV3} video chưa có phiếu kiểu mới.` : `Kho đã học đủ phiếu kiểu mới: ${k3} video · ${t.canh_tong} cảnh.`)
       : cl > 0 ? `Còn ${cl} video chưa học.` : `Kho đã học đủ: ${t.kieu1 + t.kieu2 + k3} video · ${t.canh_tong} cảnh.`;
     if (nc > 0 && (v3 || t.kieu1 > 0)) {                       // kho toàn kiểu 2 cũng nâng cấp được (trước đây chỉ hiện khi còn kiểu 1)
-      lai = true; $('#btnHcLai').textContent = v3 ? `Học lại bằng phiếu kiểu mới (${nc} video)` : `Học lại kiểu mới (${t.kieu1} video)`;
-      $('#hcLaiGhiChu').textContent = v3 ? 'Mô tả kiểu cũ vẫn giữ nguyên trong thư mục kho (tắt "Phiếu kiểu mới" là dùng lại được); máy chỉ học các video chưa có phiếu kiểu mới.'
+      // kiểu 3: máy học MỌI video chưa có phiếu kiểu 3 (chưa học + kiểu cũ), nên số trên nút phải là chuaV3, không phải nc
+      lai = true; $('#btnHcLai').textContent = v3 ? `Học bằng phiếu kiểu mới (${chuaV3} video)` : `Học lại kiểu mới (${t.kieu1} video)`;
+      $('#hcLaiGhiChu').textContent = v3 ? `${chuaV3} video = ${cl} chưa học + ${nc} đã học kiểu cũ. ${k3} video đã có phiếu kiểu mới được giữ, không học lại. Mô tả kiểu cũ vẫn nằm nguyên trong thư mục kho (tắt "Phiếu kiểu mới" là dùng lại được).`
         : 'Bản mô tả cũ được cất trong thư mục sao lưu, kho vẫn dùng bình thường trong lúc học lại.';
     }
   }

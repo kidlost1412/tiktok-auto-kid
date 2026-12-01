@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCompareVersions(t *testing.T) {
@@ -318,6 +319,43 @@ func TestSHA256Mismatch(t *testing.T) {
 	}
 	if _, err := ParseSHA256File([]byte("không có mã")); err == nil {
 		t.Error("file .sha256 rác phải lỗi")
+	}
+}
+
+func TestDownloadRetriesGitHub5xx(t *testing.T) {
+	body := []byte("zip-giả")
+	sum := sha256.Sum256(body)
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/s.sha256":
+			hits++
+			if hits <= 2 { // GitHub chập chờn: 2 lần 500 rồi mới được
+				http.Error(w, "boom", http.StatusInternalServerError)
+				return
+			}
+			w.Write([]byte(hex.EncodeToString(sum[:]) + "\n"))
+		case "/z.zip":
+			w.Write(body)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	oldHost, oldDelay := allowedDownloadHost, retryDelay
+	allowedDownloadHost, retryDelay = func(string) bool { return true }, time.Millisecond
+	defer func() { allowedDownloadHost, retryDelay = oldHost, oldDelay }()
+
+	rel := &ReleaseInfo{Version: "1.1.0", ZipName: "tiktok-auto-kid-1.1.0.zip", ZipURL: srv.URL + "/z.zip", SHAURL: srv.URL + "/s.sha256"}
+	if _, err := DownloadRelease(context.Background(), rel, t.TempDir(), srv.Client(), nil); err != nil {
+		t.Fatalf("500 tạm thời phải được thử lại: %v", err)
+	}
+	if hits != 3 {
+		t.Fatalf("muốn 3 lần gọi, được %d", hits)
+	}
+	rel.ZipURL = srv.URL + "/khong-co.zip" // 404 thì không thử lại
+	if _, err := DownloadRelease(context.Background(), rel, t.TempDir(), srv.Client(), nil); err == nil || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("404 phải báo lỗi ngay, got %v", err)
 	}
 }
 

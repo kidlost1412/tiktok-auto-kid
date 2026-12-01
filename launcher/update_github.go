@@ -230,6 +230,9 @@ func (u *UpdateChecker) Check(force bool) (*checkCache, error) {
 
 var errNotConfigured = errors.New("chưa cấu hình kho cập nhật (UPDATE_REPO)")
 
+// retryDelay: chờ trước lần thử lại đầu (sau đó gấp đôi: 2s, 4s, 8s). Test đặt nhỏ lại.
+var retryDelay = 2 * time.Second
+
 // DownloadRelease tải zip + sha256 vào dir, kiểm tra mã. Trả đường dẫn zip đã xác minh.
 // Sai mã => xoá file và trả lỗi.
 func DownloadRelease(ctx context.Context, rel *ReleaseInfo, dir string, hc *http.Client, progress func(done, total int64)) (string, error) {
@@ -242,18 +245,34 @@ func DownloadRelease(ctx context.Context, rel *ReleaseInfo, dir string, hc *http
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
+	// GitHub thỉnh thoảng trả 500/502/503 cho link tải release (lỗi phía họ, thử lại là được) → thử tối đa 4 lần.
 	get := func(u string) (*http.Response, error) {
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-		req.Header.Set("User-Agent", "TikTokAutoKid-Updater")
-		resp, err := hc.Do(req)
-		if err != nil {
-			return nil, err
-		}
-		if resp.StatusCode != http.StatusOK {
+		var last error
+		for i := 0; i < 4; i++ {
+			if i > 0 {
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-time.After(retryDelay * time.Duration(1<<(i-1))):
+				}
+			}
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+			req.Header.Set("User-Agent", "TikTokAutoKid-Updater")
+			resp, err := hc.Do(req)
+			if err != nil {
+				last = err
+				continue
+			}
+			if resp.StatusCode == http.StatusOK {
+				return resp, nil
+			}
 			resp.Body.Close()
-			return nil, fmt.Errorf("tải %s lỗi HTTP %d", u, resp.StatusCode)
+			last = fmt.Errorf("tải %s lỗi HTTP %d", u, resp.StatusCode)
+			if resp.StatusCode < 500 {
+				return nil, last
+			}
 		}
-		return resp, nil
+		return nil, last
 	}
 	resp, err := get(rel.SHAURL)
 	if err != nil {
