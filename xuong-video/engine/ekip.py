@@ -185,10 +185,10 @@ def anh_han_muc(eleven=True):
     except Exception:
         pass
     try:
-        if os.environ.get("XUONG_AI") == "agy":
-            import hoc_canh as _hc
-            a = _hc.trang_thai_agy_day_du(nho=False) or {}
-            out["agy"] = {"h5": pct(a.get("gemini_5h")), "tuan": pct(a.get("gemini_tuan"))}
+        if os.environ.get("XUONG_AI") == "agy" or (CFG.get("giam_khao") or {}).get("tk", "app") != "app":
+            import tk_agy
+            for t in tk_agy.ds(moi=True):             # đọc bằng `agy -p /usage`: không tốn lượt, không cần mở app Antigravity
+                out["agy:" + t["ma"]] = {"h5": pct(t.get("five_hour")), "tuan": pct(t.get("seven_day"))}
     except Exception:
         pass
     if eleven:
@@ -976,17 +976,15 @@ def bao_chi_phi(t0, made, log, ma_sp=""):
             st["gpt:" + t["ma"]] = st_g.get(t["ma"], {}); ten["gpt:" + t["ma"]] = t["ten"]
     except Exception:
         pass
+    try:                                             # Antigravity ghi "agy:<mã>"
+        import tk_agy
+        st_a = tk_agy.doc_trang_thai()
+        for t in tk_agy.ds_tk():
+            st["agy:" + t["ma"]] = st_a.get(t["ma"], {}); ten["agy:" + t["ma"]] = t["ten"]
+    except Exception:
+        pass
     for ma in sorted({r.get("tai_khoan") or "tk1" for r in rows}):
         n = sum(1 for r in rows if (r.get("tai_khoan") or "tk1") == ma)
-        if ma == "agy":                              # Antigravity: hạn mức Gemini đọc từ app Antigravity (bản nhớ, không mở app)
-            try:
-                import hoc_canh as _hc
-                a = _hc.trang_thai_agy_day_du(nho=True) or {}
-                g5, gt = a.get("gemini_5h") or {}, a.get("gemini_tuan") or {}
-                log(f"   Antigravity: {n} lượt" + (f" · Gemini đã dùng 5 giờ {round((g5.get('pct') or 0) * 100)}% · tuần {round((gt.get('pct') or 0) * 100)}%" if g5 or gt else ""))
-            except Exception:
-                log(f"   Antigravity: {n} lượt")
-            continue
         x = st.get(ma, {})
         h5 = round(((x.get("five_hour") or {}).get("pct") or 0) * 100); h7 = round(((x.get("seven_day") or {}).get("pct") or 0) * 100)
         log(f"   {ten.get(ma, ma)}: {n} lượt · hiện đã dùng 5 giờ {h5}% · tuần {h7}%")

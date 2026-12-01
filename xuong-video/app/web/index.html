@@ -204,9 +204,16 @@ input.sw:checked::after{transform:translateX(16px)}
 .bar{height:8px;background:var(--sec);border-radius:4px;overflow:hidden}
 .bar>i{display:block;height:100%;width:0;border-radius:inherit;background:var(--pri);transition:width .4s var(--ease)}
 .bar.sm{height:6px}
-.hm-tk{min-width:280px}.hm-tk+.hm-tk{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.lo-cp{display:grid;gap:12px}
+.lo-the{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.lo-dau{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between}
+.lo-dau b{font-size:15px}
+.lo-so{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:12px;margin:12px 0;font-variant-numeric:tabular-nums}
+.lo-so dt{font-size:12px;color:var(--mute)}.lo-so dd{margin:2px 0 0;font-size:18px;font-weight:600}.lo-so dd small{display:block;font-size:12px;font-weight:400;color:var(--ink2)}
+.lo-hm{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.hm-tk{min-width:0;background:var(--panel);border-radius:10px;padding:12px}
 .hm-tk .hd{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}
-.hm-d{display:grid;grid-template-columns:76px 1fr;white-space:nowrap;gap:2px 8px;align-items:center;font-size:12px;margin-top:4px}
+.hm-d{display:grid;grid-template-columns:76px minmax(0,1fr);gap:2px 8px;align-items:center;font-size:12px;margin-top:4px}
 .hm-d .bar{display:flex;height:8px}.hm-d .bar>i{transition:none;border-radius:0}
 .hm-d .bar>i.cu{background:color-mix(in srgb,var(--ink) 28%,transparent)}.hm-d .bar>i.lo{background:var(--pri)}.hm-d .bar>i.kh{background:color-mix(in srgb,var(--pri) 32%,transparent)}
 .hm-d .ct{grid-column:2;color:var(--ink2)}
@@ -285,7 +292,6 @@ html.khoa-cuon,html.khoa-cuon body{overflow:hidden}
 .tbl td.wrap{white-space:normal}
 .tbl td.empty-td{padding:0}
 .tbl input[type=number]{height:34px;width:84px}
-.tbl.lo{min-width:1120px}
 .tbl.td{min-width:880px}
 .sp-ten{display:flex;align-items:center;gap:10px;font-weight:500}
 .foot-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
@@ -757,12 +763,16 @@ details.kt-tech .stat{margin-top:12px}
         </details>
         <div id="tkBox"></div>
       </div>
-    <div class="card mt">
-      <div class="ch"><span class="chip a"><svg class="i"><use href="#i-coins"/></svg></span>
-        <div class="t"><h2>Chi phí từng lô</h2><p class="sub">Token = AI làm video (Claude / ChatGPT / Antigravity: biên kịch, đạo diễn). Ký tự = ElevenLabs (1 giọng dùng chung nhiều video). USD chỉ là quy đổi để so — gói đăng ký không trừ tiền. Cột "Lô này tốn hạn mức": xám = đã dùng trước lô · tím đậm = lô này · tím nhạt = các lô khác chạy cùng lúc trên tài khoản đó · trống = còn lại. Khi nhiều lô chạy cùng, phần của từng lô là ước tính (chia theo lượng AI mỗi lô dùng).</p></div>
-        <div class="act"><button class="btn ghost sm ic-only gapToggle" id="loToggle" data-gap-key="loBody" title="Mở hoặc thu gọn bảng chi phí từng lô" aria-label="Mở hoặc thu gọn bảng chi phí từng lô"><svg class="i gapChev"><use href="#i-chev"/></svg></button></div></div>
-      <div class="tbl-wrap tall hidden" id="loBody"><table class="tbl lo" id="loBang"></table></div>
     </div>
+  </div>
+  <div class="card mt">
+    <div class="ch"><span class="chip a"><svg class="i"><use href="#i-coins"/></svg></span>
+      <div class="t"><h2>Chi phí từng lô</h2><p class="sub">Thanh hạn mức: xám = đã dùng trước lô · tím đậm = lô này · tím nhạt = các lô khác chạy cùng lúc · trống = còn lại.</p></div>
+      <div class="act"><button class="btn ghost sm ic-only gapToggle" id="loToggle" data-gap-key="loBody" title="Mở hoặc thu gọn chi phí từng lô" aria-label="Mở hoặc thu gọn chi phí từng lô"><svg class="i gapChev"><use href="#i-chev"/></svg></button></div></div>
+    <div class="hidden" id="loBody">
+      <p class="help" style="margin-bottom:12px">Token = AI làm video (biên kịch, đạo diễn). Ký tự = giọng ElevenLabs (1 giọng dùng chung nhiều video). USD chỉ là quy đổi để so, gói đăng ký không trừ tiền; ChatGPT và Antigravity không báo giá. Khi nhiều lô chạy cùng, phần của từng lô là ước tính (chia theo lượng AI mỗi lô dùng).</p>
+      <div class="lo-cp" id="loBang"></div>
+      <button class="btn ghost sm hidden" id="loThem" type="button" style="margin-top:12px">Xem thêm lô cũ</button>
     </div>
   </div>
   <div class="card mt" id="tdThe">
@@ -1059,15 +1069,21 @@ details.kt-tech .stat{margin-top:12px}
           Danh sách model lấy thẳng từ gói của tài khoản. Codex chạy sai model thì báo lỗi chứ không tự đổi model khác. Hạn mức ChatGPT không tốn câu hỏi để kiểm.</p>
       </div>
       <div id="aiAgy" class="hidden">
-        <div class="row" style="justify-content:space-between;gap:12px;margin-bottom:12px"><p class="note" style="margin:0">Học cảnh và giám khảo luôn chạy bằng app Antigravity (Gemini). Làm video bằng Antigravity thì dùng Antigravity CLI (agy).</p>
-          <div class="row" style="gap:8px"><button class="btn ghost" id="btnKiemAgy"><svg class="i"><use href="#i-refresh"/></svg>Làm mới</button><button class="btn go" id="btnMoAgy"><svg class="i"><use href="#i-play"/></svg>Mở Antigravity</button></div></div>
+        <div class="row" style="justify-content:space-between;gap:12px;margin-bottom:12px"><p class="note" style="margin:0">Gemini qua Antigravity CLI (agy). Hết hạn mức thì hub tự chuyển sang tài khoản khác.</p>
+          <div class="row" style="gap:8px"><button class="btn ghost" id="btnKiemAgy"><svg class="i"><use href="#i-refresh"/></svg>Làm mới</button><button class="btn go" id="btnThemAgy"><svg class="i"><use href="#i-plus"/></svg>Thêm tài khoản</button></div></div>
         <div class="grid g2e" style="gap:16px;margin-bottom:16px">
+          <div><label for="agyDung">Làm video bằng tài khoản</label><select id="agyDung"><option value="tu_dong">Tự động (tài khoản còn dư nhiều nhất)</option></select></div>
+          <div><label for="agyGk">Giám khảo chấm video bằng</label><select id="agyGk"><option value="app">App Antigravity (cách cũ)</option></select></div>
           <div><label for="agyModel">Model Gemini khi làm video</label><select id="agyModel"><option value="">Đang đọc…</option></select></div>
           <div><label>Antigravity CLI (agy)</label><p class="note" id="agyCli" style="margin:6px 0 0">Đang kiểm…</p></div>
         </div>
+        <div id="agyDs" class="note">Đang kiểm…</div>
+        <p class="help" style="margin-top:16px">Thêm tài khoản: bấm <b>Đăng nhập</b> → cửa sổ đen hiện → đăng nhập Google trên trình duyệt (nhớ chọn đúng tài khoản) → vào được thì gõ <b>/exit</b>, đóng cửa sổ → bấm Làm mới.
+          Giám khảo chạy bằng tài khoản (không phải app) thì Gemini tự xem và nghe thẳng video, không cần mở app Antigravity.</p>
+        <div class="row" style="justify-content:space-between;gap:12px;margin:20px 0 12px"><p class="note" style="margin:0"><b>App Antigravity</b> — dùng cho Học cảnh (và giám khảo nếu chọn cách cũ). Đổi tài khoản của app thì đổi trong chính app.</p>
+          <button class="btn ghost" id="btnMoAgy"><svg class="i"><use href="#i-play"/></svg>Mở Antigravity</button></div>
         <div id="agyChiTiet" class="note">Đang kiểm…</div>
-        <p class="help" style="margin-top:16px">Muốn đổi tài khoản: mở Antigravity → đăng xuất → đăng nhập tài khoản khác → bấm Làm mới. Không dùng nhiều tài khoản xoay vòng: Google cấm và có thể khoá tài khoản.
-          Sau mỗi lô học cảnh, hub đọc lại model Antigravity thực sự đã chạy; lệch model so với model đã chọn thì báo ngay ở phần Học cảnh.</p>
+        <p class="help" style="margin-top:16px">Sau mỗi lô học cảnh, hub đọc lại model Antigravity thực sự đã chạy; lệch model so với model đã chọn thì báo ngay ở phần Học cảnh.</p>
       </div>
     </div>
     <div class="card" style="grid-column:1/-1"><div class="ch"><span class="chip a"><svg class="i"><use href="#i-music"/></svg></span>
@@ -1188,7 +1204,7 @@ details.kt-tech .stat{margin-top:12px}
 const $ = s => document.querySelector(s);
 // Gọi hub. Lỗi mạng / quá thời gian / trả lời không phải JSON → ném ApiLoi (không còn thất bại im lặng); hub trả {ok:false, loi} thì vẫn trả về như cũ.
 class ApiLoi extends Error { constructor(m, mang) { super(m); this.mang = !!mang; } }
-const API_DAI = /\/api\/(doc-nhan|tai-khoan|gpt-|agy-tk|agy-cli|giong|anh-khung|anh-sp|kiem-dinh|thu-muc|shop|prompt\/xem-thu|nhac-tai|chuan-bi-kho|video)/;   // việc vốn lâu (AI đọc nhãn, kiểm hạn mức…): chờ tới 2 phút
+const API_DAI = /\/api\/(doc-nhan|tai-khoan|gpt-|agy-|giong|anh-khung|anh-sp|kiem-dinh|thu-muc|shop|prompt\/xem-thu|nhac-tai|chuan-bi-kho|video)/;   // việc vốn lâu (AI đọc nhãn, kiểm hạn mức…): chờ tới 2 phút
 async function api(u, b, ms) {
   const ac = new AbortController(), tg = setTimeout(() => ac.abort(), ms || (API_DAI.test(u) ? 120000 : 20000));
   let res, r;
@@ -1720,7 +1736,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = async () => {
   if (b.dataset.tab === 'kho') { taiNgay(); taiTdy(); }  if (b.dataset.tab === 'sp') { taiTongQuan(); if (SPV.xem === 'ct') taiSp(); }
   if (b.dataset.tab === 'gu') taiGu();
   if (b.dataset.tab === 'pm') taiPm();
-  if (b.dataset.tab === 'cd') taiCd();
+  if (b.dataset.tab === 'cd') { taiCd(); if (!$('#aiAgy').classList.contains('hidden')) taiAgyDs().catch(() => {}); }
   if (b.dataset.tab === 'sx') { taiLo().catch(() => {}); taiTuDong().catch(() => {}); taiHmGiong().catch(() => {}); }
   cnNgay(); chuaVe();
 });
@@ -1904,7 +1920,7 @@ function veNaoChon() {
   const n = ST.nao || 'claude';
   for (const id of ['#prNao', '#aiNao']) if ($(id) && $(id).value !== n && document.activeElement !== $(id)) $(id).value = n;
   setT($('#prNaoMoTa'), ST.nao_mo_ta ? 'Đang dùng: ' + ST.nao_mo_ta : ''); setT($('#aiNaoMoTa'), ST.nao_mo_ta ? 'Đang dùng: ' + ST.nao_mo_ta : '');
-  setT($('#tkDungNhan'), n === 'gpt' ? 'Chạy bằng tài khoản ChatGPT' : n === 'agy' ? 'Tài khoản Antigravity' : 'Chạy bằng tài khoản Claude');
+  setT($('#tkDungNhan'), 'Chạy bằng tài khoản ' + NAO_TEN[n]);
   $('#tkChuyenO').classList.toggle('hidden', n !== 'claude');
 }
 async function doiNao(v) {
@@ -1920,22 +1936,12 @@ async function veNaoSx() {                     // AI = ChatGPT / Antigravity: ô
   const sel = $('#tkDung'), mini = (p, nhan) => `<div class="lr"><span>${nhan}</span><b>${p === null ? '—' : p + '%'}</b></div><div class="bar sm"><i style="width:${p || 0}%"></i></div>`;
   const pc = o => o && !(o.reset && o.reset * 1000 < Date.now()) ? Math.round((o.pct || 0) * 100) : null;
   const nao = ST.nao;
-  if (nao === 'gpt') {
-    const r = await api('/api/gpt-ds'), ds = r.ds || [];
-    if (ST.nao !== nao) return;
-    setH(sel, '<option value="tu_dong">Tự động (tài khoản còn dư nhiều nhất)</option>' + ds.map(t => `<option value="${esc(t.ma)}" ${!t.dang_nhap ? 'disabled' : ''}>${esc(t.ten)} — ${!t.dang_nhap ? 'chưa đăng nhập' : `5 giờ ${pc(t.five_hour) ?? '—'}% · tuần ${pc(t.seven_day) ?? '—'}%`}</option>`).join(''));
-    sel.value = [...sel.options].some(o => o.value === r.dung) ? r.dung : 'tu_dong'; sel.disabled = false; sel._nao = 'gpt';
-    setH($('#tkBox'), '<div class="sec-h"><h3>Tài khoản ChatGPT</h3><span class="note">hạn mức đã dùng</span></div><div class="tkm">' + ds.map(t => `<div><div class="hd"><b>${esc(t.ten)}</b>${!t.dang_nhap ? '<span class="pill r dot">chưa đăng nhập</span>' : t.het ? '<span class="pill r dot">hết</span>' : '<span class="pill g dot">sẵn sàng</span>'}</div>
-      ${t.dang_nhap ? mini(pc(t.five_hour), 'Phiên 5 giờ') + mini(pc(t.seven_day), 'Cả tuần') : '<div class="note" style="font-size:12px">Vào <a href="#" data-go="cd">Cài đặt → Tài khoản AI → ChatGPT</a> để đăng nhập</div>'}</div>`).join('') + '</div>');
-  } else {
-    const [a, cli] = await Promise.all([api('/api/agy-tk'), api('/api/agy-cli').catch(() => ({}))]);
-    if (ST.nao !== nao) return;
-    setH(sel, `<option value="agy">${esc(a.email || 'Tài khoản Google của Antigravity')}</option>`); sel.value = 'agy'; sel.disabled = true; sel._nao = 'agy';
-    setH($('#tkBox'), '<div class="sec-h"><h3>Antigravity (Gemini)</h3><span class="note">hạn mức đã dùng</span></div><div class="tkm"><div><div class="hd"><b>' + esc(a.email || 'Tài khoản Google') + '</b>'
-      + (cli.co ? '<span class="pill g dot">agy sẵn sàng</span>' : '<span class="pill r dot">chưa cài / chưa đăng nhập agy</span>') + '</div>'
-      + mini(pc(a.gemini_5h), 'Gemini · 5 giờ') + mini(pc(a.gemini_tuan), 'Gemini · tuần')
-      + `<div class="note" style="font-size:12px">${cli.co ? '' : 'Xem Cài đặt → Tài khoản AI → Antigravity. '}Hạn mức đọc từ app Antigravity${a.mo ? '' : ' (đang tắt)'}.</div></div></div>`);
-  }
+  const ten = NAO_TEN[nao], r = await api(`/api/${nao}-ds`), ds = r.ds || [];
+  if (ST.nao !== nao) return;
+  setH(sel, '<option value="tu_dong">Tự động (tài khoản còn dư nhiều nhất)</option>' + ds.map(t => `<option value="${esc(t.ma)}" ${!t.dang_nhap ? 'disabled' : ''}>${esc(t.ten)} — ${!t.dang_nhap ? 'chưa đăng nhập' : `5 giờ ${pc(t.five_hour) ?? '—'}% · tuần ${pc(t.seven_day) ?? '—'}%`}</option>`).join(''));
+  sel.value = [...sel.options].some(o => o.value === r.dung) ? r.dung : 'tu_dong'; sel.disabled = false; sel._nao = nao;
+  setH($('#tkBox'), `<div class="sec-h"><h3>Tài khoản ${ten}</h3><span class="note">hạn mức đã dùng</span></div><div class="tkm">` + ds.map(t => `<div><div class="hd"><b>${esc(t.ten)}</b>${!t.dang_nhap ? '<span class="pill r dot">chưa đăng nhập</span>' : t.het ? '<span class="pill r dot">hết</span>' : '<span class="pill g dot">sẵn sàng</span>'}</div>
+    ${t.dang_nhap ? mini(pc(t.five_hour), 'Phiên 5 giờ') + mini(pc(t.seven_day), 'Cả tuần') : `<div class="note" style="font-size:12px">Vào <a href="#" data-go="cd">Cài đặt → Tài khoản AI → ${ten}</a> để đăng nhập</div>`}</div>`).join('') + '</div>');
 }
 // ---- Tài khoản AI: 3 tab riêng (Claude / ChatGPT / Antigravity) ----
 function aiTab(k) {
@@ -2007,8 +2013,49 @@ async function taiAgyCli(moi) {
 $('#agyModel').onchange = async () => { const r = await api('/api/gpt-cai-dat', {agy_model: $('#agyModel').value});
   if (r && r.ok === false) { toast(r.loi, 'loi'); return taiAgyCli(); }
   toast('Đã đổi model Gemini làm video'); try { ST = await api('/api/trang-thai'); veNaoChon(); } catch (e) {} };
+let _agyDn = null;
+async function taiAgyDs(moi) {
+  const r = await api('/api/agy-ds' + (moi ? '?moi=1' : '')), ds = r.ds || [];
+  const the = t => {
+    const tt = t.dang_nhap === false ? '<span class="pill r dot">Chưa đăng nhập</span>' : !t.dang_nhap ? '<span class="pill y dot">Chưa kiểm được</span>' : t.het ? '<span class="pill r dot">Hết hạn mức</span>' : '<span class="pill g dot">Sẵn sàng</span>';
+    return `<div class="acc">
+      <div class="hd"><div class="who"><span class="av">G</span><div style="min-width:0"><b>${esc(t.ten)}</b>
+        <div class="note" style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.email || '—')}${t.rieng ? '' : ' · đăng nhập chính của máy'}</div></div></div>${tt}</div>
+      ${t.dang_nhap ? vach(t.five_hour, 'Gemini · phiên 5 giờ') + vach(t.seven_day, 'Gemini · cả tuần') : ''}
+      <div class="note" style="margin:8px 0 0;font-size:12px">${t.loi ? esc(t.loi) + ' · ' : ''}${t.cap_nhat ? 'Cập nhật lúc ' + new Date(t.cap_nhat * 1000).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'}) : 'Chưa cập nhật'}</div>
+      <div class="btns">
+        <button class="btn ghost sm" data-adn="${t.ma}">${ic('login')}Đăng nhập</button>
+        <button class="btn ghost sm" data-akiem="${t.ma}">${ic('gauge')}Kiểm hạn mức</button>
+        ${t.rieng ? `<button class="btn ghost sm dz" style="margin-left:auto" data-abo="${t.ma}" data-ten="${esc(t.ten)}">Bỏ</button>` : ''}</div></div>`;
+  };
+  setH($('#agyDs'), `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">${ds.map(the).join('')}</div>`);
+  const op = ds.map(t => [t.ma, t.ten + (t.dang_nhap === false ? ' — chưa đăng nhập' : '')]);
+  const ve = (sel, dau, v) => { setH($(sel), [...dau, ...op].map(([m, n]) => `<option value="${m}">${esc(n)}</option>`).join('')); $(sel).value = v; };
+  ve('#agyDung', [['tu_dong', 'Tự động (tài khoản còn dư nhiều nhất)']], r.dung);
+  ve('#agyGk', [['app', 'App Antigravity (cách cũ)'], ['tu_dong', 'Tài khoản còn dư nhiều nhất']], r.giam_khao);
+  document.querySelectorAll('[data-adn]').forEach(b => b.onclick = async () => { const x = await api('/api/agy-dang-nhap/' + b.dataset.adn, {});
+    if (x.ok === false) return toast(x.loi || 'Không mở được cửa sổ đăng nhập', 'loi');
+    toast('Đã mở cửa sổ đăng nhập Antigravity — xong thì bấm Làm mới'); theoDoiAgy(); });
+  document.querySelectorAll('[data-akiem]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'Đang kiểm…';
+    const x = await api('/api/agy-kiem/' + b.dataset.akiem, {}); toast(x.ok ? 'Đã cập nhật hạn mức' : x.loi, x.ok ? undefined : 'loi'); $('#agyDs')._h = null; taiAgyDs(); });
+  document.querySelectorAll('[data-abo]').forEach(b => b.onclick = async () => { if (!await hoi({tieuDe: 'Bỏ "' + b.dataset.ten + '" khỏi hub?', noiDung: 'Hub thôi dùng tài khoản này. Thư mục đăng nhập vẫn nằm trên máy.', nutCo: 'Bỏ tài khoản', nguyHiem: true})) return;
+    const x = await api('/api/agy-bo/' + b.dataset.abo, {}); toast(x.ok ? 'Đã bỏ tài khoản' : x.loi, x.ok ? undefined : 'loi'); taiAgyDs(); });
+}
+function theoDoiAgy() { clearInterval(_agyDn); let n = 0;
+  _agyDn = setInterval(() => { if (++n > 12) return clearInterval(_agyDn); if (!document.hidden) taiAgyDs(true).catch(() => {}); }, 15000); }
+$('#btnThemAgy').onclick = async () => { const ten = await hoi({tieuDe: 'Thêm tài khoản Antigravity', noiDung: 'Đặt tên để dễ nhận ra.', oNhap: true, goiY: 'Antigravity 2', nutCo: 'Thêm'}); if (ten === null) return;
+  const r = await api('/api/agy-them', {ten}); if (!r.ok) return toast(r.loi || 'Không thêm được', 'loi');
+  await taiAgyDs(true);
+  const t = ((await api('/api/agy-ds')).ds || []).find(x => x.ma === r.ma) || {};
+  if (t.dang_nhap) return toast('Đã thêm — tài khoản này đăng nhập sẵn rồi');
+  const x = await api('/api/agy-dang-nhap/' + r.ma, {}); if (x.ok === false) return toast(x.loi || 'Không mở được cửa sổ đăng nhập', 'loi');
+  toast('Đã thêm — đăng nhập trong cửa sổ vừa mở'); theoDoiAgy(); };
+$('#agyDung').onchange = async () => { const r = await api('/api/agy-cai-dat', {dung: $('#agyDung').value}); toast(r.ok ? 'Đã lưu' : r.loi, r.ok ? undefined : 'loi'); };
+$('#agyGk').onchange = async () => { const v = $('#agyGk').value, r = await api('/api/agy-cai-dat', {giam_khao: v});
+  toast(!r.ok ? r.loi : v === 'app' ? 'Từ lô sau: giám khảo chấm bằng app Antigravity' : 'Từ lô sau: giám khảo tự xem video bằng tài khoản đã chọn', r.ok ? undefined : 'loi'); };
 async function taiAgy(moi) {
   taiAgyCli(moi).catch(e => setT($('#agyCli'), 'Không đọc được: ' + (e.message || e)));
+  taiAgyDs(moi).catch(e => setT($('#agyDs'), 'Không đọc được: ' + (e.message || e)));
   const a = await api('/api/agy-tk' + (moi ? '?moi=1' : ''));
   if (!a.mo) return setH($('#agyChiTiet'), rong('user', 'Antigravity đang tắt', 'Bấm "Mở Antigravity" rồi Làm mới để xem tài khoản và hạn mức.'));
   const md = (a.models || []).map(m => `<div class="lr"><span>${esc(m.ten || m.id)}</span><b>${m.con == null ? '—' : 'còn ' + Math.round(m.con * 100) + '%'}</b></div>`).join('');
@@ -2018,7 +2065,7 @@ async function taiAgy(moi) {
       ${a.email ? '<span class="pill g dot">Đã đăng nhập</span>' : '<span class="pill r dot">Chưa rõ</span>'}</div>
       ${vach(a.gemini_5h, 'Gemini · phiên 5 giờ')}${vach(a.gemini_tuan, 'Gemini · cả tuần')}
       <div class="note" style="margin:8px 0 0;font-size:12px">${a.loi ? esc(a.loi) + ' · ' : ''}${a.cap_nhat ? 'Cập nhật lúc ' + new Date(a.cap_nhat * 1000).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'}) : ''}</div></div>
-    <div class="acc"><div class="hd"><b>Model hub dùng</b><span class="note">hạn mức còn lại</span></div>${md || '<div class="note">Chưa đọc được danh sách model</div>'}</div></div>`);
+    <div class="acc"><div class="hd"><b>Model của app</b><span class="note">hạn mức còn lại</span></div>${md || '<div class="note">Chưa đọc được danh sách model</div>'}</div></div>`);
 }
 $('#btnKiemAgy').onclick = () => taiAgy(true);
 $('#btnMoAgy').onclick = async () => { const r = await api('/api/agy-mo', {}); toast(!r.ok ? (r.loi || 'Không mở được') : r.da_mo ? 'Antigravity đã mở sẵn' : 'Đang mở Antigravity — chờ vài giây rồi bấm Làm mới', r.ok ? undefined : 'loi'); if (r.da_mo) taiAgy(true); };
@@ -2029,7 +2076,7 @@ function theoDoiDangNhap() {        // sau khi mở cửa sổ đăng nhập: ki
   _dnTimer = setInterval(() => { if (++n > 22) return clearInterval(_dnTimer); if (!document.hidden) taiTk(true).catch(() => {}); }, 8000);
 }
 setInterval(() => { if (!document.hidden) taiTk().catch(() => {}); }, 60000);   // tự làm mới số hạn mức mỗi 60 giây
-$('#tkDung').onchange = async () => { if ($('#tkDung')._nao === 'gpt' && ST.nao === 'gpt') { await api('/api/gpt-cai-dat', {dung: $('#tkDung').value}); return toast($('#tkDung').value === 'tu_dong' ? 'Hub tự chọn tài khoản ChatGPT còn dư' : 'Hub sẽ chạy ChatGPT bằng tài khoản này'); }
+$('#tkDung').onchange = async () => { const n = $('#tkDung')._nao; if (n && n !== 'claude' && ST.nao === n) { await api(`/api/${n}-cai-dat`, {dung: $('#tkDung').value}); return toast($('#tkDung').value === 'tu_dong' ? `Hub tự chọn tài khoản ${NAO_TEN[n]} còn dư` : `Hub sẽ chạy ${NAO_TEN[n]} bằng tài khoản này`); }
   await api('/api/cai-dat', {tai_khoan_dung: $('#tkDung').value}); ST.tai_khoan_dung = $('#tkDung').value;
   toast($('#tkDung').value === 'tu_dong' ? 'Hub tự chọn tài khoản còn dư' : 'Hub sẽ chạy bằng tài khoản đã chọn'); };
 $('#tkChuyen').onchange = async () => {
@@ -3154,18 +3201,20 @@ $('#btnLuuCd').onclick = async () => {
 };
 $('#btnKiemTk').onclick = () => taiTk(true);
 
+let LO_HIEN = 5;
 async function taiLo() {
-  const ds = await api('/api/lo'); const k = soGon;
-  const cot = [['Lúc'], ['Sản phẩm'], ['Video', 1], ['Thời gian', 1], ['Phút/video', 1], ['Lượt AI', 1], ['Token (vào / ra)', 1], ['Token/video', 1], ['Ký tự giọng', 1], ['Ký tự/video', 1], ['≈ USD', 1], ['Lô này tốn hạn mức']];
-  setH($('#loBang'), !ds.length ? `<tbody><tr><td class="empty-td">${rong('coins', 'Chưa có lô nào được ghi', 'Lô mới sẽ tự hiện ở đây.')}</td></tr></tbody>` :
-    '<thead><tr>' + cot.map(([t, n]) => `<th${n ? ' class="num"' : ''}>${t}</th>`).join('') + '</tr></thead><tbody>' +
-    ds.map(l => `<tr><td class="note" style="color:var(--ink2)">${l.bat_dau.slice(5, 16).replace('T', ' ')}</td><td><b>${esc(l.san_pham)}</b></td>
-      <td class="num"><b>${l.video}</b></td><td class="num">${l.phut} phút</td><td class="num">${l.video ? (l.phut / l.video).toLocaleString('vi-VN', {maximumFractionDigits: 1}) : '—'}</td><td class="num">${l.luot_ai}</td>
-      <td class="num">${k(l.token)} <span class="note">(${k(l.token_vao)} / ${k(l.token_ra)})</span></td><td class="num"><b>${l.video ? k(l.token / l.video) : '—'}</b></td>
-      <td class="num">${(l.ky_tu_giong || 0).toLocaleString('vi-VN')}</td><td class="num">${l.video ? Math.round((l.ky_tu_giong || 0) / l.video) : '—'}</td>
-      <td class="num">${l.usd_quy_doi}</td><td>${hmLo(l, ds)}</td></tr>`).join('') + '</tbody>');
+  const ds = await api('/api/lo'), k = soGon, so = x => (+x || 0).toLocaleString('vi-VN', {maximumFractionDigits: 2});
+  const o = (nhan, gt, phu) => `<div><dt>${nhan}</dt><dd>${gt}${phu ? `<small>${phu}</small>` : ''}</dd></div>`;
+  setH($('#loBang'), !ds.length ? rong('coins', 'Chưa có lô nào được ghi', 'Lô mới sẽ tự hiện ở đây.') :
+    ds.slice(0, LO_HIEN).map(l => `<article class="lo-the"><div class="lo-dau"><b>${esc(tenSp(l.san_pham))}</b><span class="note">${l.bat_dau.slice(8, 10)}/${l.bat_dau.slice(5, 7)} lúc ${l.bat_dau.slice(11, 16)}</span></div>
+      <dl class="lo-so">${o('Video', l.video)}${o('Thời gian', so(l.phut) + ' phút', l.video ? so((l.phut / l.video).toFixed(1)) + ' phút/video' : '')}
+      ${o('Token', k(l.token), `vào ${k(l.token_vao)} · ra ${k(l.token_ra)}`)}${o('Token/video', l.video ? k(l.token / l.video) : '—', so(l.luot_ai) + ' lượt AI')}
+      ${o('Ký tự giọng', so(l.ky_tu_giong), l.video ? Math.round((l.ky_tu_giong || 0) / l.video) + ' ký tự/video' : '')}${o('≈ USD', +l.usd_quy_doi ? so(l.usd_quy_doi) : '—', +l.usd_quy_doi ? 'chỉ là quy đổi' : 'không báo giá')}</dl>
+      <div class="lo-hm">${hmLo(l, ds)}</div></article>`).join(''));
+  $('#loThem').classList.toggle('hidden', ds.length <= LO_HIEN);
 }
-function tenTk(a) { return a === 'agy' ? 'Antigravity' : a.startsWith('gpt:') ? 'ChatGPT ' + a.slice(4) : 'Claude ' + a; }
+$('#loThem').onclick = () => { LO_HIEN += 10; taiLo().catch(() => {}); };
+function tenTk(a) { return a === 'agy' ? 'Antigravity' : a.startsWith('agy:') ? 'Antigravity ' + a.slice(5) : a.startsWith('gpt:') ? 'ChatGPT ' + a.slice(4) : 'Claude ' + a; }
 function hmLo(l, ds) {
   // Nhiều lô chạy cùng lúc trên 1 tài khoản chỉ đọc được 1 số hạn mức chung → chia phần theo lượng AI mỗi lô dùng trong lúc lô này chạy (ước tính).
   const h = l.han_muc || {}, so = x => Math.round(+x || 0).toLocaleString('vi-VN'), r = Math.round;
@@ -3185,9 +3234,14 @@ function hmLo(l, ds) {
     const pt = (cua, tong, con, rs) => (m ? `lô này ≈ <b>${r(cua)}%</b> · cả ${m + 1} lô chạy cùng lấy ${r(tong)}%` : `lô này lấy <b>${r(cua)}%</b>`) +
       ` · còn <b>${r(con)}%</b>${rs ? ' (đã làm mới giữa lô)' : ''}`;
     let d = '';
-    for (const [k, nhan] of [['h5', 'Phiên 5 giờ'], ['tuan', 'Cả tuần']])
-      if (v && v[k] && v[k][0] != null && v[k][1] != null) d += `<span>${nhan}</span>${thanh(v[k][0], v[k][1], 100, ty, pt)}`;
-    return `<div class="hm-tk"><div class="hd"><b>${esc(tenTk(a))}</b><span class="note">${n} lượt AI</span></div>${d ? `<div class="hm-d">${d}</div>` : ''}</div>`;
+    for (const [k, nhan] of [['h5', 'Phiên 5 giờ'], ['tuan', 'Cả tuần']]) {
+      const [x, y] = (v && v[k]) || [];
+      if (y == null) continue;
+      // Thiếu số lúc bắt đầu: vẫn cho xem mức sau lô, không bịa phần "lô này"
+      d += `<span>${nhan}</span>` + (x != null ? thanh(x, y, 100, ty, pt)
+        : thanh(y, y, 100, ty, () => `xong lô đã dùng <b>${r(y)}%</b> · còn <b>${r(Math.max(0, 100 - y))}%</b> (thiếu số đầu lô)`));
+    }
+    return `<div class="hm-tk"><div class="hd"><b>${esc(tenTk(a))}</b><span class="note">${n} lượt AI</span></div>${d ? `<div class="hm-d">${d}</div>` : '<span class="note">Không đọc được hạn mức ở lô này.</span>'}</div>`;
   });
   if (h._eleven) { const [a, b, g] = h._eleven, [ty, m] = chung(y => y.ky_tu_giong, y => y.ky_tu_giong || 0);
     tk.push(`<div class="hm-tk"><div class="hd"><b>Giọng ElevenLabs</b></div><div class="hm-d"><span>Ký tự</span>${thanh(a, b, g, ty, (cua, tong, con) =>

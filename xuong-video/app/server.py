@@ -1541,6 +1541,11 @@ class H(BaseHTTPRequestHandler):
             sys.path.insert(0, str(CODE / "engine"))
             import ai
             return self._json(dict(ai.agy_models(moi="moi" in (u.query or "")), model=ai.agy_model(), nao=ai.nao_ai()))
+        if u.path == "/api/agy-ds":                     # các tài khoản Antigravity (agy): đăng nhập, hạn mức Gemini 5 giờ/tuần
+            sys.path.insert(0, str(CODE / "engine")); import tk_agy
+            c = cfg()
+            return self._json({"ds": tk_agy.ds("moi" in q), "dung": c.get("tai_khoan_agy_dung") or "tu_dong",
+                               "giam_khao": (c.get("giam_khao") or {}).get("tk") or "app"})
         if u.path == "/api/agy-tk":                     # Antigravity: tài khoản đang đăng nhập + hạn mức Gemini (chỉ đọc)
             sys.path.insert(0, str(CODE / "engine")); import hoc_canh
             return self._json(hoc_canh.trang_thai_agy_day_du(nho="moi" not in q))
@@ -1770,6 +1775,35 @@ class H(BaseHTTPRequestHandler):
             return self._json(tai_khoan_them(b.get("ten", "")))
         if u.path.startswith("/api/tai-khoan-bo/"):
             return self._json(tai_khoan_bo(u.path.split("/")[-1]))
+        if u.path.startswith(("/api/agy-them", "/api/agy-bo/", "/api/agy-dang-nhap/", "/api/agy-kiem/", "/api/agy-cai-dat")):
+            sys.path.insert(0, str(CODE / "engine")); import tk_agy
+            p = u.path.split("/")[-1]
+            if u.path.startswith("/api/agy-dang-nhap/"):
+                return self._json(tk_agy.mo_dang_nhap(p))
+            if u.path.startswith("/api/agy-kiem/"):
+                try:
+                    return self._json({"ok": True, "trang_thai": tk_agy.lam_moi(p)})
+                except Exception as e:
+                    return self._json({"ok": False, "loi": str(e)[:200]})
+            with _TK_LOCK:
+                c = cfg()
+                if u.path == "/api/agy-them":
+                    r = {"ok": True, "ma": tk_agy.them(c, b.get("ten", ""))}
+                elif u.path.startswith("/api/agy-bo/"):
+                    r = tk_agy.bo(c, p)
+                else:
+                    hop_le = {t["ma"] for t in tk_agy.ds_tk(c)} | {"tu_dong"}
+                    dung, gk = b.get("dung"), b.get("giam_khao")
+                    if (dung is not None and dung not in hop_le) or (gk is not None and gk not in hop_le | {"app"}):
+                        return self._json({"ok": False, "loi": "Không có tài khoản này"})
+                    if dung is not None:
+                        c["tai_khoan_agy_dung"] = dung
+                    if gk is not None:
+                        c["giam_khao"] = {**(c.get("giam_khao") or {}), "tk": gk}
+                    r = {"ok": True}
+                if r.get("ok"):
+                    luu_cfg(c)
+            return self._json(r)
         if u.path.startswith("/api/gpt-"):              # ChatGPT: thêm / bỏ / đăng nhập / kiểm hạn mức / chọn bộ não + model
             sys.path.insert(0, str(CODE / "engine")); import tk_gpt
             p = u.path.split("/")[-1]

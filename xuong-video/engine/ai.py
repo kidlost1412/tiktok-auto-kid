@@ -416,17 +416,45 @@ def agy_models(moi=False):
     return v
 
 
-def _goi_agy(vai, prompt, anh=None, timeout=1200):
-    """Gọi Gemini qua Antigravity CLI (`agy`, 1 tài khoản Google của máy — Google cấm xoay tài khoản).
-    config "agy": {"model": "gemini-4-neon-high"} (độ suy nghĩ nằm trong tên model). Ảnh: agy chỉ nhận chữ qua stdin → AI tự mở ảnh bằng công cụ đọc file.
-    → (text, usage kiểu Claude)."""
+def _goi_agy(vai, prompt, anh=None, timeout=1200, model=None, ghim=None):
+    """Gọi Gemini qua Antigravity CLI (`agy`), nhiều tài khoản (tk_agy): tài khoản ghim, không thì còn dư nhất; hết hạn mức / mất đăng nhập → thử tài khoản kế.
+    config "agy": {"model": "gemini-4-neon-high"} (độ suy nghĩ nằm trong tên model). anh: ảnh hoặc video mp4. → (text, usage kiểu Claude)."""
+    import tk_agy
+    model = model or agy_model()
+    da_thu = []
+    while True:
+        try:
+            tk = tk_agy.chon(bo_qua=da_thu, ghim=ghim)
+        except HetHanMuc as e:
+            raise HetHanMuc(str(e) + (f" (đã thử: {', '.join(da_thu)})" if da_thu else ""))
+        try:
+            return _goi_agy_1(tk, vai, prompt, anh, model, timeout)
+        except AgyChuaDangNhap:
+            tk_agy.mark_chua_dang_nhap(tk["ma"])
+        except AgyHetHanMuc:
+            tk_agy.mark_het(tk["ma"])
+        da_thu.append(tk["ma"])
+
+
+class AgyHetHanMuc(HetHanMuc):
+    pass
+
+
+class AgyChuaDangNhap(HetHanMuc):
+    pass
+
+
+def _goi_agy_1(tk, vai, prompt, anh, model, timeout):
+    """1 lượt agy bằng tài khoản `tk`. agy chỉ nhận chữ qua stdin → AI tự mở ảnh/video bằng công cụ đọc file (Gemini xem được hình và nghe được tiếng)."""
     import tempfile
     import truc_tiep as TT
-    model = agy_model()
+    import tk_agy
+    co_video = any(str(a).lower().endswith(".mp4") for a in anh or [])
     full = (f"=== LỜI DẶN HỆ THỐNG (vai: {vai_he_thong(vai)}) ===\n{he_thong(vai)}\n\n=== ĐỀ BÀI ===\n{prompt}\n\n"
-            + (("ẢNH CẦN XEM (mở TỪNG ảnh bằng công cụ đọc file, đúng thứ tự, trước khi trả lời):\n"
+            + ((("VIDEO CÓ TIẾNG CẦN XEM VÀ NGHE cả bài" if co_video else "ẢNH CẦN XEM (mở TẤT CẢ ảnh cùng lúc trong MỘT lượt gọi công cụ — đỡ lượt, đối chiếu được mọi ảnh một lần)")
+                + " bằng công cụ đọc file, trước khi trả lời:\n"
                 + "\n".join(f"{i}) {Path(str(a)).resolve()}" for i, a in enumerate(anh, 1)) + "\n\n") if anh else "")
-            + "Trả lời thẳng bằng nội dung đề bài yêu cầu. Chỉ được đọc file ảnh nêu trên; không chạy lệnh, không ghi/sửa file, không duyệt web.\n")
+            + "Trả lời thẳng bằng nội dung đề bài yêu cầu. Chỉ được đọc file nêu trên; không chạy lệnh, không ghi/sửa file, không duyệt web.\n")
     t0 = datetime.datetime.now()
     with tempfile.TemporaryDirectory(prefix="xv-agy-") as td:
         cmd = [agy_exe(), "--input-format", "stream-json", "--output-format", "stream-json", "--model", model,
@@ -435,7 +463,7 @@ def _goi_agy(vai, prompt, anh=None, timeout=1200):
             cmd += ["--add-dir", d]
         try:
             pr = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                                  errors="replace", cwd=td, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                  errors="replace", cwd=td, env=tk_agy.env(tk), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as e:
             raise HetHanMuc(f"Chưa cài Antigravity CLI (agy) hoặc không chạy được: {e}"[:200])
         try:
@@ -459,11 +487,11 @@ def _goi_agy(vai, prompt, anh=None, timeout=1200):
     u = ket.get("usage") or {}
     usage = {"input_tokens": int(u.get("input_tokens") or 0), "cache_creation_input_tokens": 0,
              "cache_read_input_tokens": int(u.get("cache_read_tokens") or 0),
-             "output_tokens": int(u.get("output_tokens") or 0) + int(u.get("thinking_tokens") or 0)}
+             "output_tokens": int(u.get("output_tokens") or 0)}      # agy: output_tokens ĐÃ gồm thinking_tokens (total = input + output)
     import su_kien as _sk
     _sk.noi_them(HUB / "lich-su" / "token.csv", _sk.dong_csv([
         t0.strftime("%Y-%m-%d %H:%M:%S"), vai, model, "", round((datetime.datetime.now() - t0).total_seconds(), 1),
-        usage["input_tokens"], 0, usage["cache_read_input_tokens"], usage["output_tokens"], 0, int(ket.get("num_turns") or 0), len(anh or []), "agy",
+        usage["input_tokens"], 0, usage["cache_read_input_tokens"], usage["output_tokens"], 0, int(ket.get("num_turns") or 0), len(anh or []), "agy:" + tk["ma"],
         getattr(VIEC, "video", ""), MA_LO]), ma_hoa="utf-8-sig",
         dau=_sk.dong_csv(["luc", "vai", "model", "effort", "giay", "vao", "vao_cache_tao", "vao_cache_doc", "ra", "usd_uoc", "luot", "so_anh", "tai_khoan", "video", "lo"]))
     _ghi_so(usage)
@@ -472,9 +500,9 @@ def _goi_agy(vai, prompt, anh=None, timeout=1200):
         if re.search(r"invalid model|unknown model", loi, re.I):
             raise RuntimeError(f"Antigravity không có model \"{model}\" — đổi model trong Cài đặt: {loi[:200]}")
         if re.search(r"quota|rate limit|resource.?exhausted|limit reached|429", loi, re.I):
-            raise HetHanMuc("Antigravity (Gemini) đã hết hạn mức: " + loi[:200])
+            raise AgyHetHanMuc(f"Antigravity ({tk['ma']}) đã hết hạn mức: " + loi[:200])
         if re.search(r"login|sign in|unauthenti|not authenticated|401", loi, re.I):
-            raise HetHanMuc("Antigravity CLI chưa đăng nhập (mở PowerShell, chạy agy để đăng nhập): " + loi[:200])
+            raise AgyChuaDangNhap(f"Antigravity ({tk['ma']}) chưa đăng nhập (Cài đặt → Tài khoản AI → Antigravity): " + loi[:200])
         raise RuntimeError(f"Antigravity lỗi ({vai}, {ket.get('status')}): {(loi.strip() or out[-300:])[:300]}")
     if chay and chay != model:                          # không chấp nhận âm thầm đổi model
         raise RuntimeError(f"Antigravity chạy model \"{chay}\" thay vì \"{model}\" — không chấp nhận")

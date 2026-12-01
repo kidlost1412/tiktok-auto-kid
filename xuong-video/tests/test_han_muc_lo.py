@@ -6,7 +6,9 @@ from unittest import mock
 os.environ.setdefault("XUONG_DATA", tempfile.mkdtemp(prefix="xv-hanmuc-"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
 
+import ai  # noqa: E402
 import ekip  # noqa: E402
+import tk_agy  # noqa: E402
 import giong  # noqa: E402
 
 DAU_CU = "luc,vai,model,effort,giay,vao,vao_cache_tao,vao_cache_doc,ra,usd_uoc,luot,so_anh,tai_khoan,video\n"
@@ -61,6 +63,64 @@ class DocNhanhTest(unittest.TestCase):
         with mock.patch.object(ai, "ds_tai_khoan", return_value=[{"ma": "tk9", "ten": "t", "thu_muc": str(d)}]), \
                 mock.patch("urllib.request.urlopen", side_effect=AssertionError("không được gọi mạng")):
             self.assertIsNone(ai.doc_han_muc_nhanh("tk9"))
+
+
+class NhieuTaiKhoanAgyTest(unittest.TestCase):
+    TK = [{"ma": "a1", "ten": "1", "thu_muc": None}, {"ma": "a2", "ten": "2", "thu_muc": "x"}]
+    C = {"tai_khoan_agy": TK}
+
+    def test_doc_usage(self):
+        b = lambda i, w, con: {"id": i, "window": w, "remaining_fraction": con, "reset_time": "2026-11-30T09:03:13Z"}
+        j = json.dumps({"command": {"data": {"groups": [{"buckets": [b("gemini-weekly", "weekly", 0.4), b("gemini-5h", "5h", 0.02)]},
+                                                       {"buckets": [b("3p-5h", "5h", 1)]}]}}})
+        f5, tuan = tk_agy.doc_usage(j)
+        self.assertEqual((f5["pct"], tuan["pct"]), (0.98, 0.6)); self.assertGreater(f5["reset"], 1.7e9)
+        self.assertEqual(tk_agy.doc_usage("Please sign in"), (None, None))
+
+    def test_chon_ghim_va_het(self):
+        w = lambda p: {"pct": p, "reset": time.time() + 999}
+        with mock.patch.object(tk_agy, "doc_trang_thai", return_value={"a1": {"five_hour": w(0.5)}, "a2": {"five_hour": w(0.1)}}):
+            self.assertEqual(tk_agy.chon(c=self.C, ghim="tu_dong")["ma"], "a2")
+            self.assertEqual(tk_agy.chon(c=self.C, ghim="a1")["ma"], "a1")
+            self.assertEqual(tk_agy.chon(c=self.C, ghim="a1", bo_qua=["a1"])["ma"], "a2")
+        with mock.patch.object(tk_agy, "doc_trang_thai", return_value={"a1": {"five_hour": w(1)}, "a2": {"dang_nhap": False}}):
+            self.assertRaises(ai.HetHanMuc, tk_agy.chon, c=self.C, ghim="tu_dong")
+
+    def test_het_han_muc_chuyen_tai_khoan(self):
+        goi = []
+
+        def mot(tk, *a):
+            goi.append(tk["ma"])
+            if tk["ma"] == "a1":
+                raise ai.AgyHetHanMuc("hết")
+            return "ok", {}
+        with mock.patch.object(tk_agy, "chon", side_effect=lambda bo_qua=(), ghim=None: next(t for t in self.TK if t["ma"] not in bo_qua)), \
+                mock.patch.object(tk_agy, "mark_het") as het, mock.patch.object(ai, "_goi_agy_1", side_effect=mot):
+            self.assertEqual(ai._goi_agy("x", "p", model="m")[0], "ok")
+        self.assertEqual(goi, ["a1", "a2"]); het.assert_called_once_with("a1")
+
+    def test_token_suy_nghi_khong_dem_hai_lan(self):
+        ra = json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "ok",
+                         "usage": {"input_tokens": 100, "output_tokens": 40, "thinking_tokens": 30, "total_tokens": 140}}})
+        pr = mock.Mock(**{"communicate.return_value": (ra, "")})
+        with mock.patch("subprocess.Popen", return_value=pr), mock.patch.object(ai, "he_thong", return_value=""),                 mock.patch("su_kien.noi_them"):
+            self.assertEqual(ai._goi_agy_1(self.TK[0], "x", "p", None, "m", 5)[1]["output_tokens"], 40)
+
+    def test_moi_tai_khoan_mot_moi_truong(self):
+        self.assertEqual(tk_agy.env(self.TK[1])[tk_agy.CO_FILE], "1")
+        self.assertTrue(tk_agy.env(self.TK[1])["USERPROFILE"].endswith("x"))
+        self.assertNotIn(tk_agy.CO_FILE, tk_agy.env(self.TK[0]))
+
+    def test_giam_khao_agy_chi_dua_video(self):
+        import dao_dien
+        d = Path(tempfile.mkdtemp()); (d / "v.mp4").write_bytes(b"v"); (d / "a.jpg").write_bytes(b"a")
+        thay = {}
+
+        def gia(vai, p, anh, **kw):
+            thay.update(ten=[f.name for f in anh], rieng=[f.name for f in anh[0].parent.iterdir()], **kw)
+            return "{}", {}
+        dao_dien.cham_gemini_cli("p", d / "a.jpg", d / "v.mp4", {"song_song": 1, "han_s": 120, "model": "m", "tk": "a2"}, runner=gia)
+        self.assertEqual((thay["ten"], thay["rieng"], thay["ghim"], thay["timeout"]), (["video.mp4"], ["video.mp4"], "a2", 300))
 
 
 class HanMucGiongTest(unittest.TestCase):

@@ -1123,7 +1123,8 @@ def _gk_cau_hinh():
         han = max(30, int(c.get("han_s") or GK_HAN_S))
     except Exception:
         han = GK_HAN_S
-    return {"may": "gemini", "model": str(c.get("model") or GK_MODEL), "song_song": n, "han_s": han}
+    return {"may": "gemini", "model": str(c.get("model") or GK_MODEL), "song_song": n, "han_s": han,
+            "tk": str(c.get("tk") or "app")}          # "app" = qua app Antigravity; "tu_dong" / mã tài khoản = qua agy
 
 
 def _gk_sem(n):
@@ -1212,6 +1213,24 @@ def cham_gemini(p, anh, work, cfgg, runner=None, video=None):
                 pass
 
 
+def cham_gemini_cli(p, anh, video, cfgg, runner=None):
+    """Chấm bằng agy với tài khoản anh chọn (không cần mở app Antigravity). Có video thì chỉ đưa video: Gemini tự xem và nghe; không có mới đưa tờ ảnh.
+    File được chép sang thư mục tạm riêng để AI không thấy kịch bản / file khác. → chữ AI trả lời."""
+    import shutil, tempfile
+    from ai import _goi_agy
+    co_video = bool(video) and Path(video).is_file()
+    nguon = Path(video if co_video else anh)
+    with tempfile.TemporaryDirectory(prefix="xv-gk-", ignore_cleanup_errors=True) as td:
+        f = Path(td) / ("video.mp4" if co_video else "to-anh.jpg")
+        shutil.copyfile(nguon, f)
+        if co_video:
+            p += ("\n\nXEM và NGHE cả video. Chú ý: giọng đọc có khớp hình đúng lúc không; nhạc nền có át giọng không; hiệu ứng âm thanh có hợp cảnh; "
+                  "nhịp cắt cảnh; chữ trên màn hình có đọc kịp, rõ. Mục nào trượt vì nghe/xem thì ghi giây xảy ra.")
+        with _gk_sem(cfgg["song_song"]):
+            return (runner or _goi_agy)("giám khảo", p + "\n\nTrả lời CHỈ bằng JSON thuần.", [f], timeout=max(300, cfgg["han_s"]),
+                                        model=cfgg["model"], ghim=cfgg["tk"])[0]
+
+
 def _gk_ket(tho, may, co_canh_qua):
     """JSON thô của AI → kết quả đã gộp với máy kiểm; None nếu AI trả hỏng. Đề bài cũ (chỉ có 'diem') vẫn dùng được."""
     if not tho:
@@ -1242,7 +1261,9 @@ def giam_khao(sp, video, sents, edl, work, segs=None, info=None, props_f=None, c
     kq, nguon = None, "gemini"
     for lan in range(2):                      # chỉ Antigravity chấm (Kid 25/11); hỏng/quá hạn → thử lại 1 lần, vẫn hỏng → để chưa chấm
         try:
-            kq = _gk_ket(_gk_json(cham_gemini(p, anh, work, cg, runner, video=video)), may, co_canh_qua)
+            txt = (cham_gemini(p, anh, work, cg, runner, video=video) if cg.get("tk", "app") == "app" or runner is not None
+                   else cham_gemini_cli(p, anh, video, cg))
+            kq = _gk_ket(_gk_json(txt), may, co_canh_qua)
             if kq is not None:
                 break
             _gk_bao_mot_lan("sai-dinh-dang", "Gemini trả sai định dạng / thiếu mục kiểm")
