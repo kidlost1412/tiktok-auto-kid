@@ -1124,7 +1124,9 @@ def _gk_cau_hinh():
     except Exception:
         han = GK_HAN_S
     return {"may": "gemini", "model": str(c.get("model") or GK_MODEL), "song_song": n, "han_s": han,
-            "tk": str(c.get("tk") or "app")}          # "app" = qua app Antigravity; "tu_dong" / mã tài khoản = qua agy
+            "tk": str(c.get("tk") or "app"),           # "app" = qua app Antigravity; "tu_dong" / mã tài khoản = qua agy
+            "nao": str(c.get("nao") or "gemini") if str(c.get("nao") or "gemini") in ("gemini", "claude", "gpt", "tat") else "gemini",
+            "claude_model": str(c.get("claude_model") or "sonnet")}
 
 
 def _gk_sem(n):
@@ -1218,7 +1220,7 @@ def cham_gemini_cli(p, anh, video, cfgg, runner=None):
     File được chép sang thư mục tạm riêng để AI không thấy kịch bản / file khác. → chữ AI trả lời."""
     import shutil, tempfile
     from ai import _goi_agy
-    co_video = bool(video) and Path(video).is_file()
+    co_video = bool(video) and Path(video).is_file() and str(cfgg["model"]).startswith("gemini")      # model Claude qua agy không xem được video
     nguon = Path(video if co_video else anh)
     with tempfile.TemporaryDirectory(prefix="xv-gk-", ignore_cleanup_errors=True) as td:
         f = Path(td) / ("video.mp4" if co_video else "to-anh.jpg")
@@ -1229,6 +1231,14 @@ def cham_gemini_cli(p, anh, video, cfgg, runner=None):
         with _gk_sem(cfgg["song_song"]):
             return (runner or _goi_agy)("giám khảo", p + "\n\nTrả lời CHỈ bằng JSON thuần.", [f], timeout=max(300, cfgg["han_s"]),
                                         model=cfgg["model"], ghim=cfgg["tk"])[0]
+
+
+def cham_nha_khac(p, anh, cfgg):
+    """Chấm bằng Claude hoặc ChatGPT của hub (chỉ có tờ ảnh, không nghe được tiếng). → chữ AI trả lời."""
+    from ai import _goi
+    if cfgg["nao"] == "claude":
+        return _goi("giám khảo", p + "\n\nTrả lời CHỈ bằng JSON thuần.", [anh], model=cfgg["claude_model"], effort="low", nao="claude")[0]
+    return _goi("giám khảo", p + "\n\nTrả lời CHỈ bằng JSON thuần.", [anh], effort="low", nao="gpt")[0]
 
 
 def _gk_ket(tho, may, co_canh_qua):
@@ -1255,14 +1265,19 @@ def giam_khao(sp, video, sents, edl, work, segs=None, info=None, props_f=None, c
             may = kiem_may.kiem(segs, sents, info, props, co_qua=bool(sp.get("qua_tang")), co_canh_qua=co_canh_qua)
         except Exception as e:
             print(f"  (máy kiểm trước lỗi: {type(e).__name__}: {str(e)[:80]})")
+    cg = _gk_cau_hinh()
+    if cg["nao"] == "tat":                    # Kid 01/12: không chấm bằng AI (vẫn có kết quả máy kiểm, miễn phí) → video chờ anh duyệt tay
+        return {"diem": None, "dat": None, "loi": [], "sua": "", "muc": [], "may": may, "nguon": "tat"}
     anh, _ = to_ban_dung(video, sents, Path(work) / "ban-dung.jpg")
     p = prompt_mau.dien("giam-khao", **ctx_giam_khao(sp, sents, edl, may))
-    cg = _gk_cau_hinh()
-    kq, nguon = None, "gemini"
+    kq, nguon = None, cg["nao"] if cg["nao"] != "gemini" else "gemini"
     for lan in range(2):                      # chỉ Antigravity chấm (Kid 25/11); hỏng/quá hạn → thử lại 1 lần, vẫn hỏng → để chưa chấm
         try:
-            txt = (cham_gemini(p, anh, work, cg, runner, video=video) if cg.get("tk", "app") == "app" or runner is not None
-                   else cham_gemini_cli(p, anh, video, cg))
+            if cg["nao"] in ("claude", "gpt") and runner is None:
+                txt = cham_nha_khac(p, anh, cg)
+            else:
+                txt = (cham_gemini(p, anh, work, cg, runner, video=video) if cg.get("tk", "app") == "app" or runner is not None
+                       else cham_gemini_cli(p, anh, video, cg))
             kq = _gk_ket(_gk_json(txt), may, co_canh_qua)
             if kq is not None:
                 break

@@ -1545,7 +1545,10 @@ class H(BaseHTTPRequestHandler):
             sys.path.insert(0, str(CODE / "engine")); import tk_agy
             c = cfg()
             return self._json({"ds": tk_agy.ds("moi" in q), "dung": c.get("tai_khoan_agy_dung") or "tu_dong",
-                               "giam_khao": (c.get("giam_khao") or {}).get("tk") or "app"})
+                               "giam_khao": ((c.get("giam_khao") or {}).get("nao") if (c.get("giam_khao") or {}).get("nao") in ("tat", "claude", "gpt") else None)
+                               or (c.get("giam_khao") or {}).get("tk") or "app",
+                               "gk_model": ({"claude": (c.get("giam_khao") or {}).get("claude_model") or "sonnet"}.get((c.get("giam_khao") or {}).get("nao"))
+                                            or (c.get("giam_khao") or {}).get("model") or "gemini-4-hydrogen-high")})
         if u.path == "/api/agy-tk":                     # Antigravity: tài khoản đang đăng nhập + hạn mức Gemini (chỉ đọc)
             sys.path.insert(0, str(CODE / "engine")); import hoc_canh
             return self._json(hoc_canh.trang_thai_agy_day_du(nho="moi" not in q))
@@ -1794,12 +1797,27 @@ class H(BaseHTTPRequestHandler):
                 else:
                     hop_le = {t["ma"] for t in tk_agy.ds_tk(c)} | {"tu_dong"}
                     dung, gk = b.get("dung"), b.get("giam_khao")
-                    if (dung is not None and dung not in hop_le) or (gk is not None and gk not in hop_le | {"app"}):
+                    if (dung is not None and dung not in hop_le) or (gk is not None and gk not in hop_le | {"app", "tat", "claude", "gpt"}):
                         return self._json({"ok": False, "loi": "Không có tài khoản này"})
                     if dung is not None:
                         c["tai_khoan_agy_dung"] = dung
                     if gk is not None:
-                        c["giam_khao"] = {**(c.get("giam_khao") or {}), "tk": gk}
+                        g = dict(c.get("giam_khao") or {})
+                        if gk in ("tat", "claude", "gpt"):
+                            g["nao"] = gk
+                        else:
+                            g["nao"], g["tk"] = "gemini", gk
+                        c["giam_khao"] = g
+                    gm = str(b.get("gk_model") or "")[:60]
+                    if gm:
+                        g = dict(c.get("giam_khao") or {})
+                        if g.get("nao") == "claude":
+                            if gm not in ("sonnet", "opus"):
+                                return self._json({"ok": False, "loi": "Model Claude không hợp lệ"})
+                            g["claude_model"] = gm
+                        else:
+                            g["model"] = gm
+                        c["giam_khao"] = g
                     r = {"ok": True}
                 if r.get("ok"):
                     luu_cfg(c)

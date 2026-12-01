@@ -1074,6 +1074,7 @@ details.kt-tech .stat{margin-top:12px}
         <div class="grid g2e" style="gap:16px;margin-bottom:16px">
           <div><label for="agyDung">Làm video bằng tài khoản</label><select id="agyDung"><option value="tu_dong">Tự động (tài khoản còn dư nhiều nhất)</option></select></div>
           <div><label for="agyGk">Giám khảo chấm video bằng</label><select id="agyGk"><option value="app">App Antigravity (cách cũ)</option></select></div>
+          <div><label for="agyGkModel">Model giám khảo</label><select id="agyGkModel"><option value="">Đang đọc…</option></select></div>
           <div><label for="agyModel">Model Gemini khi làm video</label><select id="agyModel"><option value="">Đang đọc…</option></select></div>
           <div><label>Antigravity CLI (agy)</label><p class="note" id="agyCli" style="margin:6px 0 0">Đang kiểm…</p></div>
         </div>
@@ -2014,6 +2015,15 @@ $('#agyModel').onchange = async () => { const r = await api('/api/gpt-cai-dat', 
   if (r && r.ok === false) { toast(r.loi, 'loi'); return taiAgyCli(); }
   toast('Đã đổi model Gemini làm video'); try { ST = await api('/api/trang-thai'); veNaoChon(); } catch (e) {} };
 let _agyDn = null;
+let GK_MODEL_DANG = '';
+async function veGkModel(gk) {
+  const sel = $('#agyGkModel'), c = await api('/api/agy-cli').catch(() => ({models: []}));
+  let ds = gk === 'claude' ? [{id: 'sonnet', ten: 'Claude Sonnet (rẻ, nhanh)'}, {id: 'opus', ten: 'Claude Opus (kỹ hơn)'}] : gk === 'gpt' ? [{id: '', ten: 'Model ChatGPT đang chọn ở tab ChatGPT'}] : (c.models || []);
+  if (gk !== 'claude' && gk !== 'gpt' && !ds.some(m => m.id === GK_MODEL_DANG)) ds = [{id: GK_MODEL_DANG, ten: GK_MODEL_DANG}, ...ds];
+  setH(sel, ds.map(m => `<option value="${esc(m.id)}">${esc(m.ten || m.id)}</option>`).join('')); sel.value = GK_MODEL_DANG; sel.disabled = gk === 'tat' || gk === 'gpt';
+}
+$('#agyGkModel').onchange = async () => { const r = await api('/api/agy-cai-dat', {gk_model: $('#agyGkModel').value}); GK_MODEL_DANG = $('#agyGkModel').value;
+  toast(r.ok ? 'Đã lưu model giám khảo' : r.loi, r.ok ? undefined : 'loi'); };
 async function taiAgyDs(moi) {
   const r = await api('/api/agy-ds' + (moi ? '?moi=1' : '')), ds = r.ds || [];
   const the = t => {
@@ -2030,9 +2040,10 @@ async function taiAgyDs(moi) {
   };
   setH($('#agyDs'), `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">${ds.map(the).join('')}</div>`);
   const op = ds.map(t => [t.ma, t.ten + (t.dang_nhap === false ? ' — chưa đăng nhập' : '')]);
-  const ve = (sel, dau, v) => { setH($(sel), [...dau, ...op].map(([m, n]) => `<option value="${m}">${esc(n)}</option>`).join('')); $(sel).value = v; };
+  const ve = (sel, dau, v, tien = '') => { setH($(sel), [...dau, ...op.map(([m, n]) => [m, tien + n])].map(([m, n]) => `<option value="${m}">${esc(n)}</option>`).join('')); $(sel).value = v; };
   ve('#agyDung', [['tu_dong', 'Tự động (tài khoản còn dư nhiều nhất)']], r.dung);
-  ve('#agyGk', [['app', 'App Antigravity (cách cũ)'], ['tu_dong', 'Tài khoản còn dư nhiều nhất']], r.giam_khao);
+  ve('#agyGk', [['tat', 'Không chấm (anh tự duyệt, không tốn AI)'], ['app', 'Gemini qua app Antigravity (cách cũ)'], ['claude', 'Claude (tài khoản Claude của hub)'], ['gpt', 'ChatGPT (tài khoản ChatGPT của hub)'], ['tu_dong', 'Gemini/agy — tài khoản còn dư nhiều nhất']], r.giam_khao, 'Gemini/agy — ');
+  GK_MODEL_DANG = r.gk_model; veGkModel(r.giam_khao);
   document.querySelectorAll('[data-adn]').forEach(b => b.onclick = async () => { const x = await api('/api/agy-dang-nhap/' + b.dataset.adn, {});
     if (x.ok === false) return toast(x.loi || 'Không mở được cửa sổ đăng nhập', 'loi');
     toast('Đã mở cửa sổ đăng nhập Antigravity — xong thì bấm Làm mới'); theoDoiAgy(); });
@@ -2052,7 +2063,8 @@ $('#btnThemAgy').onclick = async () => { const ten = await hoi({tieuDe: 'Thêm t
   toast('Đã thêm — đăng nhập trong cửa sổ vừa mở'); theoDoiAgy(); };
 $('#agyDung').onchange = async () => { const r = await api('/api/agy-cai-dat', {dung: $('#agyDung').value}); toast(r.ok ? 'Đã lưu' : r.loi, r.ok ? undefined : 'loi'); };
 $('#agyGk').onchange = async () => { const v = $('#agyGk').value, r = await api('/api/agy-cai-dat', {giam_khao: v});
-  toast(!r.ok ? r.loi : v === 'app' ? 'Từ lô sau: giám khảo chấm bằng app Antigravity' : 'Từ lô sau: giám khảo tự xem video bằng tài khoản đã chọn', r.ok ? undefined : 'loi'); };
+  const ds = (await api('/api/agy-ds')); GK_MODEL_DANG = ds.gk_model; veGkModel(v);
+  toast(!r.ok ? r.loi : v === 'tat' ? 'Từ lô sau: không chấm bằng AI, video chờ anh duyệt' : v === 'app' ? 'Từ lô sau: giám khảo chấm bằng app Antigravity' : v === 'claude' || v === 'gpt' ? 'Từ lô sau: giám khảo chấm bằng ' + (v === 'claude' ? 'Claude' : 'ChatGPT') + ' (chỉ xem ảnh, không nghe tiếng)' : 'Từ lô sau: giám khảo tự xem video bằng tài khoản đã chọn', r.ok ? undefined : 'loi'); };
 async function taiAgy(moi) {
   taiAgyCli(moi).catch(e => setT($('#agyCli'), 'Không đọc được: ' + (e.message || e)));
   taiAgyDs(moi).catch(e => setT($('#agyDs'), 'Không đọc được: ' + (e.message || e)));

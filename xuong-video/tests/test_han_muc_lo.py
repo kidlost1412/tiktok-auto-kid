@@ -119,8 +119,31 @@ class NhieuTaiKhoanAgyTest(unittest.TestCase):
         def gia(vai, p, anh, **kw):
             thay.update(ten=[f.name for f in anh], rieng=[f.name for f in anh[0].parent.iterdir()], **kw)
             return "{}", {}
-        dao_dien.cham_gemini_cli("p", d / "a.jpg", d / "v.mp4", {"song_song": 1, "han_s": 120, "model": "m", "tk": "a2"}, runner=gia)
+        dao_dien.cham_gemini_cli("p", d / "a.jpg", d / "v.mp4", {"song_song": 1, "han_s": 120, "model": "gemini-4-x", "tk": "a2"}, runner=gia)
+        dao_dien.cham_gemini_cli("p", d / "a.jpg", d / "v.mp4", {"song_song": 1, "han_s": 120, "model": "claude-sonnet-5-5-low", "tk": "a2"}, runner=gia)
+        self.assertEqual(thay["ten"], ["to-anh.jpg"])      # model Claude qua agy không xem được video → đưa ảnh
+        dao_dien.cham_gemini_cli("p", d / "a.jpg", d / "v.mp4", {"song_song": 1, "han_s": 120, "model": "gemini-4-x", "tk": "a2"}, runner=gia)
         self.assertEqual((thay["ten"], thay["rieng"], thay["ghim"], thay["timeout"]), (["video.mp4"], ["video.mp4"], "a2", 300))
+
+
+class ChonGiamKhaoTest(unittest.TestCase):
+    def cham(self, cfg, **kw):
+        import dao_dien
+        d = Path(tempfile.mkdtemp()); (d / "a.jpg").write_bytes(b"a")
+        with mock.patch.object(dao_dien, "cfg_hub", return_value={"giam_khao": cfg}),                 mock.patch.object(dao_dien, "to_ban_dung", return_value=(d / "a.jpg", [])),                 mock.patch.object(dao_dien.prompt_mau, "dien", return_value="de"), mock.patch.object(dao_dien, "ctx_giam_khao", return_value={}):
+            return dao_dien.giam_khao({}, "x.mp4", [], {}, d, **kw)
+
+    def test_tat_cham_khong_goi_ai(self):
+        with mock.patch.object(ai, "_goi", side_effect=AssertionError("không được gọi AI")):
+            r = self.cham({"nao": "tat"})
+        self.assertEqual((r["nguon"], r["diem"]), ("tat", None))
+
+    def test_claude_cham_bang_anh_voi_model_da_chon(self):
+        muc = json.dumps({"muc": [{"id": k, "dat": True} for k in __import__("kiem_may").AI_HOI]})
+        with mock.patch.object(ai, "_goi", return_value=(muc, {})) as g:
+            r = self.cham({"nao": "claude", "claude_model": "opus"})
+        self.assertEqual((g.call_args.kwargs["nao"], g.call_args.kwargs["model"]), ("claude", "opus"))
+        self.assertEqual(r["nguon"], "claude"); self.assertTrue(r["dat"])
 
 
 class HanMucGiongTest(unittest.TestCase):

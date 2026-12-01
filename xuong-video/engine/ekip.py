@@ -598,7 +598,8 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
             ghi_ket_qua_giam_khao([(f'{t["vname"]}-{t["j"]}', r) for t, r in kq], ma_sp, bool(qua), log)
             for t, r in kq:
                 t["gk"] = r; t["lan"] = 1
-                log(f"  giám khảo {t['fname']}: {r.get('diem')}/10 {'ĐẠT' if r.get('dat') else 'CHƯA ĐẠT'} {'; '.join((r.get('loi') or [])[:2])}")
+                log(f"  giám khảo {t['fname']}: " + ("không chấm bằng AI (anh duyệt tay)" if r.get("nguon") == "tat" else
+                    f"{r.get('diem')}/10 {'ĐẠT' if r.get('dat') else 'CHƯA ĐẠT'} {'; '.join((r.get('loi') or [])[:2])}"))
                 SK.ghi("giam-khao", "diem", "Chấm xong", video=f'{t["vname"]}-{t["j"]}', diem=r.get("diem"), dat=r.get("dat"),
                        file=t.get("fname"), loi=(r["loi"][0][:90] if r.get("loi") else None), lan=t.get("lan"), so_loi=len(r.get("loi") or []),
                        sua=(str(r.get("sua") or "")[:90] or None))

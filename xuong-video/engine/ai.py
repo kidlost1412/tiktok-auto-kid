@@ -629,10 +629,12 @@ def _goi_gpt_1(tk, vai, prompt, anh, model, effort, timeout):
     return msg, usage
 
 
-def _goi(vai, prompt, anh=None, model=None, effort=None, timeout=1200):
-    if nao_ai() == "gpt":
+def _goi(vai, prompt, anh=None, model=None, effort=None, timeout=1200, nao=None):
+    """nao: "claude" | "gpt" | "agy" cho riêng lượt này (mặc định: bộ não đang chọn cho cả lô)."""
+    nao = nao or nao_ai()
+    if nao == "gpt":
         return _goi_gpt(vai, prompt, anh, effort, timeout)
-    if nao_ai() == "agy":
+    if nao == "agy":
         return _goi_agy(vai, prompt, anh, timeout)
     cl =cfg().get("claude", {})
     model = model or cl.get("model", "opus"); effort = effort or cl.get("effort", "high")
