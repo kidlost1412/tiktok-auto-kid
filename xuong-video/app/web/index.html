@@ -856,12 +856,14 @@ details.kt-tech .stat{margin-top:12px}
       <div id="mShopBox" style="margin-bottom:16px"><label>Chọn sản phẩm từ TikTok Shop</label>
         <div id="mShopLuoi"></div>
         <div class="shop-chon hidden" id="mShopChon"></div>
+        <div class="hidden" id="mGanBox" style="margin-top:12px"><label for="mGanVao">Gắn vào sản phẩm đã có?</label><select id="mGanVao"></select>
+          <div class="note" id="mGanNote" style="margin-top:6px"></div></div>
         <div class="note" style="margin-top:8px"><a href="#" id="mTay">Không có trên Shop? Thêm tay</a></div></div>
-      <div class="grid g2e" style="gap:16px">
+      <div class="grid g2e" style="gap:16px" id="mTenLuoi">
         <div><label id="mTenNhan" for="mTenSp">Tên gọi trong video</label><input type="text" id="mTenSp" placeholder="vd. Đạm cá Toàn Cầu"></div>
         <div id="mDocWrap"><label for="mDoc">Cách đọc tên (nếu có chữ/số khó đọc)</label><input type="text" id="mDoc" placeholder="vd. TC01=Tê Xê Không Một"></div>
       </div>
-      <div style="margin-top:16px"><label id="mKhoNhan" for="mKho">Thư mục kho video</label>
+      <div style="margin-top:16px" id="mKhoBox"><label id="mKhoNhan" for="mKho">Thư mục kho video</label>
         <div class="row nowrap" style="gap:8px"><input type="text" id="mKho" class="pick" placeholder="Bấm &quot;Chọn thư mục&quot; bên cạnh" style="flex:1;min-width:0">
           <button class="btn ghost" id="btnMKho"><svg class="i"><use href="#i-folder"/></svg>Chọn thư mục</button></div></div>
       <div style="margin-top:16px" id="mAnhTay" class="hidden"><label>Ảnh sản phẩm (để dễ nhận ra)</label>
@@ -869,7 +871,7 @@ details.kt-tech .stat{margin-top:12px}
           <div><div class="row" style="gap:8px"><button class="btn ghost" id="btnMAnhFile"><svg class="i"><use href="#i-image"/></svg>Chọn ảnh</button>
             <button class="btn ghost" id="btnMAnhVid"><svg class="i"><use href="#i-film"/></svg>Lấy ảnh từ video</button></div>
             <div class="note" style="margin-top:8px">Không chọn cũng được — hub tự lấy 1 khung hình từ video. <a href="#" id="mShopLai">← Chọn từ TikTok Shop</a></div></div></div></div>
-      <div class="row" style="margin-top:24px;padding-top:20px;border-top:1px solid var(--line)"><button class="btn go" id="btnTaoSp"><svg class="i"><use href="#i-plus"/></svg>Tạo sản phẩm</button>
+      <div class="row" style="margin-top:24px;padding-top:20px;border-top:1px solid var(--line)"><button class="btn go" id="btnTaoSp"><svg class="i"><use href="#i-plus"/></svg><span id="btnTaoSpT">Tạo sản phẩm</span></button>
         <button type="button" class="btn ghost" data-ve="ds">Huỷ</button>
         <span class="note" id="mGhiChu">Tạo xong: điền sự thật + quà tặng → bấm "Chuẩn bị kho".</span></div>
     </div>
@@ -2845,7 +2847,7 @@ function luoiShop(host, getChon, onPick) {
   const q = host.querySelector('.shq'), L = host.querySelector('.shop-luoi'), G = host.querySelector('.shgc');
   const ve = () => {
     const k = q.value.trim().toLowerCase(), ds = (SHOP.ds || []).filter(x => !k || (x.tieu_de + ' ' + x.ma.join(' ')).toLowerCase().includes(k)), chon = getChon();
-    L.innerHTML = ds.map(x => `<button type="button" class="shop-it${x.id === chon ? ' chon' : ''}" data-id="${esc(x.id)}" title="${esc(x.tieu_de)}">${x.anh ? `<img src="${esc(x.anh)}" alt="" loading="lazy" onerror="anhLoi(this)">` : `<span class="rong">${ic('pkg')}</span>`}${x.ma.length ? `<i class="gan">đã gắn ${esc(x.ma[0])}</i>` : ''}<span class="t">${esc(x.tieu_de)}</span></button>`).join('');
+    L.innerHTML = ds.map(x => `<button type="button" class="shop-it${x.id === chon ? ' chon' : ''}" data-id="${esc(x.id)}" title="${esc(x.tieu_de)}">${x.anh ? `<img src="${esc(x.anh)}" alt="" loading="lazy" onerror="anhLoi(this)">` : `<span class="rong">${ic('pkg')}</span>`}${(x.hub || []).length ? `<i class="gan">đã có: ${esc(x.hub[0].ten)}</i>` : x.ma.length ? `<i class="gan">đã gắn ${esc(x.ma[0])}</i>` : ''}<span class="t">${esc(x.tieu_de)}</span></button>`).join('');
     G.textContent = SHOP.dang ? 'Đang tải sản phẩm từ TikTok Auto Kid…' : SHOP.loi ? SHOP.loi : !(SHOP.ds || []).length ? 'Chưa có sản phẩm nào từ Shop. Vào TikTok Auto Kid → Giỏ hàng → "Lấy sản phẩm từ shop".' : ds.length ? '' : 'Không thấy sản phẩm nào khớp.';
   };
   q.oninput = ve; host.querySelector('.shlai').onclick = () => taiShop(true);
@@ -2860,13 +2862,36 @@ function mCheDo() {
 }
 function mVeChon() {
   const x = MA.shop, h = $('#mShopChon'); h.classList.toggle('hidden', !x);
-  if (x) h.innerHTML = `${anhSp(x.anh)}<div style="min-width:0"><b style="font-size:14px">${esc(tenGon(x.tieu_de))}</b><div class="note" style="font-size:12px">${x.ma.length ? 'Đã gắn giỏ hàng cho: ' + esc(x.ma.join(', ')) : 'Nhớ gắn giỏ hàng trong TikTok Auto Kid sau khi tạo.'}</div></div>`;
-  veShopTatCa();
+  if (x) h.innerHTML = `${anhSp(x.anh)}<div style="min-width:0"><b style="font-size:14px">${esc(tenGon(x.tieu_de))}</b><div class="note" style="font-size:12px">${(x.hub || []).length ? 'Listing này đã thuộc sản phẩm: ' + esc(x.hub.map(h => h.ten).join(', ')) : x.ma.length ? 'Đã gắn giỏ hàng cho: ' + esc(x.ma.join(', ')) : 'Nhớ gắn giỏ hàng trong TikTok Auto Kid sau khi tạo.'}</div></div>`;
+  mVeGan(); veShopTatCa();
 }
+const boDauGon = t => boDau(t).replace(/[^a-z0-9]/g, '');
+function mGoiY(x) {          // sản phẩm hub nhiều khả năng là cùng món với listing Shop này (đã gắn listing này, hoặc mã/tên nằm trong tiêu đề)
+  const ds = TQ.filter(p => p.loai !== 'kho-chung'), t = boDauGon(x.tieu_de);
+  const da = (x.hub || [])[0]; if (da && ds.some(p => p.ma === da.ma)) return da.ma;
+  const k = ds.find(p => boDauGon(p.ma).length >= 3 && t.includes(boDauGon(p.ma))) || ds.find(p => boDauGon(p.ten).length >= 4 && t.includes(boDauGon(p.ten)));
+  return k ? k.ma : '';
+}
+function mVeGan() {          // gắn thêm listing vào sản phẩm đã có thay vì tạo sản phẩm trùng (mỗi shop/kênh có listing riêng cho cùng 1 món)
+  const ds = TQ.filter(p => p.loai !== 'kho-chung'), box = $('#mGanBox'), x = MA.shop;
+  box.classList.toggle('hidden', !x || !ds.length || $('#mLoai').value === 'kho-chung');
+  if (!x || !ds.length) return mGanDoi();
+  const sel = $('#mGanVao'), goi = mGoiY(x);
+  sel.innerHTML = '<option value="">— Không, tạo sản phẩm mới —</option>' + ds.map(p => `<option value="${esc(p.ma)}">${esc(p.ten)}</option>`).join('');
+  sel.value = goi;
+  mGanDoi();
+}
+function mGanDoi() {
+  const g = $('#mGanBox').classList.contains('hidden') ? '' : $('#mGanVao').value, p = g && TQ.find(q => q.ma === g);
+  $('#mTenLuoi').classList.toggle('hidden', !!g); $('#mKhoBox').classList.toggle('hidden', !!g);
+  $('#btnTaoSpT').textContent = g && p ? 'Gắn vào ' + p.ten : 'Tạo sản phẩm';
+  $('#mGanNote').textContent = g ? 'Chỉ thêm listing Shop này vào sản phẩm: học cảnh, kho, ảnh, tên giữ nguyên. Giỏ hàng tự gắn ở kênh nào có listing này.' : 'Cùng 1 món nhưng mỗi shop có listing riêng? Chọn sản phẩm đã có để khỏi học và tạo trùng.';
+}
+$('#mGanVao').onchange = mGanDoi;
 luoiShop($('#mShopLuoi'), () => MA.shop && MA.shop.id, x => { if (!x) return; MA.shop = x; $('#mTenSp').value = tenGon(x.tieu_de); mVeChon(); });
 $('#mTay').onclick = e => { e.preventDefault(); MA.tay = true; MA.shop = null; mVeChon(); mCheDo(); };
 $('#mShopLai').onclick = e => { e.preventDefault(); MA.tay = false; MA.data = null; $('#mAnhXem').innerHTML = anhSp('', 'lg'); mCheDo(); };
-$('#mLoai').onchange = () => { const c = $('#mLoai').value === 'kho-chung'; mCheDo();
+$('#mLoai').onchange = () => { const c = $('#mLoai').value === 'kho-chung'; mCheDo(); mVeGan();
   $('#mDocWrap').classList.toggle('hidden', c); $('#mTenNhan').textContent = c ? 'Tên kho cảnh' : 'Tên gọi trong video';
   $('#mTenSp').placeholder = c ? 'vd. Cảnh chăm cây' : 'vd. Đạm cá Toàn Cầu';
   $('#mGhiChu').textContent = c ? 'Tạo xong: bấm "Chuẩn bị kho". Kho chung không cần sự thật hay quà tặng.' : 'Tạo xong: điền sự thật + quà tặng → bấm "Chuẩn bị kho".'; };
@@ -2881,9 +2906,16 @@ $('#btnMAnhVid').onclick = async () => {
 $('#btnTaoSp').onclick = async () => {
   const chung = $('#mLoai').value === 'kho-chung', theoShop = !chung && !MA.tay;
   if (theoShop && !MA.shop) return toast('Chọn 1 sản phẩm từ TikTok Shop trước nhé (hoặc bấm "Thêm tay")');
+  const gan = theoShop && !$('#mGanBox').classList.contains('hidden') ? $('#mGanVao').value : '';
+  if (gan) {
+    const g = await api('/api/san-pham-moi', {them_vao: gan, shop_id: MA.shop.id});
+    if (!g.ok) return toast(g.loi);
+    toast('Đã gắn thêm listing vào sản phẩm. Giỏ hàng tự gắn ở kênh nào có listing này.');
+    MA.shop = null; mVeChon(); taiShop(false); taiTongQuan(true); capNhat(); moChiTiet(g.ma, 'tt', ''); return;
+  }
   const r = await api('/api/san-pham-moi', {ten: $('#mTenSp').value, kho: $('#mKho').value, doc_la: $('#mDoc').value, loai: $('#mLoai').value, ...(theoShop ? {shop_id: MA.shop.id} : {})});
   if (!r.ok) return toast(r.loi);
-  if (theoShop) { if (r.canh_bao) toast(r.canh_bao); taiTongQuan(true); MA.shop = null; mVeChon(); }
+  if (theoShop) { if (r.canh_bao) toast(r.canh_bao); taiShop(false); taiTongQuan(true); MA.shop = null; mVeChon(); }
   else if (MA.data) { const a = await api('/api/anh-sp/' + r.ma, {data: MA.data}); if (!a.ok) toast(a.loi); MA.data = null; $('#mAnhXem').innerHTML = anhSp(''); }
   else api('/api/anh-sp/' + r.ma, {tu_video: true}).then(() => { taiTongQuan(true); capNhat(); });      // không chọn ảnh → tự lấy 1 khung từ video
   toast(chung ? 'Đã tạo. Chọn xong thư mục thì bấm Học cảnh / Chuẩn bị kho.' : 'Đã tạo. Điền sự thật + quà tặng rồi Lưu.');
@@ -2897,7 +2929,7 @@ async function taiSp() {
   let sp;
   try { sp = await api('/api/san-pham/' + ma); } catch (e) { if (tk === SP_TK) toast('Không tải được sản phẩm — thử lại', 'loi'); return; }
   if (tk !== SP_TK || !sp || sp.loi) { if (tk === SP_TK && sp && sp.loi) toast(sp.loi, 'loi'); return; }
-  SUA_SHOP = sp.shop_product_id || null; veShopTatCa(); $('#sShopBox').classList.add('hidden');
+  SUA_SHOP = sp.shop_product_id || null; SUA_IDS = [sp.shop_product_id, ...(sp.shop_product_ids || [])].filter(Boolean).map(String); veShopTatCa(); $('#sShopBox').classList.add('hidden');
   if (mismo && (spDirty() || spSnap() !== truoc)) { $('#btnLuuSp').disabled = false; return; }   // anh đang gõ dở: không ghi đè ô nhập
   $('#spKho').value = sp.kho_video || ''; $('#spGio').value = typeof sp.ten_gio === 'string' ? sp.ten_gio : ''; $('#spTenNgan').value = sp.ten_ngan || sp.ten_goi || '';
   $('#spDocLa').value = sp.doc_la && typeof sp.doc_la === 'object' ? Object.entries(sp.doc_la).map(([k, v]) => `${k} = ${v}`).join('\n') : '';
@@ -2920,12 +2952,17 @@ async function datAnhSua(body, nut) {
 }
 $('#btnSAnhFile').onclick = async () => { const d = await chonFileAnh(); if (d) datAnhSua({data: d}, $('#btnSAnhFile')); };
 $('#btnSAnhVid').onclick = () => datAnhSua({tu_video: true}, $('#btnSAnhVid'));
-let SUA_SHOP = null;                 // sản phẩm Shop hiện gắn với sản phẩm đang sửa
-VE_SHOP.push(() => {                 // dòng "đang gắn với sản phẩm Shop nào" ở mục Ảnh & sản phẩm Shop
-  const x = SUA_SHOP && (SHOP.ds || []).find(s => s.id === SUA_SHOP);
-  $('#spShopGan').innerHTML = x ? `<div class="sp-ten">${anhSp(x.anh)}<span>Đang gắn với sản phẩm Shop: <b>${esc(x.tieu_de)}</b></span></div>` : SUA_SHOP ? 'Đã gắn 1 sản phẩm TikTok Shop.' : 'Chưa gắn sản phẩm TikTok Shop nào — bấm "Lấy ảnh từ TikTok Shop" để chọn.';
+let SUA_SHOP = null;                 // listing Shop chính của sản phẩm đang sửa (ảnh lấy theo nó)
+let SUA_IDS = [];                    // mọi listing Shop gắn với sản phẩm đang sửa (mỗi shop/kênh một id)
+VE_SHOP.push(() => {                 // các listing đang gắn ở mục Ảnh & sản phẩm Shop
+  $('#spShopGan').innerHTML = SUA_IDS.length ? SUA_IDS.map(id => { const x = (SHOP.ds || []).find(s => s.id === id);
+    return `<div class="sp-ten" style="margin-bottom:8px">${x ? anhSp(x.anh) : ''}<span>${id === SUA_SHOP ? 'Listing chính (ảnh): ' : 'Listing gắn thêm: '}<b>${esc(x ? x.tieu_de : 'Sản phẩm Shop ' + id)}</b></span> <a href="#" data-go="${esc(id)}">Bỏ</a></div>`; }).join('')
+    : 'Chưa gắn sản phẩm TikTok Shop nào — bấm "Lấy ảnh từ TikTok Shop" để chọn.';
 });
-luoiShop($('#sShopLuoi'), () => SUA_SHOP, async x => { if (x && await hoi({tieuDe: 'Đổi ảnh sản phẩm?', noiDung: 'Dùng ảnh của "' + tenGon(x.tieu_de) + '" trên TikTok Shop. Có hiệu lực ngay.', nutCo: 'Đổi ảnh'})) { SUA_SHOP = x.id; datAnhSua({tu_shop: x.id}, $('#btnSAnhShop')); veShopTatCa(); } });
+$('#spShopGan').onclick = async e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault();
+  if (!await hoi({tieuDe: 'Bỏ listing này?', noiDung: 'Giỏ hàng đã gắn rồi vẫn giữ; chỉ không tự gắn thêm theo listing này nữa.', nutCo: 'Bỏ'})) return;
+  const r = await api('/api/san-pham/' + $('#spSua').value, {go_shop: a.dataset.go}); if (!r.ok) return toast(r.loi || 'Không bỏ được'); taiSp(); };
+luoiShop($('#sShopLuoi'), () => SUA_SHOP, async x => { if (x && await hoi({tieuDe: 'Gắn listing này và đổi ảnh?', noiDung: 'Dùng ảnh của "' + tenGon(x.tieu_de) + '" trên TikTok Shop và gắn listing này vào sản phẩm (các listing đã gắn vẫn giữ). Có hiệu lực ngay.', nutCo: 'Gắn & đổi ảnh'})) { SUA_SHOP = x.id; SUA_IDS = [x.id, ...SUA_IDS.filter(i => i !== x.id)]; datAnhSua({tu_shop: x.id}, $('#btnSAnhShop')); veShopTatCa(); } });
 $('#btnSAnhShop').onclick = () => $('#sShopBox').classList.toggle('hidden');
 $('#spChon').onchange = () => { hienAnhChon(); veKhoThem(); durVe($('#spChon').value); if ($('#spChon').value) lsSet('xv.sx.sp', $('#spChon').value); };
 $('#btnLuuSp').onclick = async () => {

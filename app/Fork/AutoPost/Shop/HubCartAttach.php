@@ -40,9 +40,9 @@ final class HubCartAttach
         $created = 0;
 
         foreach (AutoProduct::query()->where('enabled', true)->orderBy('code')->get() as $product) {
-            $shopId = self::hubShopId($product);
+            $shopIds = self::hubShopIds($product);
 
-            if ($shopId === null) {
+            if ($shopIds === []) {
                 continue;
             }
 
@@ -54,11 +54,17 @@ final class HubCartAttach
 
             $shops = ShopProduct::query()
                 ->whereIn('social_account_id', $channels)
-                ->where('product_id', $shopId)
+                ->whereIn('product_id', $shopIds)
                 ->get();
 
-            foreach ($shops as $shop) {
-                if ($this->attach($product, $codes[0], $shop)) {
+            // Một sản phẩm hub có thể gắn nhiều listing (mỗi shop/kênh một id). Kênh nào khớp đúng 1 listing thì gắn;
+            // khớp từ 2 trở lên (vd. cùng shop có bản thường + hàng tặng) là mơ hồ → bỏ qua, để chủ app chọn tay.
+            foreach ($shops->groupBy('social_account_id') as $perChannel) {
+                if ($perChannel->unique('product_id')->count() !== 1) {
+                    continue;
+                }
+
+                if ($this->attach($product, $codes[0], $perChannel->first())) {
                     $created++;
                 }
             }
@@ -67,19 +73,31 @@ final class HubCartAttach
         return $created;
     }
 
-    /** Sản phẩm Shop chủ app chọn trong hub cho mã này (null = chưa chọn / không hợp lệ / kho cảnh chung). */
-    public static function hubShopId(AutoProduct $product): ?string
+    /**
+     * Các listing Shop chủ app gắn cho mã này trong hub: shop_product_id (cũ, listing chính) + shop_product_ids (nhiều shop/kênh).
+     *
+     * @return list<string> rỗng = chưa chọn / không hợp lệ / kho cảnh chung
+     */
+    public static function hubShopIds(AutoProduct $product): array
     {
         $facts = is_array($product->facts) ? $product->facts : [];
 
         if (($facts['loai'] ?? null) === 'kho-chung') {
-            return null;
+            return [];
         }
 
-        $id = $facts['shop_product_id'] ?? null;
-        $id = is_int($id) ? (string) $id : $id;
+        $raw = [$facts['shop_product_id'] ?? null, ...(is_array($facts['shop_product_ids'] ?? null) ? $facts['shop_product_ids'] : [])];
+        $ids = [];
 
-        return is_string($id) && preg_match(ShopSync::ID_PATTERN, $id) === 1 ? $id : null;
+        foreach ($raw as $id) {
+            $id = is_int($id) ? (string) $id : $id;
+
+            if (is_string($id) && preg_match(ShopSync::ID_PATTERN, $id) === 1) {
+                $ids[$id] = $id;
+            }
+        }
+
+        return array_values($ids);
     }
 
     private function attach(AutoProduct $product, ?string $quyCach, ShopProduct $shop): bool

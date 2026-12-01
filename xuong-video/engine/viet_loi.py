@@ -458,7 +458,7 @@ _RE_VIEC_DUNG = re.compile(r"khối chữ|chữ to|phụ đề|bố cục|cảnh
 
 # Khoá hồ sơ chỉ máy dùng (kho, cắt khung, màu, mã shop, ghi chú đọc nhãn…): không gửi biên kịch cho đỡ token
 _KHOA_KY_THUAT = {"ma", "ten_gio", "goc_ban", "cat_khung", "cat_khung_ly_do", "thoi_luong", "kho_video", "kho_them", "loai_tru", "quy_cach",
-                  "shop_product_id", "mau_thuong_hieu", "vai_tro_rieng", "doc_la", "nhan_cung_san_pham", "chua_ro_can_kiem", "su_that_nguon"}
+                  "shop_product_id", "shop_product_ids", "mau_thuong_hieu", "vai_tro_rieng", "doc_la", "nhan_cung_san_pham", "chua_ro_can_kiem", "su_that_nguon"}
 
 
 def bai_hoc_cho_loi(ma, toi_da=10):
@@ -664,7 +664,7 @@ _RE_NHAN_DANG = re.compile(
 def sp_cho_bien_kich(sp):
     """Hồ sơ gửi biên kịch: bỏ khoá nội bộ, bỏ mô tả nhận dạng bao bì (nhan_dien_chai — đạo diễn vẫn dùng để nhận chai trong cảnh)
     và các sự thật chỉ để dạy nhận chai/tả màu nhãn (góc nhận dạng thương hiệu đã bỏ)."""
-    bo = ("kho_video", "loai_tru", "vai_tro_rieng", "cat_khung", "doc_la", "mau_thuong_hieu", "kho_them", "shop_product_id", "nhan_dien_chai")
+    bo = ("kho_video", "loai_tru", "vai_tro_rieng", "cat_khung", "doc_la", "mau_thuong_hieu", "kho_them", "shop_product_id", "shop_product_ids", "nhan_dien_chai")
     out = {k: v for k, v in sp.items() if k not in bo}
     if isinstance(out.get("su_that_duoc_noi"), list):
         out["su_that_duoc_noi"] = [x for x in out["su_that_duoc_noi"]

@@ -152,3 +152,21 @@ test('fork:auto-ingest picks up shop_product_id from the hub san-pham.json and a
     expect(ProductLink::query()->sole()->only(['auto_product_id', 'shop_product_id', 'display_name']))
         ->toBe(['auto_product_id' => 'nano-dong', 'shop_product_id' => HCA_ID, 'display_name' => 'NANO ĐỒNG']);
 });
+
+test('several listings on one hub product: each channel attaches its own listing, a channel with two is left for the owner', function (): void {
+    $b = ($this->channel)('kenh_b');
+    $c = ($this->channel)('kenh_c');
+    ($this->shop)($this->sa, HCA_ID);
+    ($this->shop)($b, HCA_ID2);
+    ($this->shop)($c, HCA_ID);
+    ($this->shop)($c, HCA_ID2);      // kênh C có cả 2 listing (vd. bản thường + hàng tặng): mơ hồ → không gắn
+    ($this->hubProduct)('tc01', ['shop_product_id' => HCA_ID, 'shop_product_ids' => [HCA_ID2], 'ten_gio' => 'KÍCH RỄ TC01']);
+
+    expect(($this->run)())->toBe(2);
+
+    $links = ProductLink::query()->get()->keyBy('social_account_id');
+    expect($links)->toHaveCount(2)
+        ->and($links[$this->sa->id]->shop_product_id)->toBe(HCA_ID)
+        ->and($links[$b->id]->shop_product_id)->toBe(HCA_ID2)
+        ->and($links->has($c->id))->toBeFalse();
+});

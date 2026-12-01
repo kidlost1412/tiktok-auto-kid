@@ -546,11 +546,68 @@ def slug(t):
     return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:30] or "sp"
 
 
+def ds_shop_cua(sp):
+    """Mọi listing Shop gắn với sản phẩm hub (listing chính + shop_product_ids): mỗi shop/kênh có id riêng cho cùng 1 sản phẩm."""
+    out = []
+    for x in [sp.get("shop_product_id"), *(sp.get("shop_product_ids") or [])]:
+        x = str(x or "")
+        if re.fullmatch(r"[0-9]{1,32}", x) and x not in out:
+            out.append(x)
+    return out
+
+
+def gan_them_shop(sp, shop_id):
+    """Gắn thêm 1 listing Shop vào sản phẩm (không đụng kho, ảnh, tên). Chưa có listing chính thì làm listing chính."""
+    ids = ds_shop_cua(sp)
+    if shop_id not in ids:
+        ids.append(shop_id)
+    sp.setdefault("shop_product_id", ids[0])
+    sp["shop_product_ids"] = [x for x in ids if x != sp["shop_product_id"]]
+
+
+def dat_shop_chinh(sp, shop_id):
+    """Đổi listing chính (ảnh lấy theo nó); các listing đã gắn vẫn giữ."""
+    ids = ds_shop_cua(sp)
+    if shop_id not in ids:
+        ids.append(shop_id)
+    sp["shop_product_id"] = shop_id
+    sp["shop_product_ids"] = [x for x in ids if x != shop_id]
+
+
+def sp_theo_shop():
+    """{shop_id: [(ma, tên)]} — sản phẩm hub (không phải kho chung) đang gắn từng listing Shop."""
+    out = {}
+    for f in sorted((HUB / "san-pham").glob("*/san-pham.json")):
+        try:
+            sp = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if sp.get("loai") == "kho-chung":
+            continue
+        for sid in ds_shop_cua(sp):
+            out.setdefault(sid, []).append((f.parent.name, sp.get("ten_goi") or f.parent.name))
+    return out
+
+
 def tao_san_pham(b):
     ten = (b.get("ten") or "").strip()
+    them_vao = (b.get("them_vao") or "").strip()
+    if them_vao:                                   # listing Shop khác của sản phẩm đã có: chỉ gắn thêm, không tạo mới / không ghi đè
+        shop_id = str(b.get("shop_id") or "").strip()
+        f = HUB / "san-pham" / them_vao / "san-pham.json"
+        if not anh_sp.ma_hop_le(them_vao) or not f.exists() or not re.fullmatch(r"[0-9]{1,32}", shop_id):
+            return {"ok": False, "loi": "Không gắn thêm được: sản phẩm hoặc listing Shop không hợp lệ"}
+        sp = json.loads(f.read_text(encoding="utf-8"))
+        if sp.get("loai") == "kho-chung":
+            return {"ok": False, "loi": "Kho cảnh chung không gắn với Shop"}
+        gan_them_shop(sp, shop_id)
+        f.write_text(json.dumps(sp, ensure_ascii=False, indent=1), encoding="utf-8")
+        return {"ok": True, "ma": them_vao, "gan_them": True}
     if not ten:
         return {"ok": False, "loi": "Thiếu tên sản phẩm"}
     ma = b.get("ma") or slug(ten)
+    if not b.get("ma") and (HUB / "san-pham" / ma / "san-pham.json").exists():       # trùng tên: trước đây lặng lẽ ghi đè kho/ảnh/listing của sản phẩm cũ
+        return {"ok": False, "trung": ma, "loi": f'Đã có sản phẩm "{ma}". Muốn gắn thêm listing Shop này vào nó thì chọn "Gắn thêm vào sản phẩm đã có"; muốn tạo riêng thì đổi tên khác.'}
     d = HUB / "san-pham" / ma; d.mkdir(parents=True, exist_ok=True)
     f = d / "san-pham.json"
     sp = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
@@ -561,7 +618,7 @@ def tao_san_pham(b):
         sp["kho_video"] = b["kho"].strip().strip('"')
     shop_id = str(b.get("shop_id") or "").strip()
     if re.fullmatch(r"[0-9]{1,32}", shop_id) and sp.get("loai") != "kho-chung":
-        sp["shop_product_id"] = shop_id           # nhớ sản phẩm Shop đã chọn (để gắn giỏ hàng trong TikTok Auto)
+        gan_them_shop(sp, shop_id)                # nhớ sản phẩm Shop đã chọn (để gắn giỏ hàng trong TikTok Auto)
     if b.get("doc_la"):
         dl = doc_la_tu_text(b["doc_la"])
         if dl:
@@ -577,7 +634,7 @@ def tao_san_pham(b):
     f.write_text(json.dumps(sp, ensure_ascii=False, indent=1), encoding="utf-8")
     out = {"ok": True, "ma": ma}
     if sp.get("shop_product_id") and b.get("anh_shop", True):
-        g, err = anh_sp.dat_tu_shop(ma, sp["shop_product_id"])     # ảnh thật của sản phẩm Shop đã chọn
+        g, err = anh_sp.dat_tu_shop(ma, shop_id)     # ảnh thật của sản phẩm Shop đã chọn
         if not g:
             out["canh_bao"] = err
     return out
@@ -1564,8 +1621,9 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._json({"ok": False, "loi": f"{type(e).__name__}: {e}"})
         if u.path == "/api/shop-sp":          # sản phẩm TikTok Shop (từ app TikTok Auto) để chọn khi thêm sản phẩm
-            ds = anh_sp.ds_shop("moi" in q)
+            ds = anh_sp.ds_shop("moi" in q); theo = sp_theo_shop()
             return self._json({"ok": ds is not None, "ds": [{"id": x["id"], "tieu_de": x["tieu_de"], "ten_ngan": x["ten_ngan"], "gia": x["gia"], "ma": x["ma"],
+                                                          "hub": [{"ma": m, "ten": t} for m, t in theo.get(x["id"], [])],
                                                           "anh": f"/api/shop-anh/{x['id']}?v={x['anh_v']}" if x["co_anh"] else None} for x in ds or []],
                                "loi": None if ds is not None else "Chưa kết nối được TikTok Auto (đang tắt?). Bật app rồi bấm Tải lại."})
         if u.path.startswith("/api/shop-anh/"):
@@ -1667,7 +1725,7 @@ class H(BaseHTTPRequestHandler):
                 f, err = anh_sp.dat_tu_shop(ma, str(b["tu_shop"]))
                 if f:
                     sj = HUB / "san-pham" / ma / "san-pham.json"
-                    sp = json.loads(sj.read_text(encoding="utf-8")); sp["shop_product_id"] = str(b["tu_shop"])
+                    sp = json.loads(sj.read_text(encoding="utf-8")); dat_shop_chinh(sp, str(b["tu_shop"]))
                     sj.write_text(json.dumps(sp, ensure_ascii=False, indent=1), encoding="utf-8")
             elif b.get("tu_video"):
                 f = anh_sp.tao_tu_video(ma, ngau_nhien=True)
@@ -1805,7 +1863,13 @@ class H(BaseHTTPRequestHandler):
             if "kho_v3" in b:                                               # "Phiếu kiểu mới (thử)": học + nạp kho bằng phiếu kiểu 3 (tắt = chạy như cũ)
                 sp["kho_v3"] = bool(b["kho_v3"])
             if re.fullmatch(r"[0-9]{1,32}", str(b.get("shop_product_id") or "")):
-                sp["shop_product_id"] = str(b["shop_product_id"])
+                dat_shop_chinh(sp, str(b["shop_product_id"]))
+            if re.fullmatch(r"[0-9]{1,32}", str(b.get("go_shop") or "")):             # bỏ 1 listing gắn nhầm
+                con = [x for x in ds_shop_cua(sp) if x != str(b["go_shop"])]
+                if con:
+                    sp["shop_product_id"], sp["shop_product_ids"] = con[0], con[1:]
+                else:
+                    sp.pop("shop_product_id", None); sp.pop("shop_product_ids", None)
             if "ten_gio" in b:
                 sp["ten_gio"] = str(b["ten_gio"]).strip().upper()[:30]   # tên sản phẩm trên giỏ hàng TikTok (app TikTok Auto dùng)
             if str(b.get("ten_ngan") or "").strip():                       # tên gọi ngắn AI đọc trong video (bắt buộc có trong lời)
