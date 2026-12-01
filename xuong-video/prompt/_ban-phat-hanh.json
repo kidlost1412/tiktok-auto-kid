@@ -8,8 +8,8 @@
   "ver": "2.4.0"
  },
  "dao-dien": {
-  "hash": "4a014df984bd89ad",
-  "ver": "2.4.1"
+  "hash": "45f584927525b654",
+  "ver": "2.4.6"
  },
  "giam-khao": {
   "hash": "a8e8248372c5dafa",
@@ -58,5 +58,9 @@
  "mo-ta-gemini": {
   "hash": "4eb3d7fb6012b234",
   "ver": "1.2.4"
+ },
+ "dao-dien-agy": {
+  "hash": "55c39e60f374fc20",
+  "ver": "2.4.6"
  }
 }

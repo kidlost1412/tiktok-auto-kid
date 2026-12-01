@@ -82,8 +82,8 @@ class DaoDienChonTest(unittest.TestCase):
         L, ghi = BC.ep_bo_cuc(segs, ban, random.Random(1), lambda sg, n: [])
         self.assertEqual(L, ban); self.assertEqual(ghi, [])             # không ép trần 45% / sàn 35% / ≤ 2 liền
 
-    def test_day_qua_2_8s_doi_khung_khong_doi_kieu(self):
-        segs = [doan(0, "day", dur=3.4), doan(1, "day", dur=2.5)]
+    def test_day_qua_nguong_doi_khung_khong_doi_kieu(self):
+        segs = [doan(0, "day", dur=BC.DAI_DAY + 0.6), doan(1, "day", dur=BC.DAI_DAY - 0.3)]
         L, ghi = BC.ep_bo_cuc(segs, ["day", "day"], random.Random(1), None)
         self.assertEqual(L, ["day", "day"])
         self.assertTrue(segs[0].get("doi_khung")); self.assertFalse(segs[1].get("doi_khung"))

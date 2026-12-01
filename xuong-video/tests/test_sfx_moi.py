@@ -52,7 +52,7 @@ class TestDanhMuc(Nen):
     def test_goi_moi_du_va_da_do_san(self):
         dm = SFX.danh_muc()
         moi = [e for e in dm.values() if e["goc"] == "moi"]
-        self.assertEqual(len(moi), 40)                                     # 45 file đóng gói − 5 file chói bị CAM (ting/xèng 8,5–9 kHz, tách bật lửa, 2 máy đánh chữ)
+        self.assertEqual(len(moi), 37)                                     # 45 file đóng gói − 5 file chói bị CAM − 2 rít đĩa − 1 bút chì (bỏ hẳn 01/12) (ting/xèng 8,5–9 kHz, tách bật lửa, 2 máy đánh chữ)
         for e in moi:
             for k in ("nhom", "vai", "mo_ta", "dai", "dinh_db", "t_dinh", "t_bat", "tan_cong"):
                 self.assertIn(k, e, e["file"])
@@ -169,7 +169,8 @@ class TestAnhXa(Nen):
     def test_the_qua_va_hop_qua_mot_tieng(self):
         for loai in ("the_qua", "hop_qua"):
             ev = self.lich([kh(loai, 2.0, 5.0)], total=8)
-            self.assertEqual(len(ev), 1, loai)
+            self.assertEqual(len([e for e in ev if e["nhom"] != "keo_len"]), 1, loai)      # + 1 tiếng dâng dẫn vào (01/12), cùng một cử chỉ
+            self.assertEqual(len({e.get("cum") for e in ev}), 1, loai)
 
     def test_nut_gio_hang_dung_tu_noi(self):
         ev = self.lich([kh("nut_gio_hang", 15.4, 18.0, t_am=15.9)], total=18)
@@ -469,8 +470,8 @@ class TestHookMacDinh(Nen):
 
     def test_thuc_don_am_mo_theo_loi_mo(self):
         tp = {m[0]["nhom"] for m in (self.mo("Cùng là bọ trĩ mà sao vườn anh sạch", k) for k in range(40)) if m}
-        self.assertIn("rit_dia", tp)                                                      # tương phản → rít đĩa được phép
-        self.assertLessEqual(tp, {"rit_dia", "dap", "vut_nhe"})
+        self.assertNotIn("rit_dia", tp)                                                   # 01/12 Kid: rít đĩa ("xẹt xẹt") bỏ hẳn
+        self.assertLessEqual(tp, {"dap", "vut_nhe"})
         for loi in ("Phuy 200 lít chỉ 350 nghìn", "Giá chỉ ba trăm nghìn"):
             so = {m[0]["nhom"] for m in (self.mo(loi, k) for k in range(40)) if m}
             self.assertIn("ting", so)                                                     # mở bằng số/giá → chuông
@@ -559,3 +560,86 @@ class TestChiSoLich(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBangTraPhongCach(Nen):
+    """Bảng tra hiệu ứng 01/12 mục 4a/4d: trần cử chỉ/10 s theo phong cách (gu), nhóm tránh, một file không lặp trong 8 s."""
+    BL = [kh("hook_dap", 0.4, 2), kh("nhan_dan", 3, 4.5), kh("so_dem", 5, 7), kh("canh_bao", 8, 9), kh("the_qua", 10, 12),
+          kh("checklist", 12.5, 15, n=3), kh("nhan_dan", 15.5, 16.5), kh("nut_gio_hang", 17, 19.5, t_am=17.5)]
+
+    def cu_chi_10s(self, ev):
+        gs = [t for t, _ in SFX._cu_chi(ev)]
+        return max(sum(1 for g in gs if t <= g < t + 10) for t in gs) if gs else 0
+
+    def test_tran_theo_phong_cach(self):
+        for gu, pc in SFX.PHONG_CACH.items():
+            for seed in range(4):
+                ev = self.lich(self.BL, total=20, seed=seed, gu=gu, cuts=[2, 5, 8, 11, 14, 17], trans="slideleft")
+                self.assertLessEqual(self.cu_chi_10s(ev), SFX.MAT_DO_PC[pc], (gu, seed, SFX.tom_tat(ev)))
+
+    def test_sang_it_hon_manh(self):
+        n = lambda gu: sum(len(self.lich(self.BL, total=20, seed=s, gu=gu)) for s in range(4))
+        self.assertLessEqual(n("tvc_cao_cap"), n("viral_soi_dong"))
+
+    def test_nhom_tranh_khong_xuat_hien(self):
+        for gu, pc in SFX.PHONG_CACH.items():
+            for seed in range(4):
+                ev = self.lich(self.BL, total=20, seed=seed, gu=gu, giu_mo=True)
+                self.assertFalse({e["nhom"] for e in ev} & set(SFX.TRANH_PC[pc]), (gu, seed))
+
+    def test_gu_la_giu_tran_cu(self):
+        a = self.lich(self.BL, total=20, seed=1)
+        b = self.lich(self.BL, total=20, seed=1, gu="gu_khong_co")
+        self.assertEqual(SFX.tom_tat(a), SFX.tom_tat(b))
+
+    def test_mot_file_khong_lap_trong_8s(self):
+        for seed in range(6):
+            ev = self.lich(self.BL, total=20, seed=seed, gu="viral_soi_dong")
+            for i, a in enumerate(ev):
+                for b in ev[i + 1:]:
+                    if a["file"] == b["file"] and not (a.get("cum") and a.get("cum") == b.get("cum")) and len(SFX.KHO.get(a["nhom"]) or []) > 1:
+                        self.assertGreaterEqual(abs(b["t_neo"] - a["t_neo"]), SFX.CACH_FILE_S - 1e-6, (seed, a["file"], a["t_neo"], b["t_neo"]))
+
+    def test_mot_ho_ui_ca_khoi_so(self):
+        for seed in range(8):
+            ev = self.lich(self.BL, total=20, seed=seed, gu="viral_soi_dong")
+            self.assertLessEqual(len({e["nhom"] for e in ev} & set(SFX.HO_UI)), 1, (seed, SFX.tom_tat(ev)))
+
+    def test_dap_toi_da_3_cach_3s(self):
+        bl = [kh("hook_dap", 1.2 * k, 1.2 * k + 0.8) for k in range(14)]
+        for seed in range(5):
+            d = sorted(e["t_neo"] for e in self.lich(bl, total=18, seed=seed, muc="soi_dong") if e["nhom"] == "dap")
+            self.assertLessEqual(len(d), SFX.TOI_DA_NHOM["dap"], d)
+            self.assertTrue(all(b - a >= SFX.NHAC_LAI_S - 1e-6 for a, b in zip(d, d[1:])), d)
+
+    def test_vut_chuyen_canh_dinh_truoc_nhat_cat(self):
+        ev = [e for e in self.lich([kh("canh_bao", 0.5, 1.5)], cuts=[3, 7, 11], total=14, trans="slideleft") if e["nguon"] == "chuyen"]
+        self.assertTrue(ev)
+        for e in ev:
+            c = min((3, 7, 11), key=lambda c: abs(c - e["t_neo"]))
+            self.assertLessEqual(e["t_neo"], c)
+            self.assertLess(e["t"], c)
+
+    def test_cat_thang_khong_vut(self):
+        ev = self.lich([kh("canh_bao", 0.5, 1.5)], cuts=[3, 7, 11], total=14, trans="cat", cau=[3, 7, 11])
+        self.assertFalse([e for e in ev if e["vai"] == "whoosh"], SFX.tom_tat(ev))
+
+    def test_gsap_chu_mat_na_khong_vut_khong_dap(self):
+        bl = [kh("chu_mat_na", 1, 3), kh("hook_mat_na", 4, 6), kh("loi_nay", 7, 8, vai="warn", text="12"), kh("loi_roi", 9, 10, vai="warn")]
+        ev = self.lich(bl, total=12, gsap=True)
+        self.assertFalse([e for e in ev if e["nhom"] in ("vut_nhe", "dap")], SFX.tom_tat(ev))
+
+    def test_dem_so_tach_theo_nhip_roi_ting(self):
+        ev = self.lich([kh("chu_so", 2.0, 5.0, so="16", am="tick")], total=8, gsap=True)
+        t = [e["t_neo"] for e in ev]
+        self.assertEqual(ev[-1]["nhom"], "ting")
+        self.assertAlmostEqual(ev[-1]["t_neo"], F(2.0) / 30 + 0.98, places=1)
+        gap = [b - a for a, b in zip(t, t[1:-1])]
+        self.assertTrue(len(t) >= 4 and gap == sorted(gap), (t, gap))       # thưa dần như số chậm lại
+
+    def test_mot_tieng_dang_truoc_qua(self):
+        ev = self.lich([kh("the_qua", 4.0, 7.0), kh("hop_qua", 9.0, 11.0)], total=12)
+        k = [e for e in ev if e["nhom"] == "keo_len"]
+        self.assertEqual(len(k), 1)
+        self.assertAlmostEqual(k[0]["t_neo"], F(4.0) / 30 + 0.05, places=2)
+        self.assertLess(k[0]["t"], k[0]["t_neo"])

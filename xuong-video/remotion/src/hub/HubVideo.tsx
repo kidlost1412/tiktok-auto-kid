@@ -35,6 +35,7 @@ export type HubProps = {
   cta: {kind: string; line1: string; line2: string; f0: number; header?: string};
   arrow: {f0: number; label: string};
   progress_bar: boolean;
+  dong_chu?: string;              // 01/12: 'gsap' = khối chữ lớn chuyển động bằng GSAP (ChuGsap.tsx)
   loi?: Loi;                      // khung "chữ theo lời" (v10): thay thẻ + phụ đề
 };
 
@@ -221,11 +222,11 @@ const Progress: React.FC<{p: HubProps}> = ({p}) => {
 // Lớp chữ trong suốt: FFmpeg dựng nền video, rồi ghép lớp này lên trên.
 export const HubOverlay: React.FC<HubProps> = (p) => p.loi ? <AbsoluteFill style={{backgroundColor: 'transparent'}}>
   {p.atmos && <Atmos {...p.atmos}/>}
-  <ChuTheoLoi loi={p.loi}/>
+  <ChuTheoLoi loi={p.loi} gsap={p.dong_chu === 'gsap'}/>
 </AbsoluteFill> : p.blocks ? <AbsoluteFill style={{backgroundColor: 'transparent'}}>
   {p.atmos && <Atmos {...p.atmos}/>}
   <Progress p={p}/>
-  <Blocks blocks={p.blocks} th={{font: FONT, accent: p.colors.accent, red: p.colors.brand_red, green: p.colors.brand_green, text: p.colors.text,
+  <Blocks blocks={p.blocks} th={{font: FONT, accent: p.colors.accent, red: p.colors.brand_red, green: p.colors.brand_green, text: p.colors.text, dong: p.dong_chu,
     day: p.lines?.length && p.cap && p.cap.bat !== false ? p.cap.center_y - 80 : undefined}}/>
   {p.lines && p.cap && <Caption3 lines={p.lines} cfg={p.cap} font={FONT} accent={p.colors.accent} text={p.colors.text}/>}
   <Arrow p={p}/>

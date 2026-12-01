@@ -6,6 +6,7 @@ import {fitText} from '@remotion/layout-utils';
 import React from 'react';
 import {AbsoluteFill, Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Kim} from './ChuLon';
+import {ChuKhongLoG, KhoiG} from './ChuTheoLoiG';
 
 loadFont({family: 'BVP Bold', url: staticFile('BeVietnamPro-Bold.ttf'), weight: '700'});
 loadFont({family: 'Anton', url: staticFile('Anton-Regular.ttf'), weight: '400'});
@@ -18,9 +19,9 @@ export type Loi = {khoi: LoiKhoi[]; hook?: {text: string; f0: number; f1: number
   nguoi?: {dir: string; n: number; f0: number}} | null;     // nguoi: chuỗi PNG người đã tách (public/<dir>/frame_000001.png…) vẽ ĐÈ lên chữ khổng lồ → chữ nằm sau người
   qua?: {text: string; f0: number; f1: number; y: number; mau: string} | null; dan_mau: string};
 
-const RONG = 790;                     // rộng tối đa khối chữ (v10), căn giữa khung
-const LH = 1.14;                      // dòng đủ cao cho dấu tiếng Việt chữ hoa
-const BONG = '0 0 3px rgba(0,0,0,0.85), 0 3px 2px rgba(0,0,0,0.55), 0 8px 22px rgba(0,0,0,0.55)';   // viền tối mềm + bóng đổ
+export const RONG = 790;                     // rộng tối đa khối chữ (v10), căn giữa khung
+export const LH = 1.14;                      // dòng đủ cao cho dấu tiếng Việt chữ hoa
+export const BONG = '0 0 3px rgba(0,0,0,0.85), 0 3px 2px rgba(0,0,0,0.55), 0 8px 22px rgba(0,0,0,0.55)';   // viền tối mềm + bóng đổ
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 const toi = (hex: string, k: number) => {           // làm tối màu hex (mặt dưới chữ bóng)
@@ -29,7 +30,7 @@ const toi = (hex: string, k: number) => {           // làm tối màu hex (mặ
   return `rgb(${c.join(',')})`;
 };
 
-const vua = (text: string, font: string, weight: string, toiDa: number, rong = RONG) =>
+export const vua = (text: string, font: string, weight: string, toiDa: number, rong = RONG) =>
   Math.min(toiDa, fitText({text, withinWidth: rong, fontFamily: font, fontWeight: weight}).fontSize * 0.96);
 
 const rgba = (hex: string, a: number) => {
@@ -38,7 +39,7 @@ const rgba = (hex: string, a: number) => {
 };
 
 // Mặt chữ: gloss = bóng kim loại (tên hàng); hop = nhãn dán (nền màu, chữ tối); vien = chữ rỗng viền màu rồi đổ đầy; flat = màu trơn + bóng tối
-const matChu = (b: LoiKhoi, px: number, t: number): React.CSSProperties => {
+export const matChu = (b: LoiKhoi, px: number, t: number): React.CSSProperties => {
   if (b.look === 'gloss') return {backgroundImage: `linear-gradient(180deg,#FFFFFF 0%,${b.mau} 52%,${toi(b.mau === '#FFFFFF' ? '#C9D3DD' : b.mau, 0.72)} 100%)`,
     WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent',
     filter: 'drop-shadow(0 0 2px rgba(0,0,0,0.9)) drop-shadow(0 7px 12px rgba(0,0,0,0.6))'};
@@ -50,7 +51,7 @@ const matChu = (b: LoiKhoi, px: number, t: number): React.CSSProperties => {
 };
 
 const MAT_KEYS = ['backgroundImage', 'WebkitBackgroundClip', 'backgroundClip', 'WebkitTextFillColor', 'filter', 'color', 'textShadow', 'WebkitTextStroke', 'paintOrder'] as const;
-const tachMat = (base: React.CSSProperties) => {          // mặt chữ → đặt trên TỪNG chữ cái (kiểu gõ/rơi); hộp nền (hop) ở lại khối cha
+export const tachMat = (base: React.CSSProperties) => {          // mặt chữ → đặt trên TỪNG chữ cái (kiểu gõ/rơi); hộp nền (hop) ở lại khối cha
   const khung: Record<string, unknown> = {...base}, mat: Record<string, unknown> = {};
   for (const k of MAT_KEYS) {
     if (k in base) { mat[k] = (base as Record<string, unknown>)[k]; delete khung[k]; }
@@ -121,7 +122,7 @@ const GachChan: React.FC<{mau: string; t: number}> = ({mau, t}) => {        // g
   </svg>;
 };
 
-const GioNeon: React.FC<{mau: string; f: number; px: number}> = ({mau, f, px}) => {   // icon giỏ hàng nét neon đứng rời cạnh từ chính, vệt sáng chạy
+export const GioNeon: React.FC<{mau: string; f: number; px: number}> = ({mau, f, px}) => {   // icon giỏ hàng nét neon đứng rời cạnh từ chính, vệt sáng chạy
   const s = px * 0.78;
   return <svg width={s} height={s} viewBox="0 0 64 64" style={{filter: `drop-shadow(0 0 8px ${mau}) drop-shadow(0 0 2px rgba(0,0,0,0.8))`, flex: 'none'}}>
     <g fill="none" stroke={mau} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round">
@@ -196,14 +197,14 @@ const ChuKhongLo: React.FC<{h: NonNullable<Loi['hook']>}> = ({h}) => {
   </AbsoluteFill>;
 };
 
-const NguoiHook: React.FC<{h: NonNullable<Loi['hook']>}> = ({h}) => {      // người tách sẵn, đúng khung theo số khung hiện tại
+export const NguoiHook: React.FC<{h: NonNullable<Loi['hook']>}> = ({h}) => {      // người tách sẵn, đúng khung theo số khung hiện tại
   const f = useCurrentFrame();
   const n = h.nguoi;
   if (!n || f < h.f0 || f >= h.f1 || f - n.f0 >= n.n) return null;
   return <AbsoluteFill><Img src={staticFile(`${n.dir}/frame_${String(f - n.f0 + 1).padStart(6, '0')}.png`)}/></AbsoluteFill>;
 };
 
-const DongQua: React.FC<{q: NonNullable<Loi['qua']>}> = ({q}) => {
+export const DongQua: React.FC<{q: NonNullable<Loi['qua']>}> = ({q}) => {
   const f = useCurrentFrame();
   if (f < q.f0 || f >= q.f1) return null;
   const t = f - q.f0;
@@ -218,13 +219,13 @@ const DongQua: React.FC<{q: NonNullable<Loi['qua']>}> = ({q}) => {
   </div>;
 };
 
-export const ChuTheoLoi: React.FC<{loi: Loi}> = ({loi}) => {
+export const ChuTheoLoi: React.FC<{loi: Loi; gsap?: boolean}> = ({loi, gsap}) => {   // gsap: chữ do GSAP dựng (01/12), nhịp + kiểu hiện + màu giữ nguyên
   const f = useCurrentFrame();
   const b = loi.khoi.find(k => f >= k.f0 && f < k.f1);       // cắt cứng: một khối mỗi lúc
   return <AbsoluteFill>
-    {loi.hook && <ChuKhongLo h={loi.hook}/>}
+    {loi.hook && (gsap ? <ChuKhongLoG h={loi.hook}/> : <ChuKhongLo h={loi.hook}/>)}
     {loi.hook?.nguoi && <NguoiHook h={loi.hook}/>}
-    {b && <Khoi key={b.f0} b={b} danMau={loi.dan_mau}/>}
+    {b && (gsap ? <KhoiG key={b.f0} b={b} danMau={loi.dan_mau}/> : <Khoi key={b.f0} b={b} danMau={loi.dan_mau}/>)}
     {loi.qua && <DongQua q={loi.qua}/>}
   </AbsoluteFill>;
 };

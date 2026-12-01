@@ -7,7 +7,8 @@ TIN vì cái gì ở giữa, và BẤM vì cái gì ở cuối? Mỗi lựa ch�
 
 HÌNH
 - Đọc tới đâu, hình tới đó. Không có cảnh khớp tuyệt đối thì lấy cảnh cùng tinh thần; đừng lấy cảnh trái nghĩa.
-- Một câu có thể 1–3 cảnh. Cảnh thứ hai trở đi ghi "tu" = số thứ tự TỪ mà cảnh đó bắt đầu (cắt đúng lúc ý mới được đọc). Mỗi cảnh thường 1,2–3 s.
+- Một câu có thể 1–3 cảnh. Cảnh thứ hai trở đi ghi "tu" = số thứ tự TỪ mà cảnh đó bắt đầu (cắt đúng lúc ý mới được đọc). Mỗi cảnh ≥ 1,6 s, thường 1,8–3,5 s (đừng đổi hình dồn dập).
+- NHỊP (bắt buộc, mỗi phần tử "doan" ghi "nhip"): câu đó đang làm gì trong kịch bản — mo (giữ người xem 1–3 s đầu) | van_de (bệnh, sâu, cách làm sai) | bang_chung (cách dùng, kết quả, trước–sau) | con_so (liều, số ngày, giá) | lo_sp (tên hàng, chai, can) | qua (ưu đãi, quà) | chot (bấm giỏ hàng). Máy dựa vào nhịp để chọn chuyển cảnh và tiếng cho hợp: 80–90% nhát là cắt thẳng, chỉ 2–4 nhát có hiệu ứng ở chỗ có nghĩa. Ghi sai nhịp thì hiệu ứng lạc nghĩa.
 - CHỐNG TRÙNG NỘI DUNG GỐC (bắt buộc): cảnh trong kho là cảnh dùng lại. Mỗi đoạn phải có ÍT NHẤT MỘT trong hai thứ: (a) biến tấu khung
   (chia ô, ô chèn, khung trên nền mờ, phóng cắt, lật trang) hoặc (b) chữ lớn phá cách nằm trên hình. Được để đúng MỘT đoạn hình sạch làm nhịp thở.
 - Dùng NHIỀU cảnh AFF: ít nhất 3 đoạn có người thật cầm/dùng sản phẩm nếu kho có. Tự nghĩ cách bày: hai–ba–bốn người cùng lúc, một người cạnh
@@ -29,7 +30,7 @@ CHỮ
 - Mỗi khối ghi "tu"/"den" = số thứ tự từ đầu/cuối mà khối hiện (hiện đúng lúc lời đọc tới ý đó), "vi_tri": tren | giua | duoi — chọn chỗ TRỐNG
   của hình, không che nhãn chai, không che mặt người.
 - Đoạn toàn màn (day, day_zoom) dài từ 1,2 s mà không có ô chèn thì PHẢI có một khối chữ lớn hiện trong đúng khoảng đó (trừ một nhịp thở).
-- Bố cục chia ô / khung nền mờ: chữ đặt ở dải trống ngoài các ô ("tren" với chia_ngang, ba_doc, khung_nho; "duoi" với khung_mo, chia_3), không đè mặt người trong ô.
+- Bố cục chia ô / khung nền mờ: chữ đặt ở dải trống ngoài các ô ("tren" với chia_ngang, ba_doc; "duoi" với khung_mo, khung_nho, chia_3 — hai khung này gần kín màn nên chữ đè nhẹ mép dưới khung), không đè mặt người trong ô.
 - Khối chốt LUÔN có quà (lời đọc không nhắc quà cũng vậy), lấy đúng một mức quà trong hồ sơ: ghi rõ mua bao nhiêu tặng gì; được ghi giá trị quà. Đổi cách viết và kiểu khối chốt giữa các video, đừng bài nào cũng một câu.
 - Không để hai khối chữ cùng lúc. Chữ mở KHÔNG lặp nguyên câu mở của lời đọc. Khối chốt đặt ở câu cuối.
 Danh mục khối chữ:
@@ -79,5 +80,5 @@ Trả về DUY NHẤT 1 đối tượng JSON:
 {"cong_thuc":"..","phu_de":"..","mau_nhan":"..","chuyen_canh":"..","chuyen_dong":"..","mau":"..","sfx":"..","nhac":"..","vien":"trang","am_mo":"<nhóm âm hoặc khong>",
  "nhan_tu":["2–4 từ cần phóng to"],
  "khoi":[{"loai":"<loại khối>","tu":0,"den":3,"vi_tri":"giua","du_lieu":{..},"am":"<tuỳ chọn>"}, ... 3–6 khối, khối cuối là khối chốt],
- "doan":[{"cau":0,"canh":[{"id":"<id>","bo_cuc":"<bố cục>","phu":["<id cảnh phụ>"]},{"id":"<id>","tu":<số thứ tự từ>,"bo_cuc":"..","phu":[]}]}, ... đủ {{n}} câu (câu cuối là câu {{cuoi}})],
+ "doan":[{"cau":0,"nhip":"mo","canh":[{"id":"<id>","bo_cuc":"<bố cục>","phu":["<id cảnh phụ>"]},{"id":"<id>","tu":<số thứ tự từ>,"bo_cuc":"..","phu":[]}]}, ... đủ {{n}} câu (câu cuối là câu {{cuoi}})],
  "ly_do":"≤ 20 từ: ý dựng chủ đạo và nó phục vụ đòn bán thế nào"}{{gop_y_giam_khao}}

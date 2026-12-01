@@ -292,6 +292,14 @@ HOP_DONG = {
 }
 
 
+# 30/11: đạo diễn riêng cho Gemini (Antigravity) — chỉ dùng khi bộ não là agy; Claude/ChatGPT vẫn dùng "dao-dien"
+VAI["dao-dien-agy"] = dict(VAI["dao-dien"], ten="Đạo diễn — bản cho Gemini (Antigravity)",
+                           mo_ta="Như đạo diễn, viết riêng cho Gemini: ít trường tuỳ chọn, máy tự đặt chữ né nhãn, luật âm thanh cứng, thực đơn đã lọc để video sau khác video trước.",
+                           file="dao-dien-agy.md",
+                           bien=dict(VAI["dao-dien"]["bien"], luat_chuyen="Luật chuyển cảnh theo chế độ đang bật (cắt thẳng / mềm theo gu)"))
+HOP_DONG["dao-dien-agy"] = HOP_DONG["dao-dien"]
+
+
 # ---------------------------------------------------------------- đường dẫn
 def _tt(key):
     if key not in VAI:
@@ -744,7 +752,7 @@ def _ctx_xem_thu(key, ma):
     if key == "lenh-gemini":
         return {"kho_video": sp.get("kho_video", "<thư mục kho>"),
                 "duong_dan_mo_ta": str(duong_dan_hieu_luc("mo-ta-gemini"))}, ""
-    if key in ("dao-dien", "giam-khao"):
+    if key in ("dao-dien", "dao-dien-agy", "giam-khao"):
         side = _sidecar_moi(ma)
         if not side:
             raise _ThieuDuLieu("Sản phẩm này chưa có video nào được làm nên chưa có dữ liệu để xem thử đạo diễn/giám khảo. Hãy chạy sản xuất 1 video trước.")
@@ -774,6 +782,9 @@ def _ctx_xem_thu(key, ma):
         chung = dao_dien.canh_them(ds_them)
         qua = dao_dien.canh_qua(ma, cfg().get("kho_qua"))
         c, _s, _t, _ids = dao_dien.ctx_dao_dien(ma, sp, voice, meta.get("kich_ban") or {}, shots, gu, random.Random(1), qua=qua, chung=chung)
+        if key == "dao-dien-agy":
+            import nhanh_agy
+            nhanh_agy.ctx_agy(c, gu, giu_xoay=False)
         return c, f"Lấy từ video mới nhất: {side.name} (gu {gu}). Danh sách cảnh ứng viên là một lần chọn thử."
     raise _ThieuDuLieu("Vai này chưa hỗ trợ xem thử.")
 

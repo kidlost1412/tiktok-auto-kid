@@ -164,7 +164,7 @@ def render(plan, voice, shots, kho, out_path, music=None):
         L = layouts[i]; opt = BC.tuy_chon(rng, sg["shot"], vien)
         nhan_ = (sg["shot"].get("soat") or {}).get("nhan")
         khoa_nhan = sg["shot"].get("nhan_can_hop") and not nhan_       # kho kiểu 3: có chai SP mà chưa định vị nhãn → không phóng nửa sau
-        if L == "day" and not khoa_nhan and (sg.get("doi_khung") or sg["dur"] > 2.8):    # khung toàn màn nguyên gốc > 2,8 s → đổi khung giữa đoạn (không đổi kiểu)
+        if L == "day" and not khoa_nhan and (sg.get("doi_khung") or sg["dur"] > BC.DAI_DAY):    # khung toàn màn nguyên gốc > DAI_DAY s → đổi khung giữa đoạn (không đổi kiểu)
             BC.dat_doi_khung(opt, nhan_)
         scmd, k = ["ffmpeg", "-v", "error", "-y"], 0
         sh_ = sg["shot"]; con = float(sh_.get("den", sh_["tu"] + sh_["dai"])) - float(sg["src_start"])   # phần cảnh còn được dùng

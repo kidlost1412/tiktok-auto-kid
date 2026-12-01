@@ -9,13 +9,14 @@ Trả về đoạn filter FFmpeg cho từng đoạn cảnh + mốc ô xuất hi�
 from pathlib import Path
 
 W, H, FPS = 1080, 1920, 30
+DAI_DAY = 3.6   # toàn màn nguyên khung dài hơn → đổi khung giữa đoạn (chống reup). Kid 01/12: 2,8 → 3,6 cho cảnh đứng lâu hơn
 B = 8          # viền trắng
 R = 30         # bo góc
 MASK_DIR = Path(__file__).resolve().parent / "_mask"
 
 RECTS = {   # (x, y, w, h) — w,h là phần hình bên trong viền
-    "khung_mo":   [(56, 180, 968, 1430)],
-    "khung_nho":  [(160, 260, 760, 1140)],
+    "khung_mo":   [(32, 140, 1016, 1560)],    # Kid 01/12: khung đứng 1 mình to gần kín màn (cũ 968×1430)
+    "khung_nho":  [(48, 170, 984, 1500)],     # cũ 760×1140 — quá nhỏ
     "chia_doi":   [(32, 170, 1000, 740), (32, 946, 1000, 740)],
     "chia_ngang": [(24, 330, 508, 1080), (548, 330, 508, 1080)],
     "luoi_4":     [(36, 170, 490, 720), (554, 170, 490, 720), (36, 924, 490, 720), (554, 924, 490, 720)],
@@ -83,7 +84,7 @@ MO_TA = {   # kiểu → (mô tả 1 dòng cho đạo diễn, số cảnh phụ 
     "pip_troi": ("cảnh chính toàn màn + 1 ô cảnh phụ lớn bật vào giữa phía trên (tránh khi cảnh chính là chai cận)", 1),
     "pip_giua": ("cảnh chính toàn màn + 1 ô phụ ngang lớn giữa phía trên (tránh khi cảnh chính là chai cận)", 1),
     "khung_mo": ("cảnh thu vào khung bo góc lớn, viền trắng, trên nền mờ của chính nó", 0),
-    "khung_nho": ("khung bo góc nhỏ hơn trên nền mờ, chừa chỗ cho chữ", 0),
+    "khung_nho": ("khung bo góc gần kín màn trên nền mờ", 0),
     "chia_doi": ("2 ô trên/dưới cùng vào một lúc (chính + 1 phụ), hợp so sánh trước/sau", 1),
     "chia_ngang": ("2 cột cạnh nhau cùng vào một lúc (chính + 1 phụ), hợp hai người cùng cầm chai", 1),
     "luoi_4": ("lưới 2×2 cùng vào một lúc (chính + 3 phụ), rất hiếm, chỉ 1 lần/video, đoạn ≥ 2,2 s", 3),
@@ -236,7 +237,7 @@ def chon_bo_cuc(segs, rng, nhip="vua"):
         opts = dict(TRONG_SO)
         if nhip == "nhanh":
             opts["day"] += 0.08
-        if d > 2.8:
+        if d > DAI_DAY:
             opts.pop("day")
         if d < 1.5:
             opts.pop("chia_doi", None); opts.pop("chia_ngang", None)
@@ -282,6 +283,12 @@ def ep_bo_cuc(segs, layouts, rng, lay_phu=None, khung=None, kho_canh=None, used=
     L, ghi = _ep_bo_cuc(segs, layouts, rng, lay_phu)
     for i, sg in enumerate(segs):
         K = L[i]
+        # 30/11: đoạn có ô QUÀ THẬT trong kiểu ô hẹp (chia_doi…) mà cảnh chính là người → trước đây bị hạ khung_mo làm MẤT ô quà;
+        # đoạn chốt chia_doi → khối chốt đè ô dưới. Cả hai đổi sang chia_ngang (ô dọc cao: người vừa, dải trống phía trên cho khối chốt).
+        co_q = any(str(p.get("id", "")).startswith("Q-") for p in sg.get("phu_shots") or [])
+        if K in O_HEP and K not in O_CAO and K not in NEN_RO and ((co_q and not vua_o_hep(sg["shot"], K)) or (K == "chia_doi" and i == len(segs) - 1 > 0)):
+            ghi.append(f"đoạn {i}: {K}→chia_ngang (giữ ô quà / chừa chỗ khối chốt)"); L[i] = K = "chia_ngang"
+            sg["phu_shots"] = list(sg.get("phu_shots") or [])[:SO_PHU[K]]
         if K not in O_HEP:
             continue
         phu = list(sg.get("phu_shots", []))
@@ -448,7 +455,7 @@ def _khung_loi(segs, L, ghi, lay_phu=None, rng=None, kho_canh=None, used=None, m
     giu = sorted(co_o, key=lambda i: abs(i - len(L) / 2))[:O_KHUNG_LOI]
     for i in co_o:
         if i not in giu:
-            L[i] = "day" if float(segs[i]["dur"]) <= 2.8 else "day_zoom"
+            L[i] = "day" if float(segs[i]["dur"]) <= DAI_DAY else "day_zoom"
             ghi.append(f"đoạn {i}: khung chữ theo lời → toàn màn (ô/khung chỉ {O_KHUNG_LOI} lần)")
     for i, K in moi.items():
         L[i] = K; ghi.append(f"đoạn {i}: {K} ({float(segs[i]['dur']):.1f}s)")
@@ -511,7 +518,7 @@ def _ep_bo_cuc(segs, layouts, rng, lay_phu=None):
     def hop_cung(i, K, cur):          # luật cứng của đoạn máy-tự-gán i với kiểu K (cur = danh sách kiểu hiện hành)
         if K in ("pip_troi", "pip_giua") and chai(i):
             return False
-        if K == "day" and dur(i) > 2.8:
+        if K == "day" and dur(i) > DAI_DAY:
             return False
         if K == "luoi_4" and dur(i) < 2.2:
             return False
@@ -539,7 +546,7 @@ def _ep_bo_cuc(segs, layouts, rng, lay_phu=None):
         K = L[i]
         if K in ("pip_troi", "pip_giua") and chai(i):
             return "khung_mo"
-        if K == "day" and dur(i) > 2.8:
+        if K == "day" and dur(i) > DAI_DAY:
             return "day_zoom"
         if K == "luoi_4" and (dur(i) < 2.2 or "luoi_4" in L[:i]):
             return "chia_doi" if dur(i) >= 1.5 else "khung_mo"
@@ -552,9 +559,9 @@ def _ep_bo_cuc(segs, layouts, rng, lay_phu=None):
         K = sua_dd(i) if dd[i] else sua_cung(i)
         if K != L[i]:
             ghi.append(f"đoạn {i}: {L[i]}→{K} (" + ("thiếu cảnh phụ/quá ngắn, giữ ý đạo diễn gần nhất" if dd[i] else "luật cứng") + ")"); L[i] = K
-        if dd[i] and K == "day" and dur(i) > 2.8 and not segs[i].get("doi_khung"):
+        if dd[i] and K == "day" and dur(i) > DAI_DAY and not segs[i].get("doi_khung"):
             segs[i]["doi_khung"] = True
-            ghi.append(f"đoạn {i}: day {dur(i):.1f}s > 2,8 s → đổi khung giữa đoạn, giữ kiểu đạo diễn chọn (chống reup)")
+            ghi.append(f"đoạn {i}: day {dur(i):.1f}s > {DAI_DAY:g} s → đổi khung giữa đoạn, giữ kiểu đạo diễn chọn (chống reup)")
     tu_do = [i for i in range(n) if not dd[i]]
     if not tu_do:
         return L, ghi

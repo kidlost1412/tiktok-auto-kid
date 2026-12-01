@@ -25,6 +25,7 @@
   "2.0.2": "Lời nhắc MỚI cho Học cảnh kiểu 3 (phiếu đoạn cảnh, chỉ chạy khi anh bật \"Phiếu kiểu mới (thử)\" ở sản phẩm): Antigravity xem trọn video, tự chia đoạn và ghi phiếu chi tiết cho từng đoạn. Vai này là MỚI nên không thay đổi gu nào anh đang dùng."
  },
  "dao-dien": {
+  "2.4.6": "Mỗi cảnh đứng ít nhất 1,6 giây, thường 1,8–3,5 giây cho đỡ gấp. Khung nền mờ đứng một mình nay to gần kín màn, chữ đặt mép dưới khung. Mỗi câu ghi thêm \"nhip\" (mở, vấn đề, bằng chứng, con số, lộ sản phẩm, quà, chốt) để máy chọn chuyển cảnh và tiếng đúng nghĩa theo bảng tra hiệu ứng.",
   "1.2.13": "Đạo diễn bớt khuôn 'ô trên nền mờ': cảnh toàn màn là chính, mỗi video một ý dựng chủ đạo, có khoảng thở, không nhồi chữ và hiệu ứng.",
   "1.2.15": "Đạo diễn được nghĩ như editor: tự chọn bố cục (thêm 3 ô, 3 dải, lật trang nhanh), đặt chữ lớn theo đúng từ trong lời đọc, chọn tiếng theo nghĩa, và dùng nhiều cảnh người thật cầm sản phẩm. Máy không còn tự đổi lựa chọn của đạo diễn.",
   "1.2.42": "Đạo diễn giờ xem mỗi cảnh qua 3 khung (đầu, giữa, cuối đoạn dùng được) thay vì 1 ảnh, và được chọn trong nhiều cảnh hơn mỗi câu, nên ít chọn nhầm cảnh có ảnh đại diện không đúng với clip thật.",
@@ -50,5 +51,9 @@
  },
  "doc-nhan": {
   "1.2.44": "Hồ sơ sản phẩm ghi thẳng sự thật, bỏ các tiền tố như \"chủ hàng xác nhận\", \"mặt trước nhãn:\"; mục chưa rõ ghi ngắn gọn."
+ },
+ "dao-dien-agy": {
+  "2.4.6": "Bỏ hẳn tiếng rít đĩa than (xẹt xẹt) khỏi gợi ý tiếng mở đầu. Mỗi cảnh đứng ít nhất 1,6 giây, thường 1,8–3,5 giây (trước 1,1–3 giây, đổi hình quá gấp). Mỗi câu ghi thêm \"nhip\" để máy chọn chuyển cảnh đúng nghĩa; số tiếng do máy giới hạn theo gu.",
+  "2.4.3": "Đề đạo diễn riêng cho Gemini (Antigravity): máy tự đặt chữ né nhãn, tối đa 2 khối tự chọn tiếng, thực đơn nhạc/màu/kiểu dựng xoay vòng để video sau khác video trước. Claude và ChatGPT vẫn dùng đề cũ."
  }
 }

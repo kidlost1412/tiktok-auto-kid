@@ -1121,6 +1121,7 @@ details.kt-tech .stat{margin-top:12px}
           <div><label for="cdEffort">Độ kỹ của Claude (Cao = kỹ hơn, tốn hạn mức hơn)</label><select id="cdEffort"><option value="high">Cao</option><option value="medium">Vừa</option><option value="low">Thấp</option></select></div>
           <div><label for="cdPer">Mỗi lời đọc dùng cho</label><select id="cdPer"><option value="1">1 video</option><option value="2">2 video (2 đạo diễn)</option><option value="3">3 video (3 đạo diễn)</option></select></div>
           <div><label for="cdDungLai">Vòng sửa sau giám khảo</label><select id="cdDungLai"><option value="0">Tắt — giám khảo chỉ chấm, ghi bài học</option><option value="1">Bật — bản chưa đạt được đạo diễn sửa và dựng lại 1 lần (giữ bản điểm cao hơn)</option></select></div>
+          <div><label for="cdDongChu">Chữ chuyển động GSAP</label><select id="cdDongChu"><option value="">Tắt — chữ kiểu mặc định</option><option value="gsap">Bật — chữ lớn, mở đầu và khung chữ theo lời do GSAP dựng; thẻ quà, nút giỏ, bảng so sánh vẫn kiểu mặc định</option></select></div>
           <div><label for="cdCoChu">Cỡ phụ đề (1 = mặc định, 0.7–1.6)</label><input type="number" id="cdCoChu" min="0.7" max="1.6" step="0.05" value="1"></div>
         </div>
         <div class="row" style="margin-top:20px"><span class="pill y hidden" id="cdChuaLuu">Chưa lưu</span><button class="btn go" id="btnLuuCd" disabled><svg class="i"><use href="#i-save"/></svg>Lưu cài đặt</button></div>
@@ -1780,7 +1781,7 @@ function dienTuST() {                    // lần đầu có ST: điền các ô
   if (!$('#tkChuyen')._ok) { $('#tkChuyen')._ok = true; $('#tkChuyen').checked = ST.tu_chuyen !== false; $('#tkChuyen').disabled = false; }
 }
 ['#tdyBat', '#tdyDat', '#tdyBo'].forEach(i => { $(i).addEventListener('input', () => { TDY_BAN = true; banVe(); }); $(i).addEventListener('change', () => { TDY_BAN = true; banVe(); }); });
-['#cdModel', '#cdEffort', '#cdPer', '#cdCoChu', '#cdDungLai'].forEach(i => $(i).addEventListener('change', () => { CD_BAN = true; banVe(); }));
+['#cdModel', '#cdEffort', '#cdPer', '#cdCoChu', '#cdDungLai', '#cdDongChu'].forEach(i => $(i).addEventListener('change', () => { CD_BAN = true; banVe(); }));
 let CN_P = null, CN_LAI = false, CN_LOI = false, CN_T = null, LO_TRUOC = null, LO_XONG = {}, KHO_YC = null;
 function mangLoi(loi) {                       // chấm đầu trang đỏ + "Mất kết nối" khi không hỏi được xưởng; hết lỗi thì tự xoá
   CN_LOI = loi; const c = document.querySelector('.hdr-chip'); c.classList.toggle('bad', loi); c.querySelector('.dot').classList.toggle('bad', loi);
@@ -3169,7 +3170,7 @@ $('#btnGdId').onclick = async () => {
 async function taiCd() { taiNhac(); taiODia(); taiTp(); taiKg(); taiGd();
   // mở thẳng ?tab=cai-dat lúc trạng thái chưa về: chờ lấy trạng thái rồi mới điền
   if (!ST.claude) { try { ST = await api('/api/trang-thai'); } catch (e) { return; } }
-  if (!CD_BAN) { $('#cdModel').value = ST.claude.model; $('#cdEffort').value = ST.claude.effort; $('#cdPer').value = ST.video_moi_giong; $('#cdCoChu').value = ST.co_chu ?? 1; $('#cdDungLai').value = ST.dung_lai ? '1' : '0'; }   // anh đang sửa dở thì không ghi đè
+  if (!CD_BAN) { $('#cdModel').value = ST.claude.model; $('#cdEffort').value = ST.claude.effort; $('#cdPer').value = ST.video_moi_giong; $('#cdCoChu').value = ST.co_chu ?? 1; $('#cdDungLai').value = ST.dung_lai ? '1' : '0'; $('#cdDongChu').value = ST.dong_chu || ''; }   // anh đang sửa dở thì không ghi đè
   $('#btnLuuCd').disabled = false; taiTk(); }
 // ---------- NHẠC & ÂM THANH
 let NH_T = null;
@@ -3207,7 +3208,7 @@ $('#btnNhacThem').onclick = () => nhacThem('nhac');
 $('#btnSfxThem').onclick = () => nhacThem('sfx');
 $('#btnLuuCd').onclick = async () => {
   if ($('#btnLuuCd').disabled) return;
-  const r = await api('/api/cai-dat', {model: $('#cdModel').value, effort: $('#cdEffort').value, video_moi_giong: +$('#cdPer').value, co_chu: +$('#cdCoChu').value || 1, dung_lai: $('#cdDungLai').value === '1'});
+  const r = await api('/api/cai-dat', {model: $('#cdModel').value, effort: $('#cdEffort').value, video_moi_giong: +$('#cdPer').value, co_chu: +$('#cdCoChu').value || 1, dung_lai: $('#cdDungLai').value === '1', dong_chu: $('#cdDongChu').value});
   if (r && r.ok === false) return toast(r.loi || 'Không lưu được', 'loi');
   CD_BAN = false; banVe(); toast('Đã lưu cài đặt'); capNhat();
 };

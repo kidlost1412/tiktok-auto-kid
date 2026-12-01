@@ -28,6 +28,28 @@ COT = ["file", "goc", "giong", "gu_dao_dien", "cong_thuc", "diem_giam_khao", "la
        "sfx", "nhac", "thoi_luong", "caption", "hashtag", "loi", "canh", "may_sua", "danh_gia_kid", "gop_y_kid", "luot_xem", "don"]
 
 
+
+
+def co_nhac_nen(khung, rng):
+    """Kid 01/12: khung không phụ đề (chữ theo lời) → không nhạc nền; khung thẻ đồ hoạ → video có video không (~50%)."""
+    if khung == "chu_theo_loi":
+        return False
+    return rng.random() < 0.5
+
+
+NHIP_HOP = ("mo", "van_de", "bang_chung", "con_so", "lo_sp", "qua", "chot")    # bảng tra hiệu ứng mục 1
+
+
+def nhip_cau(edl):
+    """{số câu: nhịp} từ edl["doan"][..]["nhip"]; nhịp ngoài bảng tra → bỏ."""
+    ra = {}
+    for d in (edl or {}).get("doan") or []:
+        if isinstance(d, dict) and str(d.get("nhip", "")).strip() in NHIP_HOP:
+            try:
+                ra[int(d.get("cau"))] = str(d["nhip"]).strip()
+            except (TypeError, ValueError):
+                pass
+    return ra
 def ly_do_giong(e):
     """(lý do dễ đọc, hết credit?) từ lỗi ElevenLabs: lấy status/message trong e.body["detail"] (str(e) chỉ có header HTTP), không có thì str(e)."""
     b = getattr(e, "body", None)
@@ -469,6 +491,8 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
         t.update(edl=edl, st=st, sua=sua)
         st["khung_dung"] = t.get("khung", "the_do_hoa")
         st["loi_bang"] = t.get("bang")
+        st["gu"] = t["gu"]                      # khung thẻ đồ hoạ chọn bảng chuyển cảnh mạnh theo gu đạo diễn
+        st["nhip_cau"] = nhip_cau(edl)          # bảng tra 01/12: nhịp đạo diễn ghi cho từng câu → chuyển cảnh hợp nhịp
         t["plan"] = {"seed": t["rng"].randint(1, 10**9), "phong_cach": st, "canh": t["sc"].get("canh", []), "dong": t["sc"].get("dong"),
                      "ten_thuong_hieu": (sp.get("ten_ngan") or sp["ten_goi"]).upper(), "edl_segs": segs,
                      "vmin": khung_giay(sp, CFG)[0]}
@@ -489,6 +513,8 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
     def _dung_nen(t):
         SK.ghi("dung", "bat-dau", "Đang dựng nền", video=f'{t["vname"]}-{t["j"]}')
         music = music_pick(t["st"].get("nhac"), t["rng"])
+        if not co_nhac_nen(t["st"].get("khung_dung"), t["rng"]):
+            music = None
         t["music"] = music
         tag = "MIXKIT" if music else "CHON-NHAC-TIKTOK"
         fname = f"{ma_sp}_{t['sc']['goc']}_{t['gu']}_{tag}_{datetime.datetime.now():%Y%m%d-%H%M%S}-{t['j'] + 1}.mp4"

@@ -71,16 +71,26 @@ def _hook_sau_nguoi(base, work_dir, loi):
         print(f"  ⚠ hook sau người lỗi: {e}")
 
 
-def _chuyen_manh(base, info, loi, plan):
-    """23/11 khung chữ theo lời: thay xfade mềm bằng chuyển cảnh MẠNH (whip/flash/glitch/zoom) ở vài nhát cắt đổi ý. Lỗi → giữ nền cắt thẳng."""
+def _chuyen_manh(base, info, loi, plan, do_hoa=None):
+    """23/11 khung chữ theo lời: thay xfade mềm bằng chuyển cảnh MẠNH (whip/flash/glitch/zoom) ở vài nhát cắt đổi ý. Lỗi → giữ nền cắt thẳng.
+    do_hoa = (doi_y, phu, gu): khung thẻ đồ hoạ — 2–3 nhát, mỗi kiểu một lần, bảng kiểu theo gu đạo diễn (chon_chuyen_manh.chon_do_hoa)."""
     try:
         import chuyen_canh_manh as CCM
-        from chon_chuyen_manh import chon, SFX_TEN
-        ks = loi["khoi"]
-        doi_y = [b["f0"] / FPS for a, b in zip(ks, ks[1:]) if a.get("vai") != b.get("vai")]
-        phu = [b["f0"] / FPS for b in ks]
+        from chon_chuyen_manh import chon, chon_do_hoa, SFX_TEN, SFX_CHUYEN
         cuts = info.get("cuts", [])
-        ch = chon(cuts, info["thoi_luong"], doi_y, phu, random.Random(f"{plan.get('seed', 0)}-ccm"))
+        rng = random.Random(f"{plan.get('seed', 0)}-ccm")
+        if do_hoa:
+            doi_y, phu, gu, cau, khoi = (tuple(do_hoa) + (None, None))[:5]
+            ch = chon_do_hoa(cuts, info["thoi_luong"], doi_y, phu, rng, gu, cau, khoi)
+            SFX_TEN = SFX_CHUYEN
+        else:
+            ks = loi["khoi"]
+            doi_y = [b["f0"] / FPS for a, b in zip(ks, ks[1:]) if a.get("vai") != b.get("vai")]
+            phu = [b["f0"] / FPS for b in ks]
+            from chon_chuyen_manh import PHONG_CACH, CHO_PHEP, KIEU
+            pc = PHONG_CACH.get((plan.get("phong_cach") or {}).get("gu"))       # bảng tra 3a: số nhát + kiểu theo phong cách của gu (v10 cũ: 6 nhát, mọi gu)
+            kieu = tuple(k for k in KIEU if not pc or k in CHO_PHEP[pc]) or KIEU
+            ch = chon(cuts, info["thoi_luong"], doi_y, phu, rng, toi_da={"sang": 3, "ke": 3, "chuyen": 4}.get(pc, 6), kieu=kieu)
         if not ch:
             return
         tmp = Path(base).with_name("base_manh.mp4")
@@ -89,8 +99,8 @@ def _chuyen_manh(base, info, loi, plan):
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(mid), "-i", str(base), "-map", "0:v", "-map", "1:a?", "-c", "copy", str(tmp)], check=True)
         mid.unlink(missing_ok=True)
         os.replace(tmp, base)
-        info["chuyen_manh"] = ",".join(f"{t}:{k}" for t, k, _ in ch)
-        kc = {min(cuts, key=lambda c: abs(c - t)): k for t, k, _ in ch}
+        info["chuyen_manh"] = ",".join(f"{c[0]}:{c[1]}" for c in ch)
+        kc = {min(cuts, key=lambda c: abs(c - x[0])): x[1] for x in ch}
         info["_ccm_tung"] = [SFX_TEN.get(kc.get(c), "cat") for c in cuts]
     except Exception as e:
         print(f"  ⚠ chuyển cảnh mạnh lỗi: {e}")
@@ -101,7 +111,7 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
     st = plan["phong_cach"]
     work_dir = Path(work_dir); work_dir.mkdir(parents=True, exist_ok=True)
     base = work_dir / "base.mp4"
-    cat_cung = st.get("khung_dung") == "chu_theo_loi"      # khung chữ theo lời: nền cắt thẳng, chuyển cảnh mạnh gắn sau (_chuyen_manh)
+    cat_cung = True      # cả hai khung: nền cắt thẳng, chuyển cảnh mạnh gắn sau (_chuyen_manh); chuyen_canh của đạo diễn chỉ còn được chấp nhận, không còn tác dụng
     info = render(dict(plan, khong_chu=True, **({"phong_cach": dict(st, chuyen_canh="cat")} if cat_cung else {})), voice, shots, kho, base, music)   # nền + âm thanh
     total = info["thoi_luong"]; dur_f = int(round(total * FPS))
     sents = sentence_times(voice["text"], voice["words"])
@@ -139,6 +149,7 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
                 "upper": pick("viet_hoa", st.get("viet_hoa"), rng) == "co"},
         "caption": {"style": cap, "center_y": cy, "upper": pick("viet_hoa", st.get("viet_hoa"), rng) == "co", "group": 2 if big else rng.choice([3, 4])},
         "colors": {"accent": ACCENT[mau_nhan], "brand_red": "#D7262E", "brand_green": "#2E9E44", "text": "#FFFFFF"},
+        "dong_chu": os.environ.get("XUONG_DONG_CHU") or CFG.get("dong_chu") or "",   # 01/12 thử: "gsap" = chữ lớn chuyển động GSAP
         "open_card": {"kind": pick("the_mo", st.get("the_mo"), rng), "text": (st.get("chu_the_mo") or plan.get("ten_thuong_hieu", ""))[:26],
                       "f1": min(int(round((sents[0]["e"] + 0.3) * FPS)), 100)},
         "cta": {"kind": pick("the_chot", st.get("the_chot"), rng), "line1": ((qua or {}).get("dong1") or st.get("chu_chot_1") or "QUÀ TẶNG THEO ĐƠN")[:26],
@@ -163,6 +174,9 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
         props["loi"] = loi
         _chuyen_manh(base, info, loi, plan)
         _hook_sau_nguoi(base, work_dir, loi)       # sau chuyển cảnh mạnh: camera lùi + cắt người phải tính trên nền cuối cùng
+    else:
+        _chuyen_manh(base, info, None, plan, do_hoa=([s["s"] for s in sents[1:]], [b["f0"] / FPS for b in blocks or []], st.get("gu"),
+                                                 [(s["s"], s.get("text", ""), (st.get("nhip_cau") or {}).get(k, (st.get("nhip_cau") or {}).get(str(k)))) for k, s in enumerate(sents)], [(b["f0"] / FPS, b.get("loai")) for b in blocks or []]))
     if blocks:                         # né nhãn chai: dời khối chữ / mũi tên giỏ hàng sang khoảng trống
         info["ne_nhan"] = dat_khoi(blocks, doan)
         info["khung_tron"] = khung_tron(doan, blocks)     # đoạn toàn màn trơ chữ (chỉ báo cho giám khảo/máy kiểm, không tự thêm chữ)
@@ -196,7 +210,7 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
     ev = []
     if blocks or loi:   # chặng 3: SFX khớp khối chữ + điểm cắt
         bl = CTL.lich_am(props["loi"]) if loi else [{"loai": b["loai"], "f0": b["f0"], "f1": b["f1"], "n": len((b.get("data") or {}).get("items") or []) or 3,
-               "text": (b.get("data") or {}).get("text", ""), "am": b.get("am")} for b in blocks]
+               "text": (b.get("data") or {}).get("text", ""), "so": (b.get("data") or {}).get("so"), "am": b.get("am")} for b in blocks]
         tien_t = gio_xeng(words, bl[-1], random.Random(f"{plan.get('seed', 0)}-xeng"))
         if tien_t is not None:
             bl[-1]["tien_t"] = tien_t
@@ -207,7 +221,7 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
         ev = SFX.len_lich(st.get("sfx"), bl, info.get("cuts", []), total, rng, info.get("pops"), tr,
                           am_mo=st.get("am_mo"), lat_trang=[d["lat"] for d in (info.get("doan") or []) if d.get("lat")], chuyen_tung_cat=tung,
                           nhan=tu_nhan(words, keys), cau=[s["s"] for s in sents[1:]], dong=[l["f0"] / FPS for l in lines[1:]] if lines else None,
-                          giong_t0=words[0]["s"] if words else None, loi_dau=sents[0]["text"] if sents else None)   # tiếng mở theo câu mở, không đè giọng
+                          giong_t0=words[0]["s"] if words else None, loi_dau=sents[0]["text"] if sents else None, gu=st.get("gu"), gsap=(os.environ.get("XUONG_DONG_CHU") or CFG.get("dong_chu") or "") == "gsap")   # tiếng mở theo câu mở, không đè giọng
         info["sfx_lich"] = SFX.tom_tat(ev)
         print(f"    SFX {len(ev)} tiếng: {info['sfx_lich']}")
     info["punch"] = chon_punch(ev, total, sau=loi["hook"]["f1"] / FPS if loi and loi.get("hook") else 0)   # không giật zoom trong hook (lệch lớp người)

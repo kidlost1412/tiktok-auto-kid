@@ -4,7 +4,7 @@ import datetime, json, math, re, subprocess, threading, zlib
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-from ai import goi, lay_json
+from ai import goi, lay_json, nao_ai
 import prompt_mau
 import loc_v3
 from bo_cuc import SO_PHU, la_chai, ep_bo_cuc
@@ -34,7 +34,7 @@ BO_CUC_MO_TA = {
     "pip_troi": "cảnh chính toàn màn + 1 ô cảnh phụ lớn, đặt GIỮA phía trên (vùng trời) (KHÔNG dùng khi cảnh chính là chai cận)",
     "pip_giua": "cảnh chính + ô phụ ngang lớn, đặt GIỮA phía trên (KHÔNG dùng khi cảnh chính là chai cận)",
     "khung_mo": "cảnh thu vào khung bo góc lớn trên nền mờ của chính nó",
-    "khung_nho": "khung bo góc nhỏ hơn trên nền mờ",
+    "khung_nho": "khung bo góc gần kín màn trên nền mờ",
     "chia_doi": "2 ô trên/dưới (cảnh chính + 1 phụ), ô 2 hiện sau — hợp so sánh trước/sau",
     "chia_ngang": "2 cột cạnh nhau (cảnh chính + 1 phụ)",
     "luoi_4": "lưới 2×2 (cảnh chính + 3 phụ) hiện lần lượt — chỉ 1 lần/video, đoạn ≥ 2,2 s",
@@ -798,23 +798,36 @@ def ctx_dao_dien(ma, sp, voice, script, shots, gu_key, rng, gop_y="", tranh=(), 
     return ctx, sents, total, ids
 
 
-def de_dao_dien(ctx, khung=None):
-    """Đề bài đạo diễn đã điền. Khung "chữ theo lời": cắt luôn phần luật CHỮ của mẫu (chỉ khi mẫu còn đúng mốc; mẫu Kid sửa khác thì giữ nguyên)."""
-    mau = prompt_mau.doc("dao-dien")[0]
+def de_dao_dien(ctx, khung=None, key=None):
+    """Đề bài đạo diễn đã điền. Khung "chữ theo lời": cắt luôn phần luật CHỮ của mẫu (chỉ khi mẫu còn đúng mốc; mẫu Kid sửa khác thì giữ nguyên).
+    key: "dao-dien" (Claude/ChatGPT) | "dao-dien-agy" (Gemini — bản chữ theo lời cắt cả phần ÂM THANH, máy tự lo)."""
+    key = key or "dao-dien"
+    mau = prompt_mau.doc(key)[0]
     if khung == "chu_theo_loi":
         mau = _RE_PHAN_CHU.sub("\n", mau, count=1)
-    return prompt_mau.dung("dao-dien", mau, ctx)
+        if key == "dao-dien-agy":
+            mau = _RE_PHAN_AM_AGY.sub("\nÂM THANH: máy tự gắn toàn bộ tiếng theo chữ trên hình. Chỉ chọn \"sfx\"; không ghi \"am_mo\", không ghi \"am\".\n\n", mau, count=1)
+    return prompt_mau.dung(key, mau, ctx)
+
+
+_RE_PHAN_AM_AGY = re.compile(r"\nÂM THANH \(luật cứng.*?(?=\n=== GU)", re.S)
 
 
 def dao_dien(ma, sp, voice, script, shots, gu_key, work, rng, gop_y="", tranh=(), qua=None, chung=None, anh_em=None, used_sigs=None, khung=None):
     boi = {}
     ctx, sents, total, ids = ctx_dao_dien(ma, sp, voice, script, shots, gu_key, rng, gop_y, tranh, qua, chung, anh_em, used_sigs, boi, khung)
+    gem = nao_ai() == "agy"                    # 30/11: Gemini có đề + thực đơn + chốt chặn riêng; Claude/ChatGPT giữ nguyên
+    if gem:
+        import nhanh_agy
+        nhanh_agy.ctx_agy(ctx, gu_key, khung)
     anh = to_ung_vien(ma, ids, Path(work) / f"ung-vien-{gu_key}.jpg")
-    p = de_dao_dien(ctx, khung)
+    p = de_dao_dien(ctx, khung, "dao-dien-agy" if gem else None)
     txt, _ = goi(f"đạo diễn {gu_key}", p, anh=anh)
     edl = lay_json(txt)
     if not isinstance(edl, dict):
         raise ValueError("bảng dựng không phải đối tượng JSON")
+    if gem:
+        edl["_agy_sua"] = nhanh_agy.gac_cong(edl, sents, khung)
     edl["gu"] = gu_key
     edl["_boi"] = {"met": {i: v for i, v in boi.get("met", {}).items() if v > 0}, "mo": boi.get("mo", []), "chot": boi.get("chot", []),
                    "anh_em": boi.get("anh_em", [])}          # segs_tu_bang dùng lại để chọn/đổi cảnh theo cùng độ mệt
@@ -860,7 +873,7 @@ def segs_tu_bang(edl, sents, total, shots):
         items = [c for c in plan.get(k, []) if isinstance(c, dict) and k_id(c.get("id", "")) in by]
         items = [c for c in items if k_id(c["id"]) not in used and not bad(by[k_id(c["id"])])]
         span = b - a
-        items = items[:max(1, int(span // 1.1))]          # mỗi cảnh ≥ ~1,1 s (lật nhanh thì dùng bố cục lat_trang)
+        items = items[:max(1, int(span // 1.6))]          # mỗi cảnh ≥ ~1,6 s (Kid 01/12: cũ 1,1 s đổi hình quá gấp) (lật nhanh thì dùng bố cục lat_trang)
         if not items:   # AI bỏ sót / chọn sai → máy chọn cảnh chai rõ chưa dùng
             sp_shots = [s for s in shots if not str(s["id"]).startswith(("Q-", "V-"))]       # dự phòng chỉ lấy cảnh của chính sản phẩm
             alt = [s for s in sp_shots if not bad(s) and s["id"] not in used and la_chai(s)] or [s for s in sp_shots if not bad(s)] or shots

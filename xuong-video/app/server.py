@@ -1499,7 +1499,7 @@ class H(BaseHTTPRequestHandler):
                                "nhat_ky": lines[-120:], "claude": c.get("claude", {}), **_nao_ai(), "san_pham": san_pham_ds(), "thoi_luong_mac_dinh": thoi_luong_mac_dinh(),
                                "token": token_hom_nay(), "cho_duyet": so_cho_duyet(),
                                "tai_khoan_dung": c.get("tai_khoan_dung", "tu_dong"), "tu_duyet": c.get("tu_duyet", {"bat": False, "dat_tu": 7, "bo_duoi": 0}), "tu_chuyen": c.get("tu_chuyen", True), "video_moi_giong": c["lo"]["video_moi_giong"],
-                               "co_chu": (c.get("phu_de") or {}).get("co_chu", 1.0), "dung_lai": bool(c.get("dung_lai"))})
+                               "co_chu": (c.get("phu_de") or {}).get("co_chu", 1.0), "dung_lai": bool(c.get("dung_lai")), "dong_chu": c.get("dong_chu") or ""})
         if u.path == "/api/luong":             # SSE: đẩy tin tức thì cho trang Khu Tự Trị (xem luong.py)
             return self._luong()
         if u.path == "/api/truc-tiep":         # các việc engine đang làm NGAY BÂY GIỜ (chữ Claude đang viết, điểm giám khảo...): chỉ đọc, rẻ; CORS như /api/luong
@@ -1896,6 +1896,8 @@ class H(BaseHTTPRequestHandler):
                 c["lo"]["video_moi_giong"] = b["video_moi_giong"]
             if "dung_lai" in b:
                 c["dung_lai"] = bool(b["dung_lai"])
+            if "dong_chu" in b:                    # 01/12 Kid: chữ chuyển động GSAP — tuỳ chọn bật/tắt (mặc định tắt)
+                c["dong_chu"] = "gsap" if b["dong_chu"] == "gsap" else ""
             if "co_chu" in b:
                 try:
                     c.setdefault("phu_de", {})["co_chu"] = round(min(1.6, max(0.7, float(b["co_chu"]))), 2)

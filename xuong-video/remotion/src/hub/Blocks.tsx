@@ -3,6 +3,9 @@
 import {LightLeak} from '@remotion/light-leaks';
 import {Star} from '@remotion/shapes';
 import React from 'react';
+import {GSAP_HOOK} from './ChuGsapHook';
+import {GSAP_CHU} from './ChuGsapChu';
+import {ChuDapG, ChuMatNaG, ChuTangG} from './ChuGsap';
 import {ChuDap, ChuGach, ChuMatNa, ChuNghieng, ChuSo, ChuTang, Kim, chiaDong} from './ChuLon';
 import {AbsoluteFill, Easing, interpolate, random, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 
@@ -10,7 +13,7 @@ import {AbsoluteFill, Easing, interpolate, random, spring, useCurrentFrame, useV
 export type Block = {loai: string; f0: number; f1: number; data: Record<string, any>; top?: number; zone?: string; vi_tri?: string; am?: string;
   kieu?: 'kim' | 'o' | 'mau' | 'cum' | 're'; font?: 'ph' | 'mi' | 'un' | 'pt'};
 // kieu: cách tô chữ nhấn/số của khối (kim vàng kim · o ô màu · mau chữ màu · cum cụm nhiều cỡ · re số rè); day: đáy vùng chữ lớn (trên dòng phụ đề)
-export type Theme = {font: string; accent: string; red: string; green: string; text: string; kieu?: string; day?: number};
+export type Theme = {font: string; accent: string; red: string; green: string; text: string; kieu?: string; day?: number; dong?: string};
 // font đã thử đủ dấu tiếng Việt (kol-vip2 22/11); Lobster/Pacifico/Bungee hỏng dấu → không có ở đây
 export const FONT_KHOI: Record<string, string> = {ph: 'DT Phudu', mi: 'Montserrat BI', un: 'Unbounded', pt: 'Paytone One'};
 
@@ -370,6 +373,7 @@ export const Atmos: React.FC<{vignette: boolean; grain: boolean; leaks: number[]
   </AbsoluteFill>;
 };
 
+export const GSAP: Record<string, React.FC<{b: Block; th: Theme}>> = {chu_dap: ChuDapG, chu_tang: ChuTangG, chu_mat_na: ChuMatNaG, ...GSAP_HOOK, ...GSAP_CHU};   // khối chữ do GSAP dựng; thẻ quà, nút giỏ, bảng, checklist giữ kiểu mặc định
 export const REGISTRY: Record<string, React.FC<{b: Block; th: Theme}>> = {
   hook_dap: HookDap, hook_tung_tu: HookTungTu, hook_go_may: HookGoMay, hook_mat_na: HookMatNa, hook_tem: HookTem, hook_bang: HookBang, hook_hoi: HookHoi,
   checklist: Checklist, so_dem: SoDem, so_sanh: SoSanh, vong_tron: VongTron, lower_third: LowerThird, nhan_dan: NhanDan, da_quang: DaQuang,
@@ -378,10 +382,11 @@ export const REGISTRY: Record<string, React.FC<{b: Block; th: Theme}>> = {
   hop_qua: HopQua, bang_qua: BangQua, nut_gio_hang: NutGioHang, the_qua: TheQua,
 };
 
+
 export const Blocks: React.FC<{blocks: Block[]; th: Theme}> = ({blocks, th}) => {
   const f = useCurrentFrame();
   return <>{blocks.filter(b => f >= b.f0 && f < b.f1 && REGISTRY[b.loai]).map((b, i) => {
-    const C = REGISTRY[b.loai];
+    const C = (th.dong === 'gsap' && GSAP[b.loai]) || REGISTRY[b.loai];
     const thK = {...th, font: (b.font && FONT_KHOI[b.font]) || th.font, kieu: b.kieu ?? th.kieu};
     // nền sau chữ sáng/rối (Python đo) → vùng tối mờ loang phía sau, giữ nguyên kiểu chữ (chữ trắng đọc được nhờ nền tối hơn)
     const top = (b as any).top ?? 250, mo = Math.min(1, (f - b.f0) / 6, (b.f1 - f) / 6);
