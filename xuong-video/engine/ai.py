@@ -635,7 +635,7 @@ def _goi(vai, prompt, anh=None, model=None, effort=None, timeout=1200, nao=None)
     if nao == "gpt":
         return _goi_gpt(vai, prompt, anh, effort, timeout)
     if nao == "agy":
-        return _goi_agy(vai, prompt, anh, timeout)
+        return _goi_agy(vai, prompt, anh, timeout, model=model if str(model or "").startswith("gemini-") else None)
     cl =cfg().get("claude", {})
     model = model or cl.get("model", "opus"); effort = effort or cl.get("effort", "high")
     prompt_goc = prompt

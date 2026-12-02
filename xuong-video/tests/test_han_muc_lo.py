@@ -146,6 +146,42 @@ class ChonGiamKhaoTest(unittest.TestCase):
         self.assertEqual(r["nguon"], "claude"); self.assertTrue(r["dat"])
 
 
+class DaoDienGeminiTest(unittest.TestCase):
+    def test_so_to_va_model_nang_cap(self):
+        import dao_dien as dd
+        with mock.patch.object(dd, "nao_ai", return_value="agy"), mock.patch.object(dd, "cfg_hub", return_value={}):
+            self.assertEqual(dd.toi_da_to(), 4); self.assertEqual(dd.model_kho(), "gemini-4-carbon-high")
+        with mock.patch.object(dd, "nao_ai", return_value="agy"), mock.patch.object(dd, "cfg_hub", return_value={"agy": {"toi_da_to": 5, "model_kho": "tat"}}):
+            self.assertEqual((dd.toi_da_to(), dd.model_kho()), (5, ""))
+        with mock.patch.object(dd, "nao_ai", return_value="claude"):
+            self.assertEqual(dd.toi_da_to(), dd.TOI_DA_TO_SHEET)
+
+    def _chay(self, tra, khoi_tao=("agy", {})):
+        import dao_dien as dd
+        goi = mock.Mock(side_effect=tra)
+        ctx = {"cau": ""}; sents = [{"s": 0.1, "e": 2.9, "text": "a"}]
+        with mock.patch.object(dd, "nao_ai", return_value="agy"), mock.patch.object(dd, "cfg_hub", return_value=khoi_tao[1]),                 mock.patch.object(dd, "ctx_dao_dien", return_value=(ctx, sents, 3.0, ["x"])), mock.patch.object(dd, "to_ung_vien", return_value=[]),                 mock.patch.object(dd, "de_dao_dien", return_value="de"), mock.patch.object(dd, "goi", goi),                 mock.patch.dict(sys.modules, {"nhanh_agy": mock.Mock(ctx_agy=lambda *a: None, gac_cong=lambda *a: [])}):
+            r = dd.dao_dien("m", {}, {}, {}, [], "tvc_cao_cap", Path(tempfile.mkdtemp()), None)
+        return r[0], goi, ctx
+
+    def test_neon_hong_thi_hoi_lai_bang_carbon_mot_lan(self):
+        edl, goi, ctx = self._chay([("xin chao", {}), ('{"cong_thuc": "c"}', {})])
+        self.assertEqual(goi.call_count, 2); self.assertEqual(goi.call_args.kwargs["model"], "gemini-4-carbon-high")
+        self.assertEqual(edl["_nang_model"], "gemini-4-carbon-high")
+        self.assertIn("(2.8s)", ctx["cau"])                       # độ dài từng câu ghi sẵn cho Gemini
+
+    def test_neon_tot_thi_khong_goi_carbon_va_carbon_hong_cung_chi_mot_lan(self):
+        edl, goi, _ = self._chay([('{"cong_thuc": "c"}', {})])
+        self.assertEqual(goi.call_count, 1); self.assertNotIn("_nang_model", edl)
+        with self.assertRaises(ValueError):
+            self._chay([("hỏng", {}), ("vẫn hỏng", {})])
+
+    def test_chu_theo_loi_mau_json_khong_doi_khoi(self):
+        import dao_dien as dd, prompt_mau
+        p = dd.de_dao_dien(dd.__dict__.get("C", None) or type("C", (dict,), {"__missing__": lambda s, k: "<" + k + ">"})(), "chu_theo_loi", "dao-dien-agy")
+        self.assertIn('"khoi":[],', p); self.assertNotIn("3–5 khối", p)
+
+
 class HanMucGiongTest(unittest.TestCase):
     def test_doc_tu_api(self):
         sub = mock.Mock(character_count=1200, character_limit=100000, next_character_count_reset_unix=1, tier="creator")

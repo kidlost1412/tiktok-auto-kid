@@ -145,9 +145,22 @@ def bo_cuc_to(k):
     return cw, ch, max(1, CAO_TO // cw), max(1, CAO_TO // ch)
 
 
+TO_TOI_DA_GEMINI = 4      # Kid 01/12: Gemini 4 tờ (~48 cảnh) thay vì 5–6 — mỗi tờ là một ảnh phải mở + nghĩ; ít hơn nữa thì khó chọn cho hay
+
+
+def toi_da_to():
+    """Số tờ ứng viên tối đa: Gemini (agy) 4 — config agy.toi_da_to đổi được; Claude/ChatGPT 6."""
+    if nao_ai() == "agy":
+        try:
+            return max(1, min(TOI_DA_TO_SHEET, int((cfg_hub().get("agy") or {}).get("toi_da_to") or TO_TOI_DA_GEMINI)))
+        except (TypeError, ValueError):
+            return TO_TOI_DA_GEMINI
+    return TOI_DA_TO_SHEET
+
+
 def max_anh(k=None):
     cw, ch, cot, hang = bo_cuc_to(khung_moi_canh() if k is None else k)
-    return TOI_DA_TO_SHEET * cot * hang
+    return toi_da_to() * cot * hang
 
 
 def _ls_dir(hub=None):
@@ -613,7 +626,7 @@ def to_ung_vien(ma, ids, out, cols=None, k=None):
     cols = cols or c
     per_to = cols * r
     d = HUB / "san-pham" / ma / "_khung"
-    ids = list(ids)[:TOI_DA_TO_SHEET * per_to]
+    ids = list(ids)[:toi_da_to() * per_to]
     if not ids:
         return []
     if k > 1:                                                     # cắt khung song song (ffmpeg), đã có cache thì bỏ qua
@@ -805,12 +818,19 @@ def de_dao_dien(ctx, khung=None, key=None):
     mau = prompt_mau.doc(key)[0]
     if khung == "chu_theo_loi":
         mau = _RE_PHAN_CHU.sub("\n", mau, count=1)
+        mau = re.sub(r'"khoi":\[\{"loai".*?khối chốt\],', '"khoi":[],', mau, count=1)         # mẫu JSON không còn đòi 3–5 khối (video này khoi = [])
         if key == "dao-dien-agy":
             mau = _RE_PHAN_AM_AGY.sub("\nÂM THANH: máy tự gắn toàn bộ tiếng theo chữ trên hình. Chỉ chọn \"sfx\"; không ghi \"am_mo\", không ghi \"am\".\n\n", mau, count=1)
     return prompt_mau.dung(key, mau, ctx)
 
 
 _RE_PHAN_AM_AGY = re.compile(r"\nÂM THANH \(luật cứng.*?(?=\n=== GU)", re.S)
+
+
+def model_kho():
+    """Model mạnh hơn cho lúc model chính (Neon) làm hỏng: config agy.model_kho (mặc định Carbon High); "" hoặc "tat" = không nâng."""
+    v = str((cfg_hub().get("agy") or {}).get("model_kho", "gemini-4-carbon-high") or "").strip()
+    return "" if v.lower() in ("", "tat", "off", "khong") else v
 
 
 def dao_dien(ma, sp, voice, script, shots, gu_key, work, rng, gop_y="", tranh=(), qua=None, chung=None, anh_em=None, used_sigs=None, khung=None):
@@ -820,12 +840,24 @@ def dao_dien(ma, sp, voice, script, shots, gu_key, work, rng, gop_y="", tranh=()
     if gem:
         import nhanh_agy
         nhanh_agy.ctx_agy(ctx, gu_key, khung)
+        ctx["cau"] = "\n".join(f"[{k}] {s['s']:.1f}–{s['e']:.1f}s ({s['e'] - s['s']:.1f}s): {s['text']}" for k, s in enumerate(sents))      # ghi sẵn độ dài: Gemini khỏi tự trừ giây
     anh = to_ung_vien(ma, ids, Path(work) / f"ung-vien-{gu_key}.jpg")
     p = de_dao_dien(ctx, khung, "dao-dien-agy" if gem else None)
     txt, _ = goi(f"đạo diễn {gu_key}", p, anh=anh)
-    edl = lay_json(txt)
-    if not isinstance(edl, dict):
-        raise ValueError("bảng dựng không phải đối tượng JSON")
+    try:
+        edl = lay_json(txt)
+        if not isinstance(edl, dict):
+            raise ValueError("bảng dựng không phải đối tượng JSON")
+    except ValueError:
+        kho = model_kho() if gem else None
+        if not kho:
+            raise
+        # Neon trả hỏng (không ra JSON) → hỏi lại MỘT lần bằng model mạnh hơn (Carbon) thay vì để máy tự dựng
+        txt, _ = goi(f"đạo diễn {gu_key}", p, anh=anh, model=kho)
+        edl = lay_json(txt)
+        if not isinstance(edl, dict):
+            raise ValueError("bảng dựng không phải đối tượng JSON")
+        edl["_nang_model"] = kho
     if gem:
         edl["_agy_sua"] = nhanh_agy.gac_cong(edl, sents, khung)
     edl["gu"] = gu_key
