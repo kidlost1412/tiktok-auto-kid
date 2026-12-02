@@ -389,7 +389,7 @@ final class ChromeJobs
         $cover = config('fork.chrome.cover_enabled', true) ? app(CoverStore::class)->forPost($post) : null;
 
         $caption = app(ContentSanitizer::class)->forPost($post) ?? '';
-        $noDuet = self::noDuetStitch((string) $account->id);
+        $noDuet = self::noDuetStitch((string) $account->id, $mode);
 
         if (trim($caption) === '' && data_get($post->meta, 'fork_caption_optional') !== true) {
             throw new ChromeRefusal('Bài không có nội dung (caption) — tiện ích Chrome từ chối caption rỗng; chưa đăng.');
@@ -503,10 +503,12 @@ final class ChromeJobs
      * gửi 0 bị từ chối "Invalid parameters" (status_code 5). Học từ bài gần nhất của kênh: đăng được thì giữ kiểu đó,
      * bị từ chối mã 5 thì đổi sang kiểu kia.
      */
-    public static function noDuetStitch(string $socialAccountId): bool
+    public static function noDuetStitch(string $socialAccountId, string $mode = 'scheduled'): bool
     {
+        // Học riêng theo kiểu đăng: kênh công chúa đăng ngay với 0 vẫn được, chỉ hẹn giờ mới bị mã 5.
         $last = ChromeJob::query()
             ->where('social_account_id', $socialAccountId)
+            ->where('mode', $mode)
             ->whereIn('state', ['posted', 'rejected'])
             ->orderByRaw('result_at desc nulls last')->latest('updated_at')
             ->first(['options', 'state', 'result']);

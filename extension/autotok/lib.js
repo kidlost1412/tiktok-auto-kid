@@ -134,6 +134,7 @@
       privacy_setting_info: { visibility_type: visibility, allow_duet: allowDuet === null ? null : +!!allowDuet, allow_stitch: allowStitch === null ? null : +!!allowStitch, allow_comment: +!!allowComment, allow_content_reuse: 1, allow_ai_remix: 2 },
       content_check_id: '',
     };
+    if (allowDuet === null) delete feature.music_copyright;   // "Studio shape" (captured 02/12 on such an account): no music_copyright either
     if (aiLabel) feature.aigc_info = { aigc_label_type: 1 };
     const info = { text: caption, text_extra: textExtra, markup_text: markup, music_info: { origin_volume: '100' }, poster_delay: 0,
       cloud_edit_is_use_video_canvas: false, is_upload_audio_track: false, mature_theme_type: 0 };

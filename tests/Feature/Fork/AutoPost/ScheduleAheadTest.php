@@ -520,6 +520,9 @@ test('a channel without Duet/Stitch is learned from "Invalid parameters" and kee
     expect(ChromeJobs::noDuetStitch($id))->toBeFalse();
     $job('rejected', 0, 5, 2);
     expect(ChromeJobs::noDuetStitch($id))->toBeTrue();
+    // đăng ngay với 0 lên được không làm đổi kiểu của hẹn giờ (kênh công chúa 02/12)
+    aheadJob($postId, $id, 'posted', ['attempt' => 20, 'mode' => 'now', 'options' => ['allow_duet' => 0], 'result' => ['status_code' => 0], 'result_at' => $at->addMinutes(2)->addSeconds(30)]);
+    expect(ChromeJobs::noDuetStitch($id))->toBeTrue()->and(ChromeJobs::noDuetStitch($id, 'now'))->toBeFalse();
     $job('posted', null, 0, 3);
     expect(ChromeJobs::noDuetStitch($id))->toBeTrue();
     $job('rejected', null, 5, 4);
