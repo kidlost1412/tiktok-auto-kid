@@ -112,6 +112,13 @@ test('validateJob maps protocol options exactly as tiktok_adapter does (bool(int
   assert.throws(() => L.validateJob(job({ options: { allow_duet: 'x' } }), now), /allow_duet/);
 });
 
+test('explicit null duet/stitch (account without Duet/Stitch) goes out as null, like Studio', () => {
+  const o = L.validateJob({ caption: 'x', visibility: 'public', schedule_time: null, options: { allow_duet: null, allow_stitch: null } }, 1_800_000_000).options;
+  assert.deepEqual([o.allowDuet, o.allowStitch], [null, null]);
+  const p = L.buildPayload({ creationId: 'c', videoId: 'v', caption: 'x', markup: 'x', textExtra: [], visibility: 0, ...o }).feature_common_info_list[0].privacy_setting_info;
+  assert.deepEqual([p.allow_duet, p.allow_stitch, p.allow_comment, p.allow_content_reuse], [null, null, 1, 1]);
+});
+
 test('validateJob: public/private immediate and public scheduled pass; private scheduled, friends, out of window are refused', () => {
   const now = 1_800_000_000;
   const job = (o) => Object.assign({ caption: 'x', visibility: 'public' }, o);

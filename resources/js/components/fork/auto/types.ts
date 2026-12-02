@@ -38,6 +38,10 @@ export interface AccountRow {
     video_source?: 'both' | 'rieng' | 'hub';
     /** Tự trộn xen kẽ sản phẩm cho các bài chưa gửi lên TikTok. */
     mix_products?: boolean;
+    /** Sản phẩm hub được đăng trên kênh này; null = mọi sản phẩm. */
+    product_codes?: string[] | null;
+    /** Danh sách sản phẩm hub để chọn. */
+    product_options?: { code: string; name: string }[];
     window_start: number;
     window_end: number;
     mode: 'explore' | 'optimized';

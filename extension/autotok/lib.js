@@ -131,7 +131,7 @@
       geofencing_regions: [], playlist_name: '', playlist_id: '', tcm_params: '{"commerce_toggle_info":{}}',
       sound_exemption: 0, music_copyright: { result: 1 }, anchors,
       vedit_common_info: { draft: '', video_id: videoId },
-      privacy_setting_info: { visibility_type: visibility, allow_duet: +!!allowDuet, allow_stitch: +!!allowStitch, allow_comment: +!!allowComment, allow_content_reuse: 1, allow_ai_remix: 2 },
+      privacy_setting_info: { visibility_type: visibility, allow_duet: allowDuet === null ? null : +!!allowDuet, allow_stitch: allowStitch === null ? null : +!!allowStitch, allow_comment: +!!allowComment, allow_content_reuse: 1, allow_ai_remix: 2 },
       content_check_id: '',
     };
     if (aiLabel) feature.aigc_info = { aigc_label_type: 1 };
@@ -236,7 +236,9 @@
     if (unix != null && !Number.isFinite(unix)) throw bad('bad schedule time');
     try { resolveSchedule(unix, nowSec, vis); } catch (e) { throw bad(e.message); }
     const o = job.options || {};
-    const options = { allowComment: flag(o, 'allow_comment', 1), allowDuet: flag(o, 'allow_duet', 0), allowStitch: flag(o, 'allow_stitch', 0), aiLabel: flag(o, 'ai_label', 0) };
+    // Explicit null = the account has no Duet/Stitch (Studio shows only "Reuse of content" and sends null; 0 there = "Invalid parameters").
+    const opt = (k) => (o[k] === null ? null : flag(o, k, 0));
+    const options = { allowComment: flag(o, 'allow_comment', 1), allowDuet: opt('allow_duet'), allowStitch: opt('allow_stitch'), aiLabel: flag(o, 'ai_label', 0) };
     return { vis, scheduleUnix: unix, options };
   }
 

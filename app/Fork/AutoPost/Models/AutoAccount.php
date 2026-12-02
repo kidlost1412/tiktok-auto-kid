@@ -41,6 +41,23 @@ class AutoAccount extends Model
         return $this->videoSource() !== self::SOURCE_HUB;
     }
 
+    /**
+     * Chỉ giữ các sản phẩm mà kênh này được đăng. product_codes rỗng/NULL = không giới hạn.
+     *
+     * @param  array<string, mixed>  $allowed  mã sản phẩm => dữ liệu (kết quả CartRules::evaluate)
+     * @return array<string, mixed>
+     */
+    public function limitProducts(array $allowed): array
+    {
+        $codes = $this->product_codes;
+
+        if (! is_array($codes) || $codes === []) {
+            return $allowed;
+        }
+
+        return array_intersect_key($allowed, array_flip(array_map('strval', $codes)));
+    }
+
     protected $table = 'fork_auto_accounts';
 
     protected $primaryKey = 'social_account_id';
@@ -56,6 +73,7 @@ class AutoAccount extends Model
         return [
             'enabled' => 'boolean',
             'mix_products' => 'boolean',
+            'product_codes' => 'array',
             'daily_cap' => 'integer',
             'schedule_ahead_days' => 'integer',
             'window_start' => 'integer',

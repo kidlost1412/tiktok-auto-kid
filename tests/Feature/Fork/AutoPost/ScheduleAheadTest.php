@@ -503,3 +503,55 @@ test('direct window settings are saved from the schedule card and validated', fu
 
     expect(DirectWindow::get())->toMatchArray(['enabled' => true, 'start' => '08:30', 'end' => '17:00', 'days' => [1, 2, 3], 'off_channels' => ['x'], 'margin_minutes' => 40]);
 });
+
+test('a channel without Duet/Stitch is learned from "Invalid parameters" and keeps the shape that posted', function (): void {
+    $account = ($this->account)(['schedule_ahead_days' => 3]);
+    ($this->videos)(15);
+    app(Planner::class)->planAll($this->now);
+    $postId = Post::query()->where('social_account_id', $account->id)->value('id');
+    $id = (string) $account->id;
+    $at = CarbonImmutable::now();
+    $job = fn (string $state, ?int $duet, int $code, int $min) => aheadJob($postId, $id, $state, [
+        'attempt' => $min + 1, 'options' => ['allow_duet' => $duet, 'allow_stitch' => $duet], 'result' => ['status_code' => $code], 'result_at' => $at->addMinutes($min),
+    ]);
+
+    expect(ChromeJobs::noDuetStitch($id))->toBeFalse();
+    $job('posted', 0, 0, 1);
+    expect(ChromeJobs::noDuetStitch($id))->toBeFalse();
+    $job('rejected', 0, 5, 2);
+    expect(ChromeJobs::noDuetStitch($id))->toBeTrue();
+    $job('posted', null, 0, 3);
+    expect(ChromeJobs::noDuetStitch($id))->toBeTrue();
+    $job('rejected', null, 5, 4);
+    expect(ChromeJobs::noDuetStitch($id))->toBeFalse();
+    $job('rejected', 0, 3013021, 5);
+    expect(ChromeJobs::noDuetStitch($id))->toBeFalse();
+});
+
+test('three "Invalid parameters" rejections in a row pause the channel; a manual retry and other channels are untouched', function (): void {
+    $account = ($this->account)(['schedule_ahead_days' => 3]);
+    ($this->videos)(15);
+    app(Planner::class)->planAll($this->now);
+    $postIds = Post::query()->where('social_account_id', $account->id)->orderBy('scheduled_at')->limit(3)->pluck('id');
+
+    $dispatcher = app(ScheduledDispatcher::class);
+    $jobs = [];
+
+    foreach ($postIds as $postId) {
+        $jobs[] = aheadJob($postId, $account->id, 'rejected', ['options' => ['allow_duet' => 0, 'allow_stitch' => 0], 'result' => ['status_code' => 5, 'status_msg' => 'Invalid parameters', 'reason' => 'status_code']]);
+    }
+
+    // Mới thử kiểu 0/0: chưa dừng, bài sau tự đổi sang null (kênh không có Duet/Stitch).
+    expect($dispatcher->rejectedRepeatedly($account, CarbonImmutable::now()))->toBeFalse()
+        ->and(ChromeJobs::noDuetStitch((string) $account->id))->toBeTrue();
+    $jobs[2]->forceFill(['options' => ['allow_duet' => null, 'allow_stitch' => null]])->save();
+
+    expect($dispatcher->rejectedRepeatedly($account, CarbonImmutable::now()))->toBeTrue()
+        ->and($dispatcher->dispatchForAccount($account))->toBe(0)
+        ->and($dispatcher->rejectedRepeatedly($account, CarbonImmutable::now()->addHours(7)))->toBeFalse();
+
+    // một bài lên được thì không còn là chuỗi từ chối
+    $ok = aheadJob(Post::query()->where('social_account_id', $account->id)->latest('scheduled_at')->value('id'), $account->id, 'posted', ['result' => ['status_code' => 0]]);
+    ChromeJob::query()->whereKey($ok->id)->update(['updated_at' => now()->addMinute()]);
+    expect($dispatcher->rejectedRepeatedly($account, CarbonImmutable::now()))->toBeFalse();
+});

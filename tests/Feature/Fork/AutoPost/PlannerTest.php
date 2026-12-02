@@ -559,3 +559,23 @@ test('raising daily_cap on a fully scheduled day fills the extra slots in free g
         expect($h)->toBeGreaterThanOrEqual(8)->toBeLessThan(23);
     }
 });
+
+test('a channel limited to some products never gets videos of the others', function () {
+    $account = ($this->account)(auto: ['daily_cap' => 5, 'product_codes' => ['kali-bo']]);
+    AutoProduct::create(['code' => 'kali-bo', 'name' => 'Kali Bo', 'short_name' => 'KaliBo', 'facts' => [], 'enabled' => true]);
+    ProductLink::create(['social_account_id' => $account->id, 'auto_product_id' => 'kali-bo', 'shop_product_id' => '1729384756001234567', 'display_name' => 'Kali Bo']);
+    ($this->videos)(6);   // toàn video nano-dong
+
+    $report = ($this->planner)()->planAll($this->now);
+
+    expect($report[$account->id]['created'])->toBe(0)
+        ->and(AutoVideo::query()->where('social_account_id', $account->id)->count())->toBe(0);
+
+    AutoAccount::query()->find($account->id)->update(['product_codes' => ['nano-dong']]);
+    $report = ($this->planner)()->planAll($this->now);
+
+    expect($report[$account->id]['created'])->toBeGreaterThan(0);
+
+    AutoAccount::query()->find($account->id)->update(['product_codes' => null]);
+    expect(AutoAccount::query()->find($account->id)->limitProducts(['a' => 1, 'b' => 2]))->toBe(['a' => 1, 'b' => 2]);
+});

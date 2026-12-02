@@ -389,6 +389,7 @@ final class ChromeJobs
         $cover = config('fork.chrome.cover_enabled', true) ? app(CoverStore::class)->forPost($post) : null;
 
         $caption = app(ContentSanitizer::class)->forPost($post) ?? '';
+        $noDuet = self::noDuetStitch((string) $account->id);
 
         if (trim($caption) === '' && data_get($post->meta, 'fork_caption_optional') !== true) {
             throw new ChromeRefusal('Bài không có nội dung (caption) — tiện ích Chrome từ chối caption rỗng; chưa đăng.');
@@ -399,7 +400,7 @@ final class ChromeJobs
         }
 
         try {
-            return DB::transaction(function () use ($post, $account, $chrome, $mode, $item, $name, $mime, $size, $caption, $visibility, $meta, $scheduleTime, $deliverBy, $cover): ChromeJob {
+            return DB::transaction(function () use ($post, $account, $chrome, $mode, $item, $name, $mime, $size, $caption, $visibility, $meta, $scheduleTime, $deliverBy, $cover, $noDuet): ChromeJob {
                 $attempt = (int) ChromeJob::query()->where('post_id', $post->id)->max('attempt') + 1;
 
                 return ChromeJob::create([
@@ -417,8 +418,8 @@ final class ChromeJobs
                     'options' => [
                         'visibility_type' => $visibility,
                         'allow_comment' => (int) (bool) data_get($meta, 'allow_comments', false),
-                        'allow_duet' => (int) (bool) data_get($meta, 'allow_duet', false),
-                        'allow_stitch' => (int) (bool) data_get($meta, 'allow_stitch', false),
+                        'allow_duet' => $noDuet ? null : (int) (bool) data_get($meta, 'allow_duet', false),
+                        'allow_stitch' => $noDuet ? null : (int) (bool) data_get($meta, 'allow_stitch', false),
                         'ai_label' => (int) (bool) data_get($meta, 'is_aigc', false),
                         'schedule_time' => $scheduleTime,
                         ...($cover !== null ? ['cover' => $cover] : []),
@@ -497,6 +498,29 @@ final class ChromeJobs
     }
 
     /** @return array<string, mixed> */
+    /**
+     * Kênh không có Duet/Stitch? Có kênh TikTok đã thay bằng "Reuse of content": Studio gửi allow_duet/allow_stitch = null,
+     * gửi 0 bị từ chối "Invalid parameters" (status_code 5). Học từ bài gần nhất của kênh: đăng được thì giữ kiểu đó,
+     * bị từ chối mã 5 thì đổi sang kiểu kia.
+     */
+    public static function noDuetStitch(string $socialAccountId): bool
+    {
+        $last = ChromeJob::query()
+            ->where('social_account_id', $socialAccountId)
+            ->whereIn('state', ['posted', 'rejected'])
+            ->orderByRaw('result_at desc nulls last')->latest('updated_at')
+            ->first(['options', 'state', 'result']);
+
+        if ($last === null) {
+            return false;
+        }
+
+        $wasNull = is_array($last->options) && array_key_exists('allow_duet', $last->options) && $last->options['allow_duet'] === null;
+        $flip = $last->state === 'rejected' && (int) data_get($last->result, 'status_code', -1) === 5;
+
+        return $flip ? ! $wasNull : $wasNull;
+    }
+
     public function jobPayload(ChromeJob $j, ChromeClient $c): array
     {
         $opts = $j->options ?? [];
@@ -515,8 +539,9 @@ final class ChromeJobs
             'schedule_unix' => $when ? CarbonImmutable::parse($when)->getTimestamp() : null,
             'options' => [
                 'allow_comment' => $opts['allow_comment'] ?? 0,
-                'allow_duet' => $opts['allow_duet'] ?? 0,
-                'allow_stitch' => $opts['allow_stitch'] ?? 0,
+                // null = kênh không có Duet/Stitch (Studio chỉ hiện "Reuse of content"): gửi null như Studio.
+                'allow_duet' => array_key_exists('allow_duet', $opts) ? $opts['allow_duet'] : 0,
+                'allow_stitch' => array_key_exists('allow_stitch', $opts) ? $opts['allow_stitch'] : 0,
                 'ai_label' => $opts['ai_label'] ?? 0,
                 // Ảnh bìa riêng của sản phẩm (tuỳ chọn). Tiện ích tải qua GET /api/ext/cover?id=<job>; lỗi bìa không làm hỏng bài.
                 ...(is_array($opts['cover'] ?? null) ? ['cover' => [

@@ -39,6 +39,7 @@ interface Draft {
     mode: 'explore' | 'optimized';
     video_source: 'both' | 'rieng' | 'hub';
     mix_products: boolean;
+    product_codes: string[] | null;
 }
 
 const fromAccount = (): Draft => ({
@@ -49,6 +50,7 @@ const fromAccount = (): Draft => ({
     mode: props.account.mode,
     video_source: props.account.video_source ?? 'both',
     mix_products: props.account.mix_products ?? false,
+    product_codes: props.account.product_codes ?? null,
 });
 
 const draft = reactive<Draft>(fromAccount());
@@ -63,8 +65,33 @@ watch(open, (v) => {
 const dirty = computed(() => {
     const a = fromAccount();
 
-    return (Object.keys(a) as (keyof Draft)[]).some((k) => a[k] !== draft[k]);
+    return (Object.keys(a) as (keyof Draft)[]).some(
+        (k) => JSON.stringify(a[k]) !== JSON.stringify(draft[k]),
+    );
 });
+
+// Sản phẩm được đăng: null = tất cả. Bỏ tích hết thì không còn gì để đăng nên chặn lưu.
+const options = computed(() => props.account.product_options ?? []);
+const chosen = computed(() =>
+    draft.product_codes === null
+        ? options.value.map((o) => o.code)
+        : draft.product_codes,
+);
+const toggleProduct = (code: string) => {
+    const now = new Set(chosen.value);
+
+    if (now.has(code)) {
+        now.delete(code);
+    } else {
+        now.add(code);
+    }
+
+    const next = options.value.map((o) => o.code).filter((c) => now.has(c));
+    draft.product_codes = next.length === options.value.length ? null : next;
+};
+const productsBad = computed(
+    () => options.value.length > 0 && chosen.value.length === 0,
+);
 
 const windowBad = computed(() => draft.window_end <= draft.window_start);
 const capBad = computed(
@@ -82,14 +109,14 @@ const busy = ref(false);
 const mixOpen = ref(false);
 
 const save = () => {
-    if (windowBad.value || capBad.value) {
+    if (windowBad.value || capBad.value || productsBad.value) {
         return;
     }
 
     const a = fromAccount();
     const changed = Object.fromEntries(
         (Object.keys(a) as (keyof Draft)[])
-            .filter((k) => a[k] !== draft[k])
+            .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(draft[k]))
             .map((k) => [k, draft[k]]),
     );
     busy.value = true;
@@ -246,6 +273,52 @@ const labelCls = 'font-medium text-foreground';
                         sourceHint
                     }}</span>
                 </label>
+
+                <div
+                    v-if="options.length"
+                    class="grid gap-2 rounded-xl border p-4"
+                    :data-testid="`fork-auto-products-${account.id}`"
+                >
+                    <span :class="labelCls"
+                        >Sản phẩm được đăng trên kênh này</span
+                    >
+                    <span class="text-xs text-muted-foreground">
+                        Chỉ video của các sản phẩm được tích mới được xếp lịch
+                        lên kênh này. Bỏ tích sản phẩm nào thì kênh không đăng
+                        video của sản phẩm đó nữa (bài đã hẹn rồi vẫn giữ
+                        nguyên).
+                    </span>
+                    <div class="grid gap-1 sm:grid-cols-2">
+                        <label
+                            v-for="o in options"
+                            :key="o.code"
+                            class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-accent/50"
+                        >
+                            <input
+                                type="checkbox"
+                                class="size-4 accent-[var(--primary)]"
+                                :checked="chosen.includes(o.code)"
+                                :data-testid="`fork-auto-product-${account.id}-${o.code}`"
+                                @change="toggleProduct(o.code)"
+                            />
+                            <span class="truncate">{{ o.name }}</span>
+                        </label>
+                    </div>
+                    <span
+                        v-if="productsBad"
+                        class="text-xs text-destructive-text"
+                    >
+                        Phải tích ít nhất một sản phẩm.
+                    </span>
+                    <button
+                        v-else-if="draft.product_codes !== null"
+                        type="button"
+                        class="justify-self-start text-xs font-medium text-primary-text underline-offset-4 hover:underline"
+                        @click="draft.product_codes = null"
+                    >
+                        Đăng tất cả sản phẩm
+                    </button>
+                </div>
 
                 <div
                     class="grid gap-2 rounded-xl border p-4"

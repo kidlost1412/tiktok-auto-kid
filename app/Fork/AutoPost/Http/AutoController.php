@@ -82,7 +82,9 @@ final class AutoController extends Controller
                 ->select('social_account_id', DB::raw('count(*) as total'))->groupBy('social_account_id')->pluck('total', 'social_account_id');
             $sync = app(ShopSync::class);
 
-            return $accounts->map(function (SocialAccount $a) use ($autoAccounts, $chrome, $insights, $shopCounts, $linkCounts, $sync): array {
+            $hubOptions = AutoProduct::query()->where('enabled', true)->orderBy('short_name')->get()->map(fn (AutoProduct $p): array => ['code' => (string) $p->code, 'name' => (string) ($p->short_name ?: $p->name)])->all();
+
+            return $accounts->map(function (SocialAccount $a) use ($autoAccounts, $chrome, $insights, $shopCounts, $linkCounts, $sync, $hubOptions): array {
                 $auto = $autoAccounts[$a->id] ?? null;
                 $rec = $auto ? $insights->recommendHours($auto) : null;
                 $status = $sync->status($auto);
@@ -108,6 +110,8 @@ final class AutoController extends Controller
                     'mode' => (string) ($auto?->mode ?? AutoAccount::EXPLORE),
                     'video_source' => $auto?->videoSource() ?? AutoAccount::SOURCE_BOTH,
                     'mix_products' => (bool) ($auto?->mix_products ?? false),
+                    'product_options' => $hubOptions,
+                    'product_codes' => is_array($auto?->product_codes) && $auto->product_codes !== [] ? array_values(array_map('strval', $auto->product_codes)) : null,
                     'preferred_hours' => array_values((array) ($auto?->preferred_hours ?? [])),
                     'explore_ratio' => (float) ($auto?->explore_ratio ?? 0.2),
                     'paused_reason' => $auto?->paused_reason,
@@ -180,7 +184,15 @@ final class AutoController extends Controller
             'explore_ratio' => ['sometimes', 'numeric', 'min:0', 'max:1'],
             'video_source' => ['sometimes', 'in:'.implode(',', AutoAccount::SOURCES)],
             'mix_products' => ['sometimes', 'boolean'],
+            'product_codes' => ['sometimes', 'nullable', 'array', 'max:200'],
+            'product_codes.*' => ['string', 'max:64'],
         ]);
+
+        if (array_key_exists('product_codes', $data)) {
+            // Rỗng = đăng mọi sản phẩm. Chỉ nhận mã sản phẩm hub có thật.
+            $codes = array_values(array_unique(array_intersect((array) $data['product_codes'], AutoProduct::query()->pluck('code')->map(fn ($c): string => (string) $c)->all())));
+            $data['product_codes'] = $codes === [] ? null : $codes;
+        }
 
         $auto = AutoAccount::query()->find($account->id);
         $start = (int) ($data['window_start'] ?? $auto?->window_start ?? 6);

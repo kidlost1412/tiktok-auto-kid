@@ -213,3 +213,11 @@ test('turning the channel setting on mixes right away and says how many posts mo
     expect($this->auto->refresh()->mix_products)->toBeTrue()
         ->and(mixSequence($this))->not->toBe(['bo', 'bo', 'tc', 'tc']);
 });
+
+test('the channel settings save which hub products the channel may post, ignoring unknown codes', function () {
+    $this->actingAs($this->owner)->patch("/auto/accounts/{$this->social->id}", ['product_codes' => ['bo', 'khong-co-that']])->assertRedirect();
+    expect($this->auto->refresh()->product_codes)->toBe(['bo']);
+
+    $this->actingAs($this->owner)->patch("/auto/accounts/{$this->social->id}", ['product_codes' => []])->assertRedirect();
+    expect($this->auto->refresh()->product_codes)->toBeNull();
+});

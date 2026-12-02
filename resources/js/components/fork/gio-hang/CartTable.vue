@@ -64,6 +64,7 @@ const props = defineProps<{
         id: string;
         username: string | null;
         display_name: string | null;
+        avatar_url?: string | null;
     }[];
     selected: string | null;
     sync: Sync | null;
@@ -822,7 +823,14 @@ defineExpose({
                             "
                             @click="chooseChannel(c.id)"
                         >
+                            <img
+                                v-if="c.avatar_url"
+                                :src="c.avatar_url"
+                                alt=""
+                                class="size-8 rounded-full object-cover"
+                            />
                             <span
+                                v-else
                                 :class="
                                     cn(
                                         'flex size-8 items-center justify-center rounded-full text-[0.8125rem] font-semibold',

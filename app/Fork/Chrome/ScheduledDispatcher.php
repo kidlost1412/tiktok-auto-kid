@@ -51,6 +51,37 @@ class ScheduledDispatcher
         return $queued;
     }
 
+    /** Mã TikTok "Invalid parameters" và cách dừng: đủ ngần này lần từ chối liền nhau thì nghỉ ngần này giây. */
+    public const int PARAM_REJECT_CODE = 5;
+
+    public const int PARAM_REJECT_STREAK = 3;
+
+    public const int PARAM_REJECT_PAUSE = 6 * 3600;
+
+    /** Các job mới nhất của kênh đều bị TikTok từ chối vì tham số (chưa có bài nào lên) và lần mới nhất chưa quá PARAM_REJECT_PAUSE. */
+    public function rejectedRepeatedly(SocialAccount $account, CarbonImmutable $now): bool
+    {
+        $last = ChromeJob::query()->where('social_account_id', $account->id)->where('state', '!=', 'revoked')
+            ->latest('updated_at')->limit(self::PARAM_REJECT_STREAK)->get();
+
+        if ($last->count() < self::PARAM_REJECT_STREAK) {
+            return false;
+        }
+
+        $shapes = [];
+
+        foreach ($last as $job) {
+            if ($job->state !== 'rejected' || (int) data_get(is_array($job->result) ? $job->result : [], 'status_code') !== self::PARAM_REJECT_CODE) {
+                return false;
+            }
+
+            $shapes[(is_array($job->options) && array_key_exists('allow_duet', $job->options) && $job->options['allow_duet'] === null) ? 'null' : 'int'] = true;
+        }
+
+        // Chưa thử cả hai kiểu Duet/Stitch (xem ChromeJobs::noDuetStitch) thì chưa dừng: bài sau tự đổi kiểu.
+        return count($shapes) === 2 && $last->first()->updated_at->gt($now->subSeconds(self::PARAM_REJECT_PAUSE));
+    }
+
     /** @return int số job đã tạo (0 hoặc 1) */
     public function dispatchForAccount(SocialAccount $account, ?CarbonImmutable $now = null): int
     {
@@ -79,6 +110,15 @@ class ScheduledDispatcher
         // Bài chủ app đã bấm "Đăng lại" lúc kênh bận: giao trước, ngay khi kênh rảnh.
         if (app(FailedPosts::class)->dispatchWanted((string) $account->id)) {
             return 1;
+        }
+
+        // TikTok vừa từ chối liền mấy bài của kênh này vì "Invalid parameters": gửi tiếp chỉ tải video lên vô ích và dồn lỗi vào kênh.
+        if ($this->rejectedRepeatedly($account, $now)) {
+            if (Cache::add("fork:chrome:param-reject:{$account->id}", 1, 3600)) {
+                Log::warning('TikTok từ chối liên tiếp (Invalid parameters) — tạm ngừng gửi bài mới cho kênh này.', ['account' => $account->id]);
+            }
+
+            return 0;
         }
 
         $from = $now->addSeconds(ChromeJobs::SCHEDULE_LEAD + 120);

@@ -290,6 +290,9 @@ final class Planner
             Log::warning('Tự động đăng: '.$warning, ['social_account_id' => $id]);
         }
 
+        // Kênh chỉ đăng một số sản phẩm (Chỉnh kênh > Sản phẩm được đăng): các sản phẩm khác không xếp lên kênh này.
+        $cart['allowed'] = $auto->limitProducts($cart['allowed']);
+
         if ($cart['allowed'] === []) {
             return ['created' => 0, 'failed' => 0, 'skipped' => 'chưa có sản phẩm hub nào được chọn sản phẩm giỏ hàng hợp lệ'.($cart['warnings'] === [] ? '' : ': '.implode('; ', $cart['warnings']))];
         }
