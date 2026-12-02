@@ -89,8 +89,8 @@ class ChromeAwareTikTokPublisher
             return ! str_starts_with((string) $job->note, ChromeJobs::CANCEL_TEXT);
         }
 
-        // TikTok từ chối vì kênh đầy lịch hẹn: chắc chắn chưa lên, tới giờ thì đăng ngay.
-        if (ChromeJobs::isQuotaRejection($job)) {
+        // TikTok từ chối vì kênh đầy lịch hẹn hoặc lỗi tham số (mã 5): chắc chắn chưa lên, tới giờ thì đăng ngay.
+        if (ChromeJobs::isRetryableRejection($job)) {
             return true;
         }
 

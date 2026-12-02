@@ -11,6 +11,7 @@ use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Models\ProductLink;
 use App\Fork\AutoPost\Models\ShopProduct;
+use App\Fork\AutoPost\Scheduling\FailedPosts;
 use App\Fork\AutoPost\Scheduling\FutureUploads;
 use App\Fork\AutoPost\Scheduling\Planner;
 use App\Fork\AutoPost\Scheduling\PlanPreview;
@@ -23,6 +24,7 @@ use App\Fork\Chrome\Models\ChromeAccount;
 use App\Fork\Chrome\Models\ChromeJob;
 use App\Fork\Chrome\Publishing\ChromeAwareTikTokPublisher;
 use App\Fork\Chrome\ScheduledDispatcher;
+use App\Fork\Chrome\Support\ChromeRefusal;
 use App\Models\AnalyticsPublication;
 use App\Models\AnalyticsPublicationDailySnapshot;
 use App\Models\Post;
@@ -286,6 +288,28 @@ test('a post TikTok rejected because the channel is full is kept, retried when t
 
     expect($thrown)->toBeInstanceOf(PlatformUnavailableException::class)
         ->and(ChromeJob::query()->where('post_id', $post->id)->where('state', 'queued')->value('mode'))->toBe('now');
+});
+
+test('a post rejected with "Invalid parameters" (app fault) can be moved, unscheduled and is re-sent up to the cap', function (): void {
+    $account = ($this->account)(['schedule_ahead_days' => 3]);
+    ($this->videos)(15);
+    app(Planner::class)->planAll($this->now);
+    $post = Post::query()->where('social_account_id', $account->id)->orderByDesc('scheduled_at')->first();
+    $video = AutoVideo::query()->where('post_id', $post->id)->first();
+    $rej = fn (int $attempt) => aheadJob($post->id, $account->id, 'rejected', ['attempt' => $attempt, 'result' => ['outcome' => 'rejected', 'status_code' => 5, 'status_msg' => 'Invalid parameters']]);
+    $job = $rej(1);
+
+    $info = app(Reschedules::class)->calendarInfo(collect([$video]));
+    expect(ChromeJobs::isParamRejection($job))->toBeTrue()
+        ->and($info[$video->id]['can_reschedule'])->toBeTrue()->and($info[$video->id]['held'])->toBeFalse()
+        ->and(app(Reschedules::class)->inspect($video)['kind'])->toBe('local')
+        ->and((string) app(FailedPosts::class)->retryJob($video))->not->toContain("TikTok đã từ chối");
+
+    // trần: 3 lần mã 5 cho cùng bài thì thôi gửi lại
+    ChromeJob::query()->where('post_id', $post->id)->where('state', '!=', 'rejected')->delete();
+    $rej(2);
+    $rej(3);
+    expect(fn () => app(ChromeJobs::class)->queueForPost($post->fresh(), 'scheduled'))->toThrow(ChromeRefusal::class, 'Invalid parameters');
 });
 
 test('the calendar shows a post held because TikTok is full, and it can still be moved locally', function (): void {

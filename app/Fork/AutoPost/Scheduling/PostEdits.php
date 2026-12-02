@@ -518,7 +518,7 @@ final class PostEdits
         }
 
         $tries = ChromeJob::query()->where('post_id', $post->id)->get(['state', 'result'])
-            ->reject(fn (ChromeJob $j): bool => ChromeJobs::isQuotaRejection($j))->count();
+            ->reject(fn (ChromeJob $j): bool => ChromeJobs::isRetryableRejection($j))->count();
 
         if ($tries >= ChromeJobs::MAX_ATTEMPTS) {
             throw new RuntimeException('Bài này đã được giao cho Chrome '.ChromeJobs::MAX_ATTEMPTS.' lần — không sửa thêm được (giới hạn chống đăng trùng). Hãy bỏ xếp lịch rồi đăng lại.');
@@ -538,7 +538,7 @@ final class PostEdits
             return;   // ChromePostWatcher thu hồi khi bài được sửa/xoá.
         }
 
-        if ($job !== null && ! in_array($job->state, ['revoked', 'failed'], true) && ! ChromeJobs::isQuotaRejection($job)) {
+        if ($job !== null && ! in_array($job->state, ['revoked', 'failed'], true) && ! ChromeJobs::isRetryableRejection($job)) {
             throw new RuntimeException($job->state === 'posted' ? 'Bài vừa được hẹn lên TikTok — tải lại rồi thử lại.' : Reschedules::BUSY_TEXT);
         }
     }

@@ -212,6 +212,8 @@ final class FailedPosts
         return match (true) {
             $job->state === 'posted' => 'Bài đã được hẹn trên TikTok, không cần đăng lại.',
             $job->state === 'uncertain' => 'Chưa chắc bài đã lên TikTok chưa. Mở TikTok Studio kiểm tra trước, app không tự đăng lại để khỏi trùng bài.',
+            // Mã 5 "Invalid parameters" là lỗi gói app gửi, không phải lỗi video: đăng lại được.
+            ChromeJobs::isParamRejection($job) => null,
             $job->state === 'rejected' && ! ChromeJobs::isQuotaRejection($job) => 'TikTok đã từ chối bài này. Hãy sửa bài hoặc dùng video khác, không đăng lại nguyên bản.',
             $job->state !== 'failed' => 'Bài đang chờ app giao lại cho Chrome.',
             data_get($job->result, 'not_sent') !== true && $job->authorized_at !== null => 'Chưa chắc Chrome chưa gửi bài lên TikTok. Mở TikTok Studio kiểm tra trước.',

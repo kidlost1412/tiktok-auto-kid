@@ -172,7 +172,7 @@ final class FailureReasons
             $desc['text'] = $desc['title'].' — '.lcfirst($desc['fix']);
 
             if ((int) ($r['status_code'] ?? 0) === ScheduledDispatcher::PARAM_REJECT_CODE) {
-                $desc['fix'] = 'Nếu nhiều bài liền của kênh này cùng bị từ chối thì thường kênh chưa đủ điều kiện hẹn giờ hoặc gắn giỏ hàng. Hãy tự hẹn thử một video có giỏ ngay trong TikTok Studio của kênh này: nếu Studio cũng không cho thì kênh chưa đủ điều kiện; nếu được thì tiện ích tự học mẫu giỏ cho lần sau. App tạm ngừng gửi bài mới cho kênh này vài giờ.';
+                $desc['fix'] = 'Lỗi do gói app gửi lên (không phải do video), bài chưa lên TikTok. App tự gửi lại theo kiểu khác; anh cũng có thể đổi giờ, sửa bài, bỏ lịch hoặc bấm Đăng lại.';
                 $desc['text'] = $desc['title'].' — '.lcfirst($desc['fix']);
             }
         }

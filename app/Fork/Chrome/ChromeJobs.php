@@ -74,6 +74,9 @@ final class ChromeJobs
     /** Số lần tối đa giao cùng một bài cho Chrome. */
     public const int MAX_ATTEMPTS = 3;
 
+    /** Số lần TikTok từ chối mã 5 tối đa cho MỘT bài trước khi app thôi gửi lại. */
+    public const int PARAM_RETRY_MAX = 3;
+
     /** Độ dài caption tối đa tiện ích chấp nhận (extension/autotok/lib.js MAX_CAPTION_LENGTH). */
     public const int MAX_CAPTION_LENGTH = 2200;
 
@@ -332,10 +335,18 @@ final class ChromeJobs
 
         // TikTok từ chối vì đầy lịch hẹn không tính là một lần thử hỏng (bài chưa lên, chỉ chờ chỗ trống).
         $tries = ChromeJob::query()->where('post_id', $post->id)->get(['state', 'result'])
-            ->reject(fn (ChromeJob $j): bool => self::isQuotaRejection($j) || self::isCartBlock($j))->count();
+            ->reject(fn (ChromeJob $j): bool => self::isRetryableRejection($j) || self::isCartBlock($j))->count();
 
         if ($tries >= self::MAX_ATTEMPTS) {
             throw new ChromeRefusal('Đã thử giao cho Chrome '.self::MAX_ATTEMPTS.' lần mà chưa đăng được — kiểm tra Chrome rồi bấm thử lại bằng cách nhân bản bài.');
+        }
+
+        // Lỗi tham số không tính vào số lần thử (lỗi của app), nhưng có trần để không gửi lại vô hạn.
+        $paramRejects = ChromeJob::query()->where('post_id', $post->id)->where('state', 'rejected')
+            ->whereRaw("coalesce(result->>'status_code', '') = ?", [(string) ScheduledDispatcher::PARAM_REJECT_CODE])->count();
+
+        if ($paramRejects >= self::PARAM_RETRY_MAX) {
+            throw new ChromeRefusal('TikTok đã từ chối bài này '.self::PARAM_RETRY_MAX.' lần vì "Invalid parameters" — app dừng gửi lại; báo để kiểm tra kênh này.');
         }
 
         $meta = $post->meta ?? [];
@@ -443,6 +454,22 @@ final class ChromeJobs
     {
         return $j !== null && $j->state === 'rejected'
             && (int) data_get(is_array($j->result) ? $j->result : [], 'status_code') === self::SCHEDULE_QUOTA_CODE;
+    }
+
+    /**
+     * TikTok từ chối mã 5 "Invalid parameters": lỗi do gói app gửi (vd Duet/Stitch ở kênh không có), bài CHẮC CHẮN chưa lên.
+     * Bài vẫn đổi giờ / sửa / bỏ lịch / gửi lại được như bài đầy lịch hẹn.
+     */
+    public static function isParamRejection(?ChromeJob $j): bool
+    {
+        return $j !== null && $j->state === 'rejected'
+            && (int) data_get(is_array($j->result) ? $j->result : [], 'status_code') === ScheduledDispatcher::PARAM_REJECT_CODE;
+    }
+
+    /** Bị từ chối nhưng chắc chắn chưa lên và không phải lỗi của video: đầy lịch hẹn hoặc lỗi tham số. */
+    public static function isRetryableRejection(?ChromeJob $j): bool
+    {
+        return self::isQuotaRejection($j) || self::isParamRejection($j);
     }
 
     /** Chrome dừng vì giỏ hàng trước khi tải gì lên (chưa gửi): sửa giỏ xong được thử lại, không tính vào số lần thử. */

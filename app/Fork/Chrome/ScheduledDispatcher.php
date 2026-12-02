@@ -132,11 +132,14 @@ class ScheduledDispatcher
             ->where('platform', Platform::TikTok)
             ->whereBetween('scheduled_at', [$from, $to])
             // Bài đã có job (đã tải lên, đang lỗi...) không chiếm chỗ trong danh sách xét; riêng job bị thu hồi vì sửa bài
-            // và job bị TikTok từ chối vì đầy lịch hẹn thì xét lại.
+            // và job bị TikTok từ chối vì đầy lịch hẹn hoặc lỗi tham số (mã 5, tối đa PARAM_RETRY_MAX lần) thì xét lại.
             ->whereNotIn('id', ChromeJob::query()->where('state', '!=', 'revoked')
                 ->where(fn ($q) => $q->where('state', '!=', 'rejected')->orWhereNull('result')
-                    ->orWhereRaw("coalesce(result->>'status_code', '') <> ?", [(string) ChromeJobs::SCHEDULE_QUOTA_CODE]))
+                    ->orWhereRaw("coalesce(result->>'status_code', '') not in (?, ?)", [(string) ChromeJobs::SCHEDULE_QUOTA_CODE, (string) self::PARAM_REJECT_CODE]))
                 ->select('post_id'))
+            ->whereNotIn('id', ChromeJob::query()->where('state', 'rejected')
+                ->whereRaw("coalesce(result->>'status_code', '') = ?", [(string) self::PARAM_REJECT_CODE])
+                ->groupBy('post_id')->havingRaw('count(*) >= ?', [ChromeJobs::PARAM_RETRY_MAX])->select('post_id'))
             ->orderBy('scheduled_at')
             ->limit(self::CANDIDATES_PER_ACCOUNT * ($window['enabled'] ? 4 : 1))
             ->get();
@@ -160,7 +163,7 @@ class ScheduledDispatcher
         $latest = $this->chrome->latestForPost($post);
 
         return $latest === null
-            || ChromeJobs::isQuotaRejection($latest)
+            || ChromeJobs::isRetryableRejection($latest)
             || ($latest->state === 'revoked' && ! $latest->cancel_requested && ChromePostWatcher::isEditNote($latest->note));
     }
 

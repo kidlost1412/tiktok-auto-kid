@@ -115,7 +115,7 @@ final class Reschedules
             return ['kind' => 'tiktok', 'reason' => null, 'post' => $post, 'job' => $job];
         }
 
-        if ($job === null || in_array($job->state, ['queued', 'revoked', 'failed'], true) || ChromeJobs::isQuotaRejection($job)) {
+        if ($job === null || in_array($job->state, ['queued', 'revoked', 'failed'], true) || ChromeJobs::isRetryableRejection($job)) {
             return ['kind' => 'local', 'reason' => null, 'post' => $post, 'job' => $job];
         }
 
@@ -210,7 +210,7 @@ final class Reschedules
             $req = $requests[$v->id] ?? null;
             $future = $v->scheduled_for?->isFuture() ?? false;
             $can = $future && $v->post_id !== null && in_array($v->status, [AutoVideo::SCHEDULED, AutoVideo::RESERVED], true)
-                && ($job === null || $onTikTok || in_array($job->state, ['queued', 'revoked', 'failed'], true) || ChromeJobs::isQuotaRejection($job));
+                && ($job === null || $onTikTok || in_array($job->state, ['queued', 'revoked', 'failed'], true) || ChromeJobs::isRetryableRejection($job));
 
             $out[$v->id] = [
                 'on_tiktok' => $onTikTok || ($req !== null && $req->isOpen()),
@@ -330,7 +330,7 @@ final class Reschedules
                 if ($won !== 1) {
                     throw new RuntimeException(self::BUSY_TEXT);
                 }
-            } elseif ($job !== null && ! in_array($job->state, ['revoked', 'failed'], true) && ! ChromeJobs::isQuotaRejection($job)) {
+            } elseif ($job !== null && ! in_array($job->state, ['revoked', 'failed'], true) && ! ChromeJobs::isRetryableRejection($job)) {
                 throw new RuntimeException($job->state === 'posted' ? 'Bài vừa được hẹn lên TikTok — tải lại trang rồi thử lại.' : self::BUSY_TEXT);
             }
 
