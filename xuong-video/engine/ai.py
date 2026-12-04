@@ -421,19 +421,40 @@ def _goi_agy(vai, prompt, anh=None, timeout=1200, model=None, ghim=None):
     config "agy": {"model": "gemini-4-neon-high"} (độ suy nghĩ nằm trong tên model). anh: ảnh hoặc video mp4. → (text, usage kiểu Claude)."""
     import tk_agy
     model = model or agy_model()
-    da_thu = []
+    bay_gio = time.time()
+    thieu = [ma for (ma, md), den in list(_AGY_THIEU.items()) if md == model and den > bay_gio]   # đã biết thiếu model → bỏ qua luôn
+    da_thu = list(thieu)
     while True:
         try:
             tk = tk_agy.chon(bo_qua=da_thu, ghim=ghim)
         except HetHanMuc as e:
+            if thieu and len(thieu) == len(da_thu):     # mọi tài khoản còn lại đều không có model này
+                raise RuntimeError(f"Không tài khoản Antigravity nào có model \"{model}\" (đã thử: {', '.join(thieu)}) — đổi model trong Cài đặt")
             raise HetHanMuc(str(e) + (f" (đã thử: {', '.join(da_thu)})" if da_thu else ""))
         try:
             return _goi_agy_1(tk, vai, prompt, anh, model, timeout)
+        except AgyThieuModel:                           # 02/12 Kid: tài khoản này không có model → đổi tài khoản khác liền
+            _AGY_THIEU[(tk["ma"], model)] = time.time() + 3600
+            thieu.append(tk["ma"])
+        except AgyCanXacMinh:                           # Google bắt xác minh tài khoản → nghỉ tài khoản này 6 giờ, dùng tài khoản khác
+            tk_agy.ghi(tk["ma"], het_den=time.time() + 6 * 3600,
+                       loi="Google bắt xác minh tài khoản này mới cho dùng Antigravity — mở antigravity.google bằng tài khoản này để xác minh")
         except AgyChuaDangNhap:
             tk_agy.mark_chua_dang_nhap(tk["ma"])
         except AgyHetHanMuc:
             tk_agy.mark_het(tk["ma"])
         da_thu.append(tk["ma"])
+
+
+_AGY_THIEU = {}    # (mã tài khoản, model) → hết hạn nhớ: tài khoản không có model đó (1 giờ)
+
+
+class AgyThieuModel(RuntimeError):
+    pass
+
+
+class AgyCanXacMinh(RuntimeError):
+    pass
 
 
 class AgyHetHanMuc(HetHanMuc):
@@ -456,7 +477,7 @@ def _goi_agy_1(tk, vai, prompt, anh, model, timeout):
                 + "\n".join(f"{i}) {Path(str(a)).resolve()}" for i, a in enumerate(anh, 1)) + "\n\n") if anh else "")
             + "Trả lời thẳng bằng nội dung đề bài yêu cầu. Chỉ được đọc file nêu trên; không chạy lệnh, không ghi/sửa file, không duyệt web.\n")
     t0 = datetime.datetime.now()
-    with tempfile.TemporaryDirectory(prefix="xv-agy-") as td:
+    with tempfile.TemporaryDirectory(prefix="xv-agy-", ignore_cleanup_errors=True) as td:
         cmd = [agy_exe(), "--input-format", "stream-json", "--output-format", "stream-json", "--model", model,
                "--disable-slash-commands", "--sandbox", "--print-timeout", f"{int(timeout)}s"]
         for d in sorted({str(Path(str(a)).resolve().parent) for a in anh or []}):
@@ -471,12 +492,13 @@ def _goi_agy_1(tk, vai, prompt, anh, model, timeout):
         except subprocess.TimeoutExpired:
             _giet_cay(pr)
             raise RuntimeError(f"Antigravity quá {timeout}s ({vai}) — đã dừng")
-    ket, chay, buoc = {}, "", 0
+    ket, chay, buoc, cid = {}, "", 0, ""
     for line in out.splitlines():
         try:
             ev = json.loads(line)
         except Exception:
             continue
+        cid = cid or str(ev.get("conversation_id") or "")
         if ev.get("event") == "init":
             chay = str((ev.get("init") or {}).get("model") or "")
         elif ev.get("event") == "step_update" and (ev.get("step_update") or {}).get("step_type") == "tool":
@@ -484,6 +506,8 @@ def _goi_agy_1(tk, vai, prompt, anh, model, timeout):
         elif ev.get("event") == "result":
             ket = ev.get("result") or {}
     msg = str(ket.get("response") or "").strip()
+    if cid:                                             # 02/12: agy lưu mọi lượt (kèm ảnh/video) → xoá ngay, ở luồng nền
+        threading.Thread(target=tk_agy.xoa_hoi_thoai, args=(tk, [cid]), daemon=True).start()
     u = ket.get("usage") or {}
     usage = {"input_tokens": int(u.get("input_tokens") or 0), "cache_creation_input_tokens": 0,
              "cache_read_input_tokens": int(u.get("cache_read_tokens") or 0),
@@ -498,7 +522,9 @@ def _goi_agy_1(tk, vai, prompt, anh, model, timeout):
     loi = str(ket.get("error") or "") + " " + (err or "")[-500:]
     if ket.get("status") != "SUCCESS" or not msg:
         if re.search(r"invalid model|unknown model", loi, re.I):
-            raise RuntimeError(f"Antigravity không có model \"{model}\" — đổi model trong Cài đặt: {loi[:200]}")
+            raise AgyThieuModel(f"Antigravity ({tk['ma']}) không có model \"{model}\": {loi[:200]}")
+        if re.search(r"not eligible|eligibility check|verify your account", loi, re.I):
+            raise AgyCanXacMinh(f"Antigravity ({tk['ma']}) bị Google bắt xác minh tài khoản: " + loi[:200])
         if re.search(r"quota|rate limit|resource.?exhausted|limit reached|429", loi, re.I):
             raise AgyHetHanMuc(f"Antigravity ({tk['ma']}) đã hết hạn mức: " + loi[:200])
         if re.search(r"login|sign in|unauthenti|not authenticated|401", loi, re.I):
@@ -566,7 +592,7 @@ def _goi_gpt_1(tk, vai, prompt, anh, model, effort, timeout):
             + (("Ảnh đính kèm theo thứ tự: " + " ".join(f"{i}) {Path(str(a)).name}" for i, a in enumerate(anh, 1)) + "\n\n") if anh else "")
             + "Trả lời thẳng bằng nội dung đề bài yêu cầu. Không dùng công cụ, không chạy lệnh, không đọc/ghi file.\n")
     t0 = datetime.datetime.now()
-    with tempfile.TemporaryDirectory(prefix="xv-gpt-") as td:
+    with tempfile.TemporaryDirectory(prefix="xv-gpt-", ignore_cleanup_errors=True) as td:
         cmd = [codex, "exec", "-m", model, "-c", f'model_reasoning_effort="{effort}"', "-c", "notify=[]", "--skip-git-repo-check",
                "-s", "read-only", "--ephemeral", "--json", "-C", td]
         if tk.get("thu_muc"):

@@ -180,8 +180,9 @@ class ThemBo(Co):
         c = cau_hinh("g1")
         pr = mock.Mock(); pr.poll.return_value = None
         with mock.patch.object(tk_gpt, "cfg", return_value=c), mock.patch.object(tk_gpt, "codex_exe", return_value="codex"), \
-                mock.patch.object(tk_gpt.subprocess, "Popen", return_value=pr) as po:
+                mock.patch.object(tk_gpt.subprocess, "Popen", return_value=pr) as po, mock.patch("doc_console.theo_doi") as td:
             self.assertTrue(tk_gpt.mo_dang_nhap("g1")["ok"])
+            td.assert_called_once_with(pr, ["auth.openai.com"], tk_gpt._DANG_NHAP)   # đọc link trong cmd để app hiện cho copy
             self.assertFalse(tk_gpt.mo_dang_nhap("g1")["ok"])
             self.assertEqual(po.call_count, 1)
             self.assertEqual(po.call_args[0][0], ["cmd", "/k", "codex", "login"])

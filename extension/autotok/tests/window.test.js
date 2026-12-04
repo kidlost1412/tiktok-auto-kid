@@ -57,30 +57,65 @@ test('unknown window list keeps the old behaviour (tab)', async () => {
 });
 
 // One reusable minimized work window: creating a window per job could take the foreground on Windows (CapCut lost focus).
-function loadWork({ winState = 'minimized', existing = null } = {}) {
-  const calls = { tabsCreate: [], winCreate: [] };
+function loadWork({ winState = 'minimized', existing = null, usedAt = 0, winTabs = [{ url: 'about:blank' }], active = null } = {}) {
+  const calls = { tabsCreate: [], winCreate: [], winRemove: [] };
   const session = {};
-  if (existing != null) session.workWindowId = existing;
+  if (existing != null) Object.assign(session, { workWindowId: existing, workWindowUsedAt: usedAt });
+  const local = active ? { activeJob: active } : {};
   const ev = () => ({ addListener() {} });
   const chrome = {
     storage: {
-      local: { async get() { return {}; }, async set() {}, async remove() {} },
-      session: { async get(k) { return k in session ? { [k]: session[k] } : {}; }, async set(o) { Object.assign(session, o); } },
+      local: { async get(k) { const ks = Array.isArray(k) ? k : [k]; return Object.fromEntries(ks.filter((x) => x in local).map((x) => [x, local[x]])); }, async set() {}, async remove() {} },
+      session: {
+        async get(k) { const ks = Array.isArray(k) ? k : [k]; return Object.fromEntries(ks.filter((x) => x in session).map((x) => [x, session[x]])); },
+        async set(o) { Object.assign(session, o); },
+        async remove(ks) { for (const x of [].concat(ks)) delete session[x]; },
+      },
     },
     alarms: { create() {}, onAlarm: ev() },
     runtime: { onMessage: { addListener() {} }, onStartup: ev(), onInstalled: ev() },
     tabs: { query: async () => [], get: async (id) => ({ id }), update: async () => {}, remove: async () => {}, create: async (o) => { calls.tabsCreate.push(o); return { id: 20 + calls.tabsCreate.length, windowId: o.windowId }; }, onRemoved: ev(), onReplaced: ev() },
     windows: {
       create: async (o) => { calls.winCreate.push(o); return { id: 7, state: 'minimized', tabs: [{ id: 9 }] }; },
-      get: async (id) => { if (id !== 7) throw new Error('No window with id'); return { id, type: 'normal', state: winState }; },
-      getAll: async () => [], update: async () => {}, remove: async () => {},
+      get: async (id) => { if (id !== 7) throw new Error('No window with id'); return { id, type: 'normal', state: winState, tabs: winTabs }; },
+      getAll: async () => [], update: async () => {}, remove: async (id) => { calls.winRemove.push(id); },
     },
   };
   const ctx = { chrome, fetch: async () => ({}), setTimeout, clearTimeout, AbortController, console: { log() {}, warn() {}, error() {} }, btoa, Date, URL, Promise, Object, JSON, Math, Error, encodeURIComponent };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), ctx);
-  return { calls, session, create: () => vm.runInContext('createStudioWindow', ctx)('https://www.tiktok.com/tiktokstudio/upload#autotok=x', { windowStrategy: 'minimized' }) };
+  return {
+    calls, session,
+    create: () => vm.runInContext('createStudioWindow', ctx)('https://www.tiktok.com/tiktokstudio/upload#autotok=x', { windowStrategy: 'minimized' }),
+    idle: () => vm.runInContext('closeIdleWorkWindow', ctx)(),
+  };
 }
+
+test('an idle work window holding only the blank keeper is closed for good; the next job creates a new one', async () => {
+  const t = loadWork({ existing: 7, usedAt: Date.now() - 10 * 60 * 1000 });
+  assert.equal(await t.idle(), true);
+  assert.deepEqual(t.calls.winRemove, [7]);
+  assert.equal(t.session.workWindowId, undefined);
+  await t.create();
+  assert.equal(t.calls.winCreate.length, 1);
+});
+
+test('the work window is kept while recently used, while a tab still works in it, or while a job is active', async () => {
+  const recent = loadWork({ existing: 7, usedAt: Date.now() - 30 * 1000 });
+  assert.equal(await recent.idle(), false);
+  const busy = loadWork({ existing: 7, usedAt: 0, winTabs: [{ url: 'about:blank' }, { url: 'https://www.tiktok.com/tiktokstudio/content#autotok=sync-1' }] });
+  assert.equal(await busy.idle(), false);
+  const job = loadWork({ existing: 7, usedAt: 0, active: { id: 'j1' } });
+  assert.equal(await job.idle(), false);
+  for (const t of [recent, busy, job]) assert.deepEqual(t.calls.winRemove, []);
+});
+
+test('a work window the owner restored with only the blank tab is closed when a new one is made (no empty window left behind)', async () => {
+  const t = loadWork({ existing: 7, winState: 'normal', usedAt: Date.now() });
+  await t.create();
+  assert.deepEqual(t.calls.winRemove, [7]);
+  assert.equal(t.calls.winCreate.length, 1);
+});
 
 test('first job creates ONE minimized unfocused work window with a blank keeper tab; it is closed as a tab', async () => {
   const t = loadWork();

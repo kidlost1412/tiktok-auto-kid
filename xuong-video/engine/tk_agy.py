@@ -87,16 +87,79 @@ def quen(ma):
             ghi_json(f_cache(), d, indent=1)
 
 
+# ---------- dọn hội thoại app tạo (02/12 Kid: agy giữ mọi lượt gọi, chiếm vài GB) ----------
+DAU_APP = "=== LỜI DẶN HỆ THỐNG (vai:"      # mọi đề app gửi agy đều mở đầu bằng dòng này (ai._goi_agy_1)
+_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def xoa_hoi_thoai(tk, ids, timeout=60):
+    """Xoá các hội thoại `ids` của tài khoản: `agy conversations clean` + thư mục brain/<id> (clean không xoá brain — chỗ chứa ảnh/video)."""
+    import shutil
+    ids = [i for i in ids if _ID.match(str(i or ""))]
+    if not ids:
+        return 0
+    try:
+        _chay(tk, ["conversations", "clean", "--yes", *ids], timeout)
+    except Exception:
+        pass
+    for i in ids:
+        shutil.rmtree(_goc_cli(tk) / "brain" / i, ignore_errors=True)
+    return len(ids)
+
+
+def doc_ds_hoi_thoai(txt):
+    """Bảng `agy conversations list --limit 0` → [(id, tiêu đề)]."""
+    ra = []
+    for d in txt.splitlines():
+        m = re.match(r"\s*([0-9a-f-]{36})\s+[\d.]+\s*[KMG]?B\s+(?:\S+\s+){1,2}?(?:idle|main|running|active|\w+)\s+(.*)$", d)
+        if m and _ID.match(m.group(1)):
+            ra.append((m.group(1), m.group(2).strip()))
+    return ra
+
+
+def don_dep(tk, timeout=120):
+    """Xoá mọi hội thoại do app tạo (tiêu đề mở đầu DAU_APP) + thư mục brain mồ côi. Không đụng hội thoại anh tự gõ."""
+    try:
+        r = _chay(tk, ["conversations", "list", "--limit", "0"], timeout)
+    except Exception:
+        return 0
+    ids = [i for i, t in doc_ds_hoi_thoai(r.stdout or "") if t.startswith(DAU_APP)]
+    n = 0
+    for k in range(0, len(ids), 40):
+        n += xoa_hoi_thoai(tk, ids[k:k + 40], timeout)
+    goc = _goc_cli(tk)
+    if (goc / "brain").is_dir() and (goc / "conversations").is_dir():
+        import shutil
+        con = {f.stem for f in (goc / "conversations").glob("*.db")}
+        for d in (goc / "brain").iterdir():
+            if d.is_dir() and _ID.match(d.name) and d.name not in con and time.time() - d.stat().st_mtime > 3600:
+                shutil.rmtree(d, ignore_errors=True)
+    return n
+
+
+def don_dep_nen():
+    """Dọn mọi tài khoản ở luồng nền (gọi lúc mở hub)."""
+    def chay():
+        for tk in ds_tk():
+            if not tk.get("thu_muc") or co_file_dang_nhap(tk["thu_muc"]):
+                try:
+                    don_dep(tk)
+                except Exception:
+                    pass
+    threading.Thread(target=chay, daemon=True).start()
+
+
 # ---------- đọc trạng thái ----------
 def _chay(tk, args, timeout):
     from ai import agy_exe
-    with tempfile.TemporaryDirectory(prefix="xv-agy-tk-") as td:
+    # agy để lại tiến trình con còn giữ thư mục → không xoá được ngay (WinError 32): đừng biến lần kiểm tra đã xong thành lỗi
+    with tempfile.TemporaryDirectory(prefix="xv-agy-tk-", ignore_cleanup_errors=True) as td:
         return subprocess.run([agy_exe(), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                               stdin=subprocess.DEVNULL, cwd=td, env=env(tk), creationflags=_NO_WIN)
 
 
 def doc_usage(txt):
-    """JSON của `agy -p /usage` → (five_hour, seven_day) nhóm Gemini, dạng {pct đã dùng 0..1, reset unix}; thiếu → None."""
+    """JSON của `agy usage --json` → (five_hour, seven_day) nhóm Gemini, dạng {pct đã dùng 0..1, reset unix}; thiếu → None."""
     try:
         nhom = json.loads(txt[txt.index("{"):])["command"]["data"]["groups"]
     except Exception:
@@ -123,7 +186,8 @@ def trang_thai(tk, timeout=40):
                 t.update(dang_nhap=None, loi=((r.stderr or r.stdout or "").strip()[-160:] or "agy không trả lời"))
             return t
         t.update(dang_nhap=True, email=_email(tk))
-        t["five_hour"], t["seven_day"] = doc_usage(_chay(tk, ["-p", "/usage", "--output-format", "json"], timeout).stdout or "")
+        # `agy usage` (lệnh riêng): 0 token, không tạo hội thoại. `-p /usage` cũ gửi "/usage" như câu hỏi cho Gemini (~11k token + 1 hội thoại mỗi lần)
+        t["five_hour"], t["seven_day"] = doc_usage(_chay(tk, ["usage", "--json"], timeout).stdout or "")
         if t["five_hour"] is None and t["seven_day"] is None:
             t["loi"] = "chưa đọc được hạn mức"
     except Exception as e:
@@ -203,8 +267,16 @@ def them(c, ten):
             n += 1
         ma = f"a{n}"
         san = Path.home() / "agy-tk2"
-        if co_file_dang_nhap(san) and not any(t.get("thu_muc") == str(san) for t in ds_):
+        dang_dung = {str(Path(t["thu_muc"]).resolve()).lower() for t in ds_ if t.get("thu_muc")}
+        # 02/12 Kid: tài khoản lỡ bấm "Bỏ" — thư mục còn đăng nhập → thêm lại là nhận lại nó (không phải đăng nhập lại)
+        mo_coi = sorted((x for x in goc.glob("a*") if x.is_dir() and co_file_dang_nhap(x) and str(x.resolve()).lower() not in dang_dung),
+                        key=lambda x: int(x.name[1:]) if x.name[1:].isdigit() else 10**6) if goc.is_dir() else []
+        if co_file_dang_nhap(san) and str(san.resolve()).lower() not in dang_dung:
             d = san
+        elif mo_coi:
+            d = mo_coi[0]
+            if not any(t["ma"] == d.name for t in ds_):
+                ma = d.name
         else:
             d = goc / ma; d.mkdir(parents=True, exist_ok=True)
         ds_.append({"ma": ma, "ten": (ten or f"Antigravity {n}").strip()[:40], "thu_muc": str(d)})
@@ -244,4 +316,14 @@ def mo_dang_nhap(ma):
                                             creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
     except OSError as e:
         return {"ok": False, "loi": str(e)[:150]}
+    _DANG_NHAP.update(ma=ma, link=None)
+    import doc_console
+    doc_console.theo_doi(_DANG_NHAP["pr"], ["accounts.google.com"], _DANG_NHAP)   # link in trong cửa sổ → hiện trong app để copy
     return {"ok": True}
+
+
+def link_dang_nhap():
+    """{ma, link, mo}: link đăng nhập Google mà cửa sổ agy đang hiện (None khi chưa tới bước chọn Google OAuth)."""
+    pr = _DANG_NHAP.get("pr")
+    mo = pr is not None and pr.poll() is None
+    return {"ma": _DANG_NHAP.get("ma"), "link": _DANG_NHAP.get("link") if mo else None, "mo": mo}

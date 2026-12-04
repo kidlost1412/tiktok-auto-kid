@@ -408,5 +408,14 @@ def mo_dang_nhap(ma):
             return {"ok": False, "loi": str(e)}
         pr = subprocess.Popen(["cmd", "/k", exe, "login"], cwd=str(HUB), env=env(tk),
                               creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
-        _DANG_NHAP.update(ma=ma, pr=pr)
+        _DANG_NHAP.update(ma=ma, pr=pr, link=None)
+    import doc_console
+    doc_console.theo_doi(pr, ["auth.openai.com"], _DANG_NHAP)   # link in trong cửa sổ → hiện trong app để copy
     return {"ok": True}
+
+
+def link_dang_nhap():
+    """{ma, link, mo}: link đăng nhập ChatGPT mà cửa sổ `codex login` đang hiện."""
+    pr = _DANG_NHAP.get("pr")
+    mo = pr is not None and pr.poll() is None
+    return {"ma": _DANG_NHAP.get("ma"), "link": _DANG_NHAP.get("link") if mo else None, "mo": mo}

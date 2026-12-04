@@ -1121,7 +1121,7 @@ details.kt-tech .stat{margin-top:12px}
           <div><label for="cdEffort">Độ kỹ của Claude (Cao = kỹ hơn, tốn hạn mức hơn)</label><select id="cdEffort"><option value="high">Cao</option><option value="medium">Vừa</option><option value="low">Thấp</option></select></div>
           <div><label for="cdPer">Mỗi lời đọc dùng cho</label><select id="cdPer"><option value="1">1 video</option><option value="2">2 video (2 đạo diễn)</option><option value="3">3 video (3 đạo diễn)</option></select></div>
           <div><label for="cdDungLai">Vòng sửa sau giám khảo</label><select id="cdDungLai"><option value="0">Tắt — giám khảo chỉ chấm, ghi bài học</option><option value="1">Bật — bản chưa đạt được đạo diễn sửa và dựng lại 1 lần (giữ bản điểm cao hơn)</option></select></div>
-          <div><label for="cdDongChu">Chữ chuyển động GSAP</label><select id="cdDongChu"><option value="">Tắt — chữ kiểu mặc định</option><option value="gsap">Bật — chữ lớn, mở đầu và khung chữ theo lời do GSAP dựng; thẻ quà, nút giỏ, bảng so sánh vẫn kiểu mặc định</option></select></div>
+          <div><label for="cdDongChu">Chữ chuyển động GSAP</label><select id="cdDongChu"><option value="">Tắt — chữ kiểu mặc định</option><option value="dan_xen">Đan xen — khoảng nửa số video dùng chữ GSAP, nửa còn lại kiểu mặc định</option><option value="gsap">Bật — mọi video: chữ lớn, mở đầu và khung chữ theo lời do GSAP dựng; thẻ quà, nút giỏ, bảng so sánh vẫn kiểu mặc định</option></select></div>
           <div><label for="cdCoChu">Cỡ phụ đề (1 = mặc định, 0.7–1.6)</label><input type="number" id="cdCoChu" min="0.7" max="1.6" step="0.05" value="1"></div>
         </div>
         <div class="row" style="margin-top:20px"><span class="pill y hidden" id="cdChuaLuu">Chưa lưu</span><button class="btn go" id="btnLuuCd" disabled><svg class="i"><use href="#i-save"/></svg>Lưu cài đặt</button></div>
@@ -1995,7 +1995,30 @@ async function taiGpt(moi) {
   document.querySelectorAll('[data-gbo]').forEach(b => b.onclick = async () => { if (!await hoi({tieuDe: 'Bỏ "' + b.dataset.ten + '" khỏi hub?', noiDung: 'Phiên đăng nhập ChatGPT của tài khoản này sẽ được cất đi; thêm lại thì phải đăng nhập lại.', nutCo: 'Bỏ tài khoản', nguyHiem: true})) return;
     const x = await api('/api/gpt-bo/' + b.dataset.gbo, {}); toast(x.ok ? 'Đã bỏ tài khoản' : x.loi, x.ok ? undefined : 'loi'); taiGpt(true); });
 }
-function theoDoiGpt() { clearInterval(_gptDn); let n = 0;
+// Link đăng nhập mà cửa sổ cmd (agy / codex) in ra → hiện ở đây để copy sang trình duyệt khác (02/12 Kid)
+const _linkDn = {};
+function hienLinkDN(loai) {
+  clearInterval(_linkDn[loai]); let n = 0, cu = '';
+  const ten = loai === 'agy' ? 'Antigravity (Gemini)' : 'ChatGPT';
+  const dong = () => { clearInterval(_linkDn[loai]); const b = document.getElementById('linkDn-' + loai); if (b) b.remove(); };
+  _linkDn[loai] = setInterval(async () => {
+    if (++n > 300) return dong();
+    const r = await api('/api/' + loai + '-link').catch(() => null); if (!r) return;
+    if (!r.mo) return dong();
+    if (!r.link || r.link === cu) return; cu = r.link;
+    let b = document.getElementById('linkDn-' + loai);
+    if (!b) { b = document.createElement('div'); b.id = 'linkDn-' + loai;
+      b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;width:min(520px,calc(100vw - 32px));background:var(--card);color:var(--ink);border:1px solid var(--line2);border-radius:12px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.18)';
+      document.body.appendChild(b); }
+    setH(b, `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>Link đăng nhập ${ten}</b><button class="btn ghost sm" style="margin-left:auto" data-x>Đóng</button></div>
+      <div class="note" style="font-size:12px;margin:0 0 8px">Copy rồi dán vào trình duyệt có tài khoản cần đăng nhập. Giữ cửa sổ cmd mở tới khi đăng nhập xong${loai === 'agy' ? ' (nếu trang báo một mã/đường dẫn thì dán lại vào cửa sổ cmd)' : ''}.</div>
+      <div style="display:flex;gap:8px"><input readonly style="flex:1;min-width:0;font-size:12px" value="${esc(r.link)}"><button class="btn sm" data-c>Copy</button></div>`);
+    b.querySelector('[data-x]').onclick = dong;
+    b.querySelector('input').onclick = e => e.target.select();
+    b.querySelector('[data-c]').onclick = async () => { try { await navigator.clipboard.writeText(r.link); toast('Đã copy link đăng nhập'); } catch (e) { b.querySelector('input').select(); toast('Không copy tự động được — link đã được bôi đen, bấm Ctrl+C'); } };
+  }, 2000);
+}
+function theoDoiGpt() { hienLinkDN('gpt'); clearInterval(_gptDn); let n = 0;
   _gptDn = setInterval(() => { if (++n > 22) return clearInterval(_gptDn); if (!document.hidden) taiGpt(true).catch(() => {}); }, 8000); }
 $('#btnKiemGpt').onclick = () => taiGpt(true);
 $('#btnThemGpt').onclick = async () => { const ten = await hoi({tieuDe: 'Thêm tài khoản ChatGPT', noiDung: 'Đặt tên để dễ nhận ra (vd. ChatGPT 2).', oNhap: true, goiY: 'ChatGPT 2', nutCo: 'Thêm'}); if (ten === null) return;
@@ -2027,12 +2050,14 @@ $('#agyGkModel').onchange = async () => { const r = await api('/api/agy-cai-dat'
   toast(r.ok ? 'Đã lưu model giám khảo' : r.loi, r.ok ? undefined : 'loi'); };
 async function taiAgyDs(moi) {
   const r = await api('/api/agy-ds' + (moi ? '?moi=1' : '')), ds = r.ds || [];
+  const trung = t => t.email ? ds.filter(x => x !== t && x.email && x.email.toLowerCase() === t.email.toLowerCase()).map(x => x.ten) : [];   // 02/12: 2 thẻ cùng một Gmail = thực ra chỉ 1 tài khoản
   const the = t => {
     const tt = t.dang_nhap === false ? '<span class="pill r dot">Chưa đăng nhập</span>' : !t.dang_nhap ? '<span class="pill y dot">Chưa kiểm được</span>' : t.het ? '<span class="pill r dot">Hết hạn mức</span>' : '<span class="pill g dot">Sẵn sàng</span>';
     return `<div class="acc">
       <div class="hd"><div class="who"><span class="av">G</span><div style="min-width:0"><b>${esc(t.ten)}</b>
         <div class="note" style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.email || '—')}${t.rieng ? '' : ' · đăng nhập chính của máy'}</div></div></div>${tt}</div>
       ${t.dang_nhap ? vach(t.five_hour, 'Gemini · phiên 5 giờ') + vach(t.seven_day, 'Gemini · cả tuần') : ''}
+      ${trung(t).length ? `<div class="note" style="margin:8px 0 0;font-size:12px;color:var(--danger)">Trùng Gmail với "${esc(trung(t).join('", "'))}" — thực ra chỉ là 1 tài khoản. Bấm Đăng nhập, copy link sang trình duyệt đang mở đúng Gmail khác.</div>` : ''}
       <div class="note" style="margin:8px 0 0;font-size:12px">${t.loi ? esc(t.loi) + ' · ' : ''}${t.cap_nhat ? 'Cập nhật lúc ' + new Date(t.cap_nhat * 1000).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'}) : 'Chưa cập nhật'}</div>
       <div class="btns">
         <button class="btn ghost sm" data-adn="${t.ma}">${ic('login')}Đăng nhập</button>
@@ -2053,7 +2078,7 @@ async function taiAgyDs(moi) {
   document.querySelectorAll('[data-abo]').forEach(b => b.onclick = async () => { if (!await hoi({tieuDe: 'Bỏ "' + b.dataset.ten + '" khỏi hub?', noiDung: 'Hub thôi dùng tài khoản này. Thư mục đăng nhập vẫn nằm trên máy.', nutCo: 'Bỏ tài khoản', nguyHiem: true})) return;
     const x = await api('/api/agy-bo/' + b.dataset.abo, {}); toast(x.ok ? 'Đã bỏ tài khoản' : x.loi, x.ok ? undefined : 'loi'); taiAgyDs(); });
 }
-function theoDoiAgy() { clearInterval(_agyDn); let n = 0;
+function theoDoiAgy() { hienLinkDN('agy'); clearInterval(_agyDn); let n = 0;
   _agyDn = setInterval(() => { if (++n > 12) return clearInterval(_agyDn); if (!document.hidden) taiAgyDs(true).catch(() => {}); }, 15000); }
 $('#btnThemAgy').onclick = async () => { const ten = await hoi({tieuDe: 'Thêm tài khoản Antigravity', noiDung: 'Đặt tên để dễ nhận ra.', oNhap: true, goiY: 'Antigravity 2', nutCo: 'Thêm'}); if (ten === null) return;
   const r = await api('/api/agy-them', {ten}); if (!r.ok) return toast(r.loi || 'Không thêm được', 'loi');

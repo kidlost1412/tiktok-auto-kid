@@ -1549,6 +1549,10 @@ class H(BaseHTTPRequestHandler):
                                or (c.get("giam_khao") or {}).get("tk") or "app",
                                "gk_model": ({"claude": (c.get("giam_khao") or {}).get("claude_model") or "sonnet"}.get((c.get("giam_khao") or {}).get("nao"))
                                             or (c.get("giam_khao") or {}).get("model") or "gemini-4-hydrogen-high")})
+        if u.path in ("/api/agy-link", "/api/gpt-link"):   # link đăng nhập mà cửa sổ cmd đang hiện → app hiện để copy sang trình duyệt khác
+            sys.path.insert(0, str(CODE / "engine"))
+            import tk_agy, tk_gpt
+            return self._json((tk_agy if u.path == "/api/agy-link" else tk_gpt).link_dang_nhap())
         if u.path == "/api/agy-tk":                     # Antigravity: tài khoản đang đăng nhập + hạn mức Gemini (chỉ đọc)
             sys.path.insert(0, str(CODE / "engine")); import hoc_canh
             return self._json(hoc_canh.trang_thai_agy_day_du(nho="moi" not in q))
@@ -1897,7 +1901,7 @@ class H(BaseHTTPRequestHandler):
             if "dung_lai" in b:
                 c["dung_lai"] = bool(b["dung_lai"])
             if "dong_chu" in b:                    # 01/12 Kid: chữ chuyển động GSAP — tuỳ chọn bật/tắt (mặc định tắt)
-                c["dong_chu"] = "gsap" if b["dong_chu"] == "gsap" else ""
+                c["dong_chu"] = b["dong_chu"] if b["dong_chu"] in ("gsap", "dan_xen") else ""   # dan_xen: khoảng nửa số video (02/12)
             if "co_chu" in b:
                 try:
                     c.setdefault("phu_de", {})["co_chu"] = round(min(1.6, max(0.7, float(b["co_chu"]))), 2)
@@ -2068,6 +2072,12 @@ def main():
         print(f"[kem] chuyển {kq['da_chuyen']} file vào _kem ({kq['ngay']} ngày, bỏ qua {kq['bo_qua']})" + (" — đang có lô chạy nên chưa làm" if lo_chay else ""))
     except Exception as e:
         print("Không gom được file kèm:", e)
+    try:                                   # 02/12: xoá hội thoại agy do app tạo (agy giữ mọi lượt kèm ảnh/video → vài GB), luồng nền
+        sys.path.insert(0, str(CODE / "engine"))
+        import tk_agy
+        tk_agy.don_dep_nen()
+    except Exception as e:
+        print("Không dọn được hội thoại agy:", e)
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     try:
         PHAT.bat_dau()

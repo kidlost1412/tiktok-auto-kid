@@ -99,6 +99,54 @@ class NhieuTaiKhoanAgyTest(unittest.TestCase):
             self.assertEqual(ai._goi_agy("x", "p", model="m")[0], "ok")
         self.assertEqual(goi, ["a1", "a2"]); het.assert_called_once_with("a1")
 
+    def test_thieu_model_doi_tai_khoan_lien_va_nho(self):
+        """02/12 Kid: "invalid model" ở một tài khoản → thử tài khoản khác ngay; lượt sau bỏ qua tài khoản thiếu model."""
+        goi = []
+
+        def mot(tk, *a):
+            goi.append(tk["ma"])
+            if tk["ma"] == "a1":
+                raise ai.AgyThieuModel("invalid model selection")
+            return "ok", {}
+        chon = lambda bo_qua=(), ghim=None: next(t for t in self.TK if t["ma"] not in bo_qua)
+        ai._AGY_THIEU.clear()
+        with mock.patch.object(tk_agy, "chon", side_effect=chon), mock.patch.object(tk_agy, "mark_het") as het, \
+                mock.patch.object(ai, "_goi_agy_1", side_effect=mot):
+            self.assertEqual(ai._goi_agy("x", "p", model="m-moi")[0], "ok")
+            self.assertEqual(ai._goi_agy("x", "p", model="m-moi")[0], "ok")
+        self.assertEqual(goi, ["a1", "a2", "a2"]); het.assert_not_called()
+
+    def test_can_xac_minh_doi_tai_khoan_va_ghi_ly_do(self):
+        ra = json.dumps({"event": "result", "result": {"status": "ERROR", "error": "Eligibility check failed: Your current account is not eligible for Antigravity. Verify your account to continue"}})
+        pr = mock.Mock(**{"communicate.return_value": (ra, "")})
+        with mock.patch("subprocess.Popen", return_value=pr), mock.patch.object(ai, "he_thong", return_value=""), mock.patch("su_kien.noi_them"):
+            self.assertRaises(ai.AgyCanXacMinh, ai._goi_agy_1, self.TK[0], "x", "p", None, "m", 5)
+        goi = []
+
+        def mot(tk, *a):
+            goi.append(tk["ma"])
+            if tk["ma"] == "a1":
+                raise ai.AgyCanXacMinh("not eligible")
+            return "ok", {}
+        with mock.patch.object(tk_agy, "chon", side_effect=lambda bo_qua=(), ghim=None: next(t for t in self.TK if t["ma"] not in bo_qua)), \
+                mock.patch.object(tk_agy, "ghi") as ghi, mock.patch.object(ai, "_goi_agy_1", side_effect=mot):
+            self.assertEqual(ai._goi_agy("x", "p", model="m")[0], "ok")
+        self.assertEqual(goi, ["a1", "a2"])
+        self.assertIn("xác minh", ghi.call_args.kwargs["loi"])
+
+    def test_moi_tai_khoan_deu_thieu_model_bao_ro(self):
+        def chon(bo_qua=(), ghim=None):
+            r = [t for t in self.TK if t["ma"] not in bo_qua]
+            if not r:
+                raise ai.HetHanMuc("hết")
+            return r[0]
+        ai._AGY_THIEU.clear()
+        with mock.patch.object(tk_agy, "chon", side_effect=chon), \
+                mock.patch.object(ai, "_goi_agy_1", side_effect=ai.AgyThieuModel("invalid model")):
+            with self.assertRaisesRegex(RuntimeError, "Không tài khoản Antigravity nào có model"):
+                ai._goi_agy("x", "p", model="m-x")
+        ai._AGY_THIEU.clear()
+
     def test_token_suy_nghi_khong_dem_hai_lan(self):
         ra = json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "ok",
                          "usage": {"input_tokens": 100, "output_tokens": 40, "thinking_tokens": 30, "total_tokens": 140}}})

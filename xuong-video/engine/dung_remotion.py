@@ -39,6 +39,14 @@ def pick(key, val, rng):
     return val if val in MENU[key] else rng.choice(MENU[key])
 
 
+def dong_chu_video(seed, cai_dat=None):
+    """'gsap' | '' cho một video. Cài đặt: '' tắt, 'gsap' mọi video, 'dan_xen' khoảng nửa số video (theo seed, 02/12 Kid)."""
+    v = cai_dat if cai_dat is not None else (os.environ.get("XUONG_DONG_CHU") or CFG.get("dong_chu") or "")
+    if v == "dan_xen":
+        return "gsap" if int(seed or 0) % 2 else ""
+    return "gsap" if v == "gsap" else ""
+
+
 def goi_gio_khi_mat_mui_ten(props, blocks, qua):
     """Chai chiếm chỗ nên bỏ mũi tên giỏ → thẻ chốt phải tự kêu bấm giỏ (dòng 1 quà, dòng 2 bấm giỏ)."""
     if props["arrow"].get("top") != -999:
@@ -149,7 +157,7 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
                 "upper": pick("viet_hoa", st.get("viet_hoa"), rng) == "co"},
         "caption": {"style": cap, "center_y": cy, "upper": pick("viet_hoa", st.get("viet_hoa"), rng) == "co", "group": 2 if big else rng.choice([3, 4])},
         "colors": {"accent": ACCENT[mau_nhan], "brand_red": "#D7262E", "brand_green": "#2E9E44", "text": "#FFFFFF"},
-        "dong_chu": os.environ.get("XUONG_DONG_CHU") or CFG.get("dong_chu") or "",   # 01/12 thử: "gsap" = chữ lớn chuyển động GSAP
+        "dong_chu": dong_chu_video(plan.get("seed", 0)),   # "gsap" = chữ lớn chuyển động GSAP (tắt / mọi video / đan xen)
         "open_card": {"kind": pick("the_mo", st.get("the_mo"), rng), "text": (st.get("chu_the_mo") or plan.get("ten_thuong_hieu", ""))[:26],
                       "f1": min(int(round((sents[0]["e"] + 0.3) * FPS)), 100)},
         "cta": {"kind": pick("the_chot", st.get("the_chot"), rng), "line1": ((qua or {}).get("dong1") or st.get("chu_chot_1") or "QUÀ TẶNG THEO ĐƠN")[:26],
@@ -221,11 +229,12 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
         ev = SFX.len_lich(st.get("sfx"), bl, info.get("cuts", []), total, rng, info.get("pops"), tr,
                           am_mo=st.get("am_mo"), lat_trang=[d["lat"] for d in (info.get("doan") or []) if d.get("lat")], chuyen_tung_cat=tung,
                           nhan=tu_nhan(words, keys), cau=[s["s"] for s in sents[1:]], dong=[l["f0"] / FPS for l in lines[1:]] if lines else None,
-                          giong_t0=words[0]["s"] if words else None, loi_dau=sents[0]["text"] if sents else None, gu=st.get("gu"), gsap=(os.environ.get("XUONG_DONG_CHU") or CFG.get("dong_chu") or "") == "gsap")   # tiếng mở theo câu mở, không đè giọng
+                          giong_t0=words[0]["s"] if words else None, loi_dau=sents[0]["text"] if sents else None, gu=st.get("gu"), gsap=props["dong_chu"] == "gsap")   # tiếng mở theo câu mở, không đè giọng
         info["sfx_lich"] = SFX.tom_tat(ev)
         print(f"    SFX {len(ev)} tiếng: {info['sfx_lich']}")
     info["punch"] = chon_punch(ev, total, sau=loi["hook"]["f1"] / FPS if loi and loi.get("hook") else 0)   # không giật zoom trong hook (lệch lớp người)
     info["khung_dung"] = khung
+    info["dong_chu"] = props["dong_chu"] or "mac_dinh"
     if loi:
         info.update({"loi_bang_mau": loi["bang"], "loi_font": loi["font"], "loi_khoi": len(loi["khoi"]),
                      "loi_kieu": ",".join(x["mode"] for x in loi["khoi"]), "loi_qua": bool(loi.get("qua"))})

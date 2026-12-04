@@ -234,8 +234,10 @@ async function createStudioWindow(url, s) {
     const ww = await workWindow();
     if (ww) {
       tab = await chrome.tabs.create({ windowId: ww.id, url, active: true });
+      await touchWorkWindow();
       return finishStudioTab(tab, ww.id, 'tab');
     }
+    await closeIdleWorkWindow(0);   // an old one the owner restored: drop it if it holds nothing but the blank keeper
     if (strategy === 'tab') strategy = 'minimized';   // no normal window to hold a tab: use a minimized one
     const w = await chrome.windows.create({ url, state: 'minimized', focused: false });
     tab = w.tabs[0]; windowId = w.id;
@@ -266,7 +268,31 @@ async function workWindow() {
 }
 
 async function setWorkWindow(id) {
-  if (chrome.storage.session) await chrome.storage.session.set({ workWindowId: id });
+  if (chrome.storage.session) await chrome.storage.session.set({ workWindowId: id, workWindowUsedAt: Date.now() });
+}
+
+async function touchWorkWindow() {
+  try { if (chrome.storage.session) await chrome.storage.session.set({ workWindowUsedAt: Date.now() }); } catch (_) { /* ignore */ }
+}
+
+// No work for idleMs and the work window holds only blank tabs -> close it, so no empty Chrome window lingers.
+// Chrome itself keeps running without a window (background permission); the next job creates a fresh minimized one.
+const WORK_IDLE_MS = 3 * 60 * 1000;
+async function closeIdleWorkWindow(idleMs = WORK_IDLE_MS) {
+  try {
+    const area = chrome.storage.session;
+    if (!area || !chrome.windows.get) return false;
+    const { workWindowId, workWindowUsedAt } = await area.get(['workWindowId', 'workWindowUsedAt']);
+    if (workWindowId == null || Date.now() - (workWindowUsedAt || 0) < idleMs) return false;
+    if (idleMs > 0 && await getActive()) return false;
+    let w = null;
+    try { w = await chrome.windows.get(workWindowId, { populate: true }); } catch (_) { /* already gone */ }
+    if (w && (w.tabs || []).some((t) => !/^(about:blank|chrome:\/\/newtab)/.test(t.url || t.pendingUrl || 'about:blank'))) return false;
+    if (w) await chrome.windows.remove(workWindowId);
+    await area.remove(['workWindowId', 'workWindowUsedAt']);
+    if (w) await log('đóng cửa sổ làm việc trống (hết việc)');
+    return !!w;
+  } catch (e) { await log('đóng cửa sổ trống: ' + e.message, 'WARN'); return false; }
 }
 
 async function finishStudioTab(tab, windowId, strategy) {
@@ -1333,6 +1359,7 @@ const kick = () => pollLoop().catch((e) => console.warn('[autotok] pollLoop', e)
 chrome.alarms.onAlarm.addListener((al) => {
   recover().catch((e) => log('recover: ' + e.message, 'ERR'));
   kick();
+  closeIdleWorkWindow().catch(() => {});
   if (al && al.name === 'autotok-collect') collectIfDue('alarm').catch((e) => log('collect: ' + e.message, 'WARN'));
 });
 chrome.runtime.onStartup.addListener(kick);
