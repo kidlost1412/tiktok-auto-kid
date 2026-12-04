@@ -1499,7 +1499,7 @@ class H(BaseHTTPRequestHandler):
                                "nhat_ky": lines[-120:], "claude": c.get("claude", {}), **_nao_ai(), "san_pham": san_pham_ds(), "thoi_luong_mac_dinh": thoi_luong_mac_dinh(),
                                "token": token_hom_nay(), "cho_duyet": so_cho_duyet(),
                                "tai_khoan_dung": c.get("tai_khoan_dung", "tu_dong"), "tu_duyet": c.get("tu_duyet", {"bat": False, "dat_tu": 7, "bo_duoi": 0}), "tu_chuyen": c.get("tu_chuyen", True), "video_moi_giong": c["lo"]["video_moi_giong"],
-                               "co_chu": (c.get("phu_de") or {}).get("co_chu", 1.0), "dung_lai": bool(c.get("dung_lai")), "dong_chu": c.get("dong_chu") or ""})
+                               "co_chu": (c.get("phu_de") or {}).get("co_chu", 1.0), "dung_lai": bool(c.get("dung_lai")), "dong_chu": c.get("dong_chu") or "", "muc_canh": (c.get("dao_dien") or {}).get("muc_canh") or "mac_dinh", "xin_them": (c.get("dao_dien") or {}).get("xin_them", True) is not False})
         if u.path == "/api/luong":             # SSE: đẩy tin tức thì cho trang Khu Tự Trị (xem luong.py)
             return self._luong()
         if u.path == "/api/truc-tiep":         # các việc engine đang làm NGAY BÂY GIỜ (chữ Claude đang viết, điểm giám khảo...): chỉ đọc, rẻ; CORS như /api/luong
@@ -1900,6 +1900,15 @@ class H(BaseHTTPRequestHandler):
                 c["lo"]["video_moi_giong"] = b["video_moi_giong"]
             if "dung_lai" in b:
                 c["dung_lai"] = bool(b["dung_lai"])
+            if b.get("muc_canh") in ("it", "vua", "nhieu", "rat_nhieu", "mac_dinh"):   # 04/12 Kid: số cảnh cho đạo diễn chọn
+                dd = c.setdefault("dao_dien", {})
+                if b["muc_canh"] == "mac_dinh":
+                    dd.pop("ung_vien_moi_cau", None); dd.pop("so_to", None); dd.pop("muc_canh", None)
+                else:
+                    sys.path.insert(0, str(CODE / "engine")); import dao_dien as _DD
+                    dd["ung_vien_moi_cau"], dd["so_to"] = _DD.MUC_CANH[b["muc_canh"]]; dd["muc_canh"] = b["muc_canh"]
+            if "xin_them" in b:                    # 04/12 Kid: đạo diễn được xin thêm cảnh (lục cả kho) — mặc định bật
+                c.setdefault("dao_dien", {})["xin_them"] = bool(b["xin_them"])
             if "dong_chu" in b:                    # 01/12 Kid: chữ chuyển động GSAP — tuỳ chọn bật/tắt (mặc định tắt)
                 c["dong_chu"] = b["dong_chu"] if b["dong_chu"] in ("gsap", "dan_xen") else ""   # dan_xen: khoảng nửa số video (02/12)
             if "co_chu" in b:

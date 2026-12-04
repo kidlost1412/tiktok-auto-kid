@@ -148,8 +148,18 @@ def bo_cuc_to(k):
 TO_TOI_DA_GEMINI = 4      # Kid 01/12: Gemini 4 tờ (~48 cảnh) thay vì 5–6 — mỗi tờ là một ảnh phải mở + nghĩ; ít hơn nữa thì khó chọn cho hay
 
 
+# 04/12 Kid: một nút "Số cảnh cho đạo diễn chọn" — mỗi mức đặt cả số cảnh/câu lẫn số tờ ảnh (thiếu tờ thì cảnh thừa bị cắt bớt)
+MUC_CANH = {"it": (4, 3), "vua": (6, 4), "nhieu": (8, 5), "rat_nhieu": (10, 6)}
+
+
 def toi_da_to():
-    """Số tờ ứng viên tối đa: Gemini (agy) 4 — config agy.toi_da_to đổi được; Claude/ChatGPT 6."""
+    """Số tờ ứng viên tối đa: config dao_dien.so_to (nút "Số cảnh cho đạo diễn chọn") nếu có; không thì Gemini (agy) 4 (agy.toi_da_to), Claude/ChatGPT 6."""
+    try:
+        so = (cfg_hub().get("dao_dien") or {}).get("so_to")
+        if so:
+            return max(1, min(TOI_DA_TO_SHEET, int(so)))
+    except (TypeError, ValueError):
+        pass
     if nao_ai() == "agy":
         try:
             return max(1, min(TOI_DA_TO_SHEET, int((cfg_hub().get("agy") or {}).get("toi_da_to") or TO_TOI_DA_GEMINI)))
@@ -843,6 +853,8 @@ def dao_dien(ma, sp, voice, script, shots, gu_key, work, rng, gop_y="", tranh=()
         ctx["cau"] = "\n".join(f"[{k}] {s['s']:.1f}–{s['e']:.1f}s ({s['e'] - s['s']:.1f}s): {s['text']}" for k, s in enumerate(sents))      # ghi sẵn độ dài: Gemini khỏi tự trừ giây
     anh = to_ung_vien(ma, ids, Path(work) / f"ung-vien-{gu_key}.jpg")
     p = de_dao_dien(ctx, khung, "dao-dien-agy" if gem else None)
+    if xin_them_bat():
+        p += DE_XIN_THEM
     txt, _ = goi(f"đạo diễn {gu_key}", p, anh=anh)
     try:
         edl = lay_json(txt)
@@ -858,6 +870,7 @@ def dao_dien(ma, sp, voice, script, shots, gu_key, work, rng, gop_y="", tranh=()
         if not isinstance(edl, dict):
             raise ValueError("bảng dựng không phải đối tượng JSON")
         edl["_nang_model"] = kho
+    edl = vong_xin_them(edl, ma, sents, shots, ids, boi, p, anh, gu_key, work)
     if gem:
         edl["_agy_sua"] = nhanh_agy.gac_cong(edl, sents, khung)
     edl["gu"] = gu_key
@@ -866,6 +879,118 @@ def dao_dien(ma, sp, voice, script, shots, gu_key, work, rng, gop_y="", tranh=()
     if boi.get("bong_v3"):
         edl["_bong_v3"] = boi["bong_v3"]                  # ekip ghi ra <video>.bong-loc-v3.json (khóa "_" không gửi giám khảo)
     return edl, sents, total
+
+
+# ---------------------------------------------------------------- vòng "đạo diễn xin thêm cảnh" (04/12 Kid)
+# Đạo diễn chỉ thấy vài chục cảnh máy lọc sẵn trong kho cả nghìn cảnh. Câu nào chưa có cảnh ưng → đạo diễn mô tả cảnh cần,
+# máy lục CẢ KHO theo mô tả đó, gửi thêm 1 tờ ảnh, đạo diễn chọn lại (thêm đúng 1 lượt gọi AI, chỉ khi xin).
+XIN_TOI_DA = 3            # tối đa 3 câu được xin mỗi video
+XIN_MOI_YEU_CAU = 8       # mỗi yêu cầu: 8 cảnh tìm được
+DE_XIN_THEM = """
+
+=== XIN THÊM CẢNH (tuỳ chọn) ===
+Kho có rất nhiều cảnh, anh mới chỉ thấy một phần máy lọc sẵn. Nếu có câu (tối đa 3 câu) mà trong ứng viên KHÔNG có cảnh nào thật sự khớp lời,
+thêm vào JSON khoá "xin_them": [{"cau": <số câu>, "tim": "<mô tả cụ thể cảnh cần: vật gì, ai làm gì, cây gì, cận hay toàn>"}].
+Máy sẽ lục cả kho theo mô tả đó và gửi thêm ảnh để anh chọn lại. Vẫn phải điền ĐỦ "doan" bằng cảnh tốt nhất đang có.
+Chỉ xin khi thật cần; ứng viên đã ổn thì bỏ hẳn khoá "xin_them"."""
+
+
+def xin_them_bat():
+    return bool((cfg_hub().get("dao_dien") or {}).get("xin_them", True))
+
+
+def doc_xin_them(edl, n_cau):
+    """Lấy yêu cầu hợp lệ từ bảng dựng: [{cau, tim}] (câu có thật, mô tả ≥ 6 ký tự, không trùng câu), tối đa XIN_TOI_DA."""
+    ra, da = [], set()
+    ds = edl.get("xin_them")
+    for x in ds if isinstance(ds, list) else []:
+        if not isinstance(x, dict):
+            continue
+        try:
+            k, tim = int(x.get("cau")), str(x.get("tim") or "").strip()
+        except Exception:
+            continue
+        if 0 <= k < n_cau and len(tim) >= 6 and k not in da:
+            da.add(k); ra.append({"cau": k, "tim": tim[:200]})
+    return ra[:XIN_TOI_DA]
+
+
+_TU_RONG = {"và", "của", "có", "các", "một", "những", "cho", "với", "đang", "rồi", "thì", "là", "ở", "trên", "trong", "người", "cảnh", "bị", "được", "này", "đó"}
+
+
+def _tu(txt):
+    return [t for t in re.findall(r"\w+", (txt or "").lower()) if len(t) >= 2 and t not in _TU_RONG]
+
+
+def diem_tim(shot, tim, cau=""):
+    """Điểm khớp mô tả đạo diễn tự viết: từ đơn (kể cả từ 2 chữ như "lá", "rễ") + cụm 2 từ liền nhau (x2) + đúng cây (chỉ cộng, không trừ)
+    + nửa điểm khớp lời câu + đẹp. Khác _diem_lien_quan (bỏ từ ≤ 2 chữ, trừ điểm cây khác) vì ở đây đạo diễn đã nói rõ cần gì."""
+    blob = " ".join(_tu(" ".join([(shot.get("soat") or {}).get("ghi", ""), shot.get("mo_ta", ""), " ".join(shot.get("the", [])),
+                                  " ".join(map(str, shot.get("cay") or []))])))
+    tu = _tu(tim)
+    d = sum(1 for t in set(tu) if f" {t} " in f" {blob} ")
+    d += 2 * sum(1 for a, b in zip(tu, tu[1:]) if f" {a} {b} " in f" {blob} ")
+    cq, cs = cay_trong(tim), cay_trong(" ".join(map(str, shot.get("cay") or [])) + " " + blob)
+    if cq and cs and cq & cs:
+        d += DIEM_CAY / 2
+    d += 0.5 * sum(1 for t in set(_tu(cau)) if f" {t} " in f" {blob} ")
+    return d + ((shot.get("soat") or {}).get("dep") or 3) * 0.3
+
+
+def tim_ca_kho(yeu_cau, sents, shots, da_thay, met=None):
+    """Mỗi yêu cầu → XIN_MOI_YEU_CAU cảnh trong CẢ KHO (bỏ cảnh hỏng, cảnh đạo diễn đã thấy, cảnh quà Q-), xếp theo liên quan − mệt.
+    → {câu: [id]} (một cảnh chỉ xuất hiện ở một yêu cầu)."""
+    met, ra, dung = met or {}, {}, set(da_thay)
+    for yc in yeu_cau:
+        cau = sents[yc["cau"]]["text"]
+        d = {s["id"]: diem_tim(s, yc["tim"], cau) for s in shots if s["id"] not in dung and not bad(s) and not str(s["id"]).startswith("Q-")}
+        khop = [s for s in shots if s["id"] in d and diem_tim(s, yc["tim"]) - ((s.get("soat") or {}).get("dep") or 3) * 0.3 > 0]   # phải khớp ít nhất 1 từ mô tả
+        xep = sorted(khop, key=lambda s: -(d[s["id"]] - W_MET * met.get(s["id"], 0)))
+        ra[yc["cau"]] = [s["id"] for s in xep[:XIN_MOI_YEU_CAU]]
+        dung.update(ra[yc["cau"]])
+    return ra
+
+
+def vong_xin_them(edl, ma, sents, shots, ids, boi, p, anh, gu_key, work):
+    """Đạo diễn có "xin_them" → tìm cả kho, gửi tờ ảnh mới, hỏi lại MỘT lần. Lỗi gì cũng giữ bảng dựng vòng 1 (không sập)."""
+    yc = doc_xin_them(edl, len(sents)) if xin_them_bat() else []
+    edl.pop("xin_them", None)
+    if not yc:
+        return edl
+    by = {s["id"]: s for s in shots}
+    tim = tim_ca_kho(yc, sents, shots, set(ids), boi.get("met"))
+    moi = [i for v in tim.values() for i in v]
+    ghi = [{"cau": x["cau"], "tim": x["tim"], "so_tim": len(tim.get(x["cau"], []))} for x in yc]
+    if not moi:
+        edl["_xin_them"] = ghi
+        return edl
+    try:
+        NGUON.update({i: by[i] for i in moi})
+        to = to_ung_vien(ma, moi, Path(work) / f"ung-vien-{gu_key}-them.jpg")
+        nhom = nhom_clip([by[i] for i in moi])
+        khoi = "\n\n".join(f'[câu {k}] anh xin: "{next(x["tim"] for x in yc if x["cau"] == k)}"\n'
+                           + "\n".join(dong_ds(i, by[i], nhom.get(i)) for i in v) for k, v in tim.items() if v)
+        cu = {k: v for k, v in edl.items() if not str(k).startswith("_")}
+        p2 = (p + "\n\n=== BẢNG DỰNG VÒNG 1 CỦA ANH ===\n" + json.dumps(cu, ensure_ascii=False)
+              + "\n\n=== CẢNH MÁY TÌM THÊM THEO YÊU CẦU CỦA ANH (tờ ảnh cuối cùng đính kèm) ===\n" + COT_DS + "\n" + khoi
+              + "\n\nChọn lại cho những câu đó (dùng cảnh mới nếu khớp hơn, không thì giữ cảnh cũ). Các câu khác giữ nguyên trừ khi cần đổi cho khỏi trùng cảnh."
+              " Trả về DUY NHẤT JSON bảng dựng CUỐI CÙNG, đủ mọi khoá như vòng 1, KHÔNG ghi \"xin_them\".")
+        txt, _ = goi(f"đạo diễn {gu_key} (xin thêm cảnh)", p2, anh=list(anh or []) + list(to))
+        e2 = lay_json(txt)
+        if not isinstance(e2, dict) or not e2.get("doan"):
+            raise ValueError("vòng 2 không ra bảng dựng")
+        e2.pop("xin_them", None)
+        for k, v in edl.items():
+            if str(k).startswith("_"):
+                e2.setdefault(k, v)
+        dung_moi = {str(c.get("id")) for d in e2.get("doan", []) if isinstance(d, dict) for c in d.get("canh") or [] if isinstance(c, dict)} & set(moi)
+        e2["_xin_them"] = [dict(g, dung=len(dung_moi & set(tim.get(g["cau"], [])))) for g in ghi]
+        print(f"    đạo diễn xin thêm cảnh {len(yc)} câu → tìm {len(moi)} cảnh, dùng {len(dung_moi)}")
+        return e2
+    except Exception as e:
+        print(f"    ⚠ vòng xin thêm cảnh lỗi ({type(e).__name__}: {str(e)[:120]}) → giữ bảng dựng vòng 1")
+        edl["_xin_them"] = [dict(g, loi=str(e)[:120]) for g in ghi]
+        return edl
 
 
 def segs_tu_bang(edl, sents, total, shots):

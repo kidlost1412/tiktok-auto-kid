@@ -498,7 +498,8 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
                      "vmin": khung_giay(sp, CFG)[0]}
         SK.ghi("dao-dien", "xong", "Đã có bảng dựng", video=f'{t["vname"]}-{t["j"]}', gu=t["gu"], may=may_dung or None,
                cong_thuc=str(st.get("cong_thuc") or edl.get("cong_thuc") or "")[:40] or None, so_canh=len(segs or []),
-               y=str(edl.get("ly_do") or "")[:90] or None)
+               y=str(edl.get("ly_do") or "")[:90] or None,
+               xin_them=edl.get("_xin_them") or None)        # 04/12: đạo diễn xin thêm cảnh câu nào, tìm/dùng bao nhiêu
         return t
 
     def dung_nen(t):
