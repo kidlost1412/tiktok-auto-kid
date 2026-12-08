@@ -764,5 +764,197 @@
 "am.tu_khoa.sai_loi": "(?<!\\w)(sai|lỗi|đừng|không nên|nhầm|phí|tốn)(?!\\w)",
 "am.tu_khoa.tuong_phan": "(?<!\\w)(cùng là|tưởng|ai ngờ|vậy mà|thế mà|hóa ra|không ngờ)(?!\\w)|\\?",
 "am.xeng.p": 0.65,
-"am.xeng.tu": "^(giỏ|chốt|đặt|mua|đơn)$"
+"am.xeng.tu": "^(giỏ|chốt|đặt|mua|đơn)$",
+"nhip.bang_nhip": [
+{
+"khoi": [
+"the_qua",
+"hop_qua",
+"bang_qua",
+"nut_gio_hang"
+],
+"kieu": [
+"burst",
+"flash",
+"bloom"
+],
+"mau": "(?<!\\w)(quà|tặng|giá|nghìn|ngàn|ưu đãi|giảm|giỏ)(?!\\w)",
+"nhip": "qua"
+},
+{
+"khoi": [],
+"kieu": [
+"spin",
+"whip",
+"vwhip"
+],
+"mau": "(?<!\\w)(nhưng|tưởng|ai ngờ|thế mà|vậy mà|hóa ra|không ngờ)(?!\\w)",
+"nhip": "dao_y"
+},
+{
+"khoi": [
+"canh_bao"
+],
+"kieu": [
+"glitch",
+"whip"
+],
+"mau": "(?<!\\w)(sâu|bệnh|vàng lá|rụng|thối|còi|héo|xót|nấm|thiệt|mất mùa|sai|đừng)(?!\\w)",
+"nhip": "van_de"
+},
+{
+"khoi": [
+"so_dem",
+"checklist",
+"so_sanh",
+"bang_lieu",
+"bang_qua"
+],
+"kieu": [
+"stripes"
+],
+"mau": null,
+"nhip": "do_hoa"
+},
+{
+"khoi": [
+"chu_so"
+],
+"kieu": [
+"zoom",
+"rblur",
+"flash"
+],
+"mau": "\\d|(?<!\\w)(hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|lít|nắp|phần trăm)(?!\\w)",
+"nhip": "so"
+},
+{
+"khoi": [],
+"kieu": [
+"ripple"
+],
+"mau": "(?<!\\w)(tưới|phun|nước|pha|hòa|ngâm)(?!\\w)",
+"nhip": "nuoc"
+},
+{
+"khoi": [],
+"kieu": [
+"warp",
+"blur",
+"rblur"
+],
+"mau": "(?<!\\w)(xanh lại|bật|ra rễ|khỏe|mập|sạch|lên đọt|đâm chồi|hồi)(?!\\w)",
+"nhip": "bien_doi"
+},
+{
+"khoi": [],
+"kieu": [
+"blur"
+],
+"mau": "(?<!\\w)(ngày sau|tuần sau|hôm sau|tháng sau)(?!\\w)",
+"nhip": "thoi_gian"
+},
+{
+"khoi": [],
+"kieu": [
+"zoom",
+"rblur",
+"blur",
+"flash"
+],
+"mau": "(?<!\\w)(chai|can|đạm|sản phẩm|thuốc|phân bón)(?!\\w)",
+"nhip": "san_pham"
+},
+{
+"khoi": [],
+"kieu": [
+"slices",
+"whip",
+"vwhip"
+],
+"mau": null,
+"nhip": "doi_doan"
+}
+],
+"nhip.chu_theo_loi.cach_s": 2.0,
+"nhip.chu_theo_loi.cuoi_s": 1.5,
+"nhip.chu_theo_loi.dau_s": 0.5,
+"nhip.chu_theo_loi.kieu": [
+"whip",
+"flash",
+"glitch",
+"zoom"
+],
+"nhip.chu_theo_loi.moi_s": 3.5,
+"nhip.chu_theo_loi.tieng_chuyen.whip": "slideleft",
+"nhip.chu_theo_loi.tieng_chuyen.zoom": "zoomin",
+"nhip.chu_theo_loi.toi_da": 6,
+"nhip.do_hoa.cach_s": 4.0,
+"nhip.do_hoa.chon_trong_top": 2,
+"nhip.do_hoa.cuoi_s": 1.5,
+"nhip.do_hoa.dau_s": 0.5,
+"nhip.do_hoa.doi_doan_toi_da": 2,
+"nhip.do_hoa.moi_s": 6.5,
+"nhip.do_hoa.toi_da": 3,
+"nhip.nhip_ai.bang_chung": "bien_doi",
+"nhip.nhip_ai.chot": null,
+"nhip.nhip_ai.con_so": "so",
+"nhip.nhip_ai.lo_sp": "san_pham",
+"nhip.nhip_ai.mo": null,
+"nhip.nhip_ai.qua": "qua",
+"nhip.nhip_ai.van_de": "van_de",
+"nhip.phong_cach_mac_dinh": "ke_chuyen_nha_vuon",
+"nhip.theo_phong_cach.chuyen_gia_tin_nhanh.chu_theo_loi_toi_da": 4,
+"nhip.theo_phong_cach.chuyen_gia_tin_nhanh.kieu": [
+"flash",
+"glitch",
+"rblur",
+"slices",
+"stripes",
+"vwhip",
+"whip",
+"zoom"
+],
+"nhip.theo_phong_cach.ke_chuyen_nha_vuon.chu_theo_loi_toi_da": 3,
+"nhip.theo_phong_cach.ke_chuyen_nha_vuon.kieu": [
+"blur",
+"rblur",
+"ripple",
+"slices",
+"whip",
+"zoom"
+],
+"nhip.theo_phong_cach.tvc_cao_cap.chu_theo_loi_toi_da": 3,
+"nhip.theo_phong_cach.tvc_cao_cap.kieu": [
+"bloom",
+"blur",
+"flash",
+"rblur",
+"ripple",
+"slices",
+"whip",
+"zoom"
+],
+"nhip.theo_phong_cach.viral_soi_dong.chu_theo_loi_toi_da": 6,
+"nhip.theo_phong_cach.viral_soi_dong.kieu": [
+"bloom",
+"burst",
+"flash",
+"glitch",
+"rblur",
+"ripple",
+"slices",
+"spin",
+"stripes",
+"vwhip",
+"warp",
+"whip",
+"zoom"
+],
+"nhip.tieng_chuyen.rblur": "zoomin",
+"nhip.tieng_chuyen.slices": "slideleft",
+"nhip.tieng_chuyen.spin": "slideleft",
+"nhip.tieng_chuyen.vwhip": "slideleft",
+"nhip.tieng_chuyen.whip": "slideleft",
+"nhip.tieng_chuyen.zoom": "zoomin"
 }

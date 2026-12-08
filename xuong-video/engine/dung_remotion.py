@@ -95,10 +95,10 @@ def _chuyen_manh(base, info, loi, plan, do_hoa=None):
             ks = loi["khoi"]
             doi_y = [b["f0"] / FPS for a, b in zip(ks, ks[1:]) if a.get("vai") != b.get("vai")]
             phu = [b["f0"] / FPS for b in ks]
-            from chon_chuyen_manh import PHONG_CACH, CHO_PHEP, KIEU
+            from chon_chuyen_manh import PHONG_CACH, CHO_PHEP, KIEU, TOI_DA_LOI
             pc = PHONG_CACH.get((plan.get("phong_cach") or {}).get("gu"))       # bảng tra 3a: số nhát + kiểu theo phong cách của gu (v10 cũ: 6 nhát, mọi gu)
             kieu = tuple(k for k in KIEU if not pc or k in CHO_PHEP[pc]) or KIEU
-            ch = chon(cuts, info["thoi_luong"], doi_y, phu, rng, toi_da={"sang": 3, "ke": 3, "chuyen": 4}.get(pc, 6), kieu=kieu)
+            ch = chon(cuts, info["thoi_luong"], doi_y, phu, rng, **({'toi_da': TOI_DA_LOI[pc]} if pc else {}), kieu=kieu)
         if not ch:
             return
         tmp = Path(base).with_name("base_manh.mp4")

@@ -1,39 +1,29 @@
 """Chọn nhát cắt nào được chuyển cảnh MẠNH (khung "chữ theo lời", v10 Kid duyệt: ~6 nhát/21 s, chỉ ở chỗ đổi ý). Hàm thuần, không ffmpeg."""
-KIEU = ("whip", "flash", "glitch", "zoom")
-SFX_TEN = {"whip": "slideleft", "zoom": "zoomin"}      # tên chuyển cảnh có chuyển động → sfx.py cho tiếng vút; glitch/flash để cắt im (không chồng tiếng)
+import re
 
+import gu
+
+_N = gu.hien_tai().nhip     # gu nhịp của gói (tách gu 08/12)
+_CL, _DH = _N.chu_theo_loi, _N.do_hoa
+KIEU = tuple(_CL.kieu)        # khung chữ theo lời: whip/flash/glitch/zoom
+SFX_TEN = dict(_CL.tieng_chuyen)      # tên chuyển cảnh có chuyển động → sfx.py cho tiếng vút; glitch/flash để cắt im (không chồng tiếng)
 
 # Khung "thẻ đồ hoạ" (the_do_hoa): nền cắt thẳng, ≤3 nhát/~20 s chuyển cảnh mạnh, MỖI KIỂU MỘT LẦN.
 # Bảng tra hiệu ứng 01/12 (mục 3a): kiểu chọn theo NHỊP của câu/khối tại nhát cắt + phong cách của gu — không theo xác suất.
 # Nhát nào không hợp nhịp nào thì cắt thẳng (Kid: "phải phù hợp video chứ không phải ưng là dùng").
-import re
-
-PHONG_CACH = {"tvc_cao_cap": "sang", "ke_chuyen_nha_vuon": "ke", "chuyen_gia_tin_nhanh": "chuyen", "viral_soi_dong": "manh"}
-CHO_PHEP = {"sang": {"blur", "rblur", "whip", "zoom", "flash", "bloom", "slices", "ripple"},
-            "ke": {"blur", "rblur", "whip", "zoom", "slices", "ripple"},
-            "chuyen": {"whip", "vwhip", "zoom", "rblur", "flash", "stripes", "glitch", "slices"},
-            "manh": {"whip", "vwhip", "zoom", "rblur", "flash", "bloom", "glitch", "burst", "slices", "stripes", "warp", "spin", "ripple"}}
-_R = lambda p: re.compile(p, re.I)
+# Phong cách (gu đạo diễn) → kiểu chuyển cảnh được phép (bảng tra 3a).
+PHONG_CACH = {g: g for g in _N.theo_phong_cach}
+CHO_PHEP = {g: set(v["kieu"]) for g, v in _N.theo_phong_cach.items()}
+TOI_DA_LOI = {g: v["chu_theo_loi_toi_da"] for g, v in _N.theo_phong_cach.items()}   # số nhát ở khung chữ theo lời (v10 cũ: 6, mọi gu)
 # (nhịp, mẫu lời | None, loại khối | (), kiểu theo thứ tự ưu tiên) — xếp từ mạnh nghĩa nhất
-NHIP = (
-    ("qua", _R(r"(?<!\w)(quà|tặng|giá|nghìn|ngàn|ưu đãi|giảm|giỏ)(?!\w)"), ("the_qua", "hop_qua", "bang_qua", "nut_gio_hang"), ("burst", "flash", "bloom")),
-    ("dao_y", _R(r"(?<!\w)(nhưng|tưởng|ai ngờ|thế mà|vậy mà|hóa ra|không ngờ)(?!\w)"), (), ("spin", "whip", "vwhip")),
-    ("van_de", _R(r"(?<!\w)(sâu|bệnh|vàng lá|rụng|thối|còi|héo|xót|nấm|thiệt|mất mùa|sai|đừng)(?!\w)"), ("canh_bao",), ("glitch", "whip")),
-    ("do_hoa", None, ("so_dem", "checklist", "so_sanh", "bang_lieu", "bang_qua"), ("stripes",)),
-    ("so", _R(r"\d|(?<!\w)(hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|lít|nắp|phần trăm)(?!\w)"), ("chu_so",), ("zoom", "rblur", "flash")),
-    ("nuoc", _R(r"(?<!\w)(tưới|phun|nước|pha|hòa|ngâm)(?!\w)"), (), ("ripple",)),
-    ("bien_doi", _R(r"(?<!\w)(xanh lại|bật|ra rễ|khỏe|mập|sạch|lên đọt|đâm chồi|hồi)(?!\w)"), (), ("warp", "blur", "rblur")),
-    ("thoi_gian", _R(r"(?<!\w)(ngày sau|tuần sau|hôm sau|tháng sau)(?!\w)"), (), ("blur",)),
-    ("san_pham", _R(r"(?<!\w)(chai|can|đạm|sản phẩm|thuốc|phân bón)(?!\w)"), (), ("zoom", "rblur", "blur", "flash")),
-    ("doi_doan", None, (), ("slices", "whip", "vwhip")),
-)
-KIEU_THEO_GU = {g: tuple(sorted(v)) for g, v in ((g, CHO_PHEP[p]) for g, p in PHONG_CACH.items())}   # tương thích chỗ cũ đọc bảng
-KIEU_MAC_DINH = tuple(sorted(CHO_PHEP["ke"]))     # gu lạ → bộ êm (không glitch/burst/spin)
+NHIP = tuple((r["nhip"], re.compile(r["mau"], re.I) if r["mau"] else None, tuple(r["khoi"]), tuple(r["kieu"])) for r in _N.bang_nhip)
+KIEU_THEO_GU = {g: tuple(sorted(v)) for g, v in CHO_PHEP.items()}   # tương thích chỗ cũ đọc bảng
+KIEU_MAC_DINH = tuple(sorted(CHO_PHEP[_N.phong_cach_mac_dinh]))     # gu lạ → bộ êm (không glitch/burst/spin)
 SPAN_RIENG = {"slices": 9}                  # slices chạy SAU nhát cắt nên cần nhiều khung hơn (mặc định 5)
-SFX_CHUYEN = {"whip": "slideleft", "vwhip": "slideleft", "slices": "slideleft", "spin": "slideleft", "zoom": "zoomin", "rblur": "zoomin"}  # có chuyển động → vút; còn lại cắt im
+SFX_CHUYEN = dict(_N.tieng_chuyen)  # có chuyển động → vút; còn lại cắt im
 
 
-def chon(cuts, total, doi_y, phu, rng, gap=2.0, moi=3.5, toi_da=6, kieu=KIEU, khong_lap=False, dau=0.5, cuoi=1.5):
+def chon(cuts, total, doi_y, phu, rng, gap=_CL.cach_s, moi=_CL.moi_s, toi_da=_CL.toi_da, kieu=KIEU, khong_lap=False, dau=_CL.dau_s, cuoi=_CL.cuoi_s):
     """cuts: giây các nhát cắt của base; doi_y: giây khối đổi vai (warn→brand...); phu: giây các khối/câu mới khác.
     → [(giây, kiểu, hướng ±1)] theo thời gian: ≤ toi_da, cách nhau ≥ gap, không ở 0,5 s đầu / 1,5 s cuối, không lặp kiểu liền nhau."""
     n = min(toi_da, int(total / moi))
@@ -55,7 +45,7 @@ def chon(cuts, total, doi_y, phu, rng, gap=2.0, moi=3.5, toi_da=6, kieu=KIEU, kh
     return out
 
 
-NHIP_AI = {"mo": None, "van_de": "van_de", "bang_chung": "bien_doi", "con_so": "so", "lo_sp": "san_pham", "qua": "qua", "chot": None}   # nhịp đạo diễn ghi (bảng tra mục 1) → nhịp chuyển cảnh
+NHIP_AI = dict(_N.nhip_ai)   # nhịp đạo diễn ghi (bảng tra mục 1) → nhịp chuyển cảnh
 
 
 def nhip_tai(c, cau, khoi, doi_y):
@@ -76,11 +66,11 @@ def nhip_tai(c, cau, khoi, doi_y):
     return ra
 
 
-def chon_do_hoa(cuts, total, doi_y, phu, rng, gu=None, cau=None, khoi=None, dau=0.5, cuoi=1.5):
+def chon_do_hoa(cuts, total, doi_y, phu, rng, gu=None, cau=None, khoi=None, dau=_DH.dau_s, cuoi=_DH.cuoi_s):
     """Khung thẻ đồ hoạ → [(giây, kiểu, hướng[, span])]: ≤3 nhát (1 nhát/6,5 s), cách ≥4 s, không lặp kiểu,
     kiểu phải hợp nhịp tại nhát đó và nằm trong phong cách của gu; nhát không hợp nhịp nào → không dùng."""
     cho = CHO_PHEP.get(PHONG_CACH.get(gu), set(KIEU_MAC_DINH))
-    n = min(3, int(total / 6.5))
+    n = min(_DH.toi_da, int(total / _DH.moi_s))
     ung = []
     for c in cuts:
         if dau <= c <= total - cuoi:
@@ -93,16 +83,16 @@ def chon_do_hoa(cuts, total, doi_y, phu, rng, gu=None, cau=None, khoi=None, dau=
     for c, ds in ung:
         if len(out) >= n:
             break
-        if any(abs(c - x[0]) < 4.0 for x in out):
+        if any(abs(c - x[0]) < _DH.cach_s for x in out):
             continue
         for _, ten, ks in ds:
-            if ten == "doi_doan" and len(out) >= 2:      # đầu câu trơn (không nhịp nào khác) chỉ để bù cho đủ 2 nhát
+            if ten == "doi_doan" and len(out) >= _DH.doi_doan_toi_da:      # đầu câu trơn (không nhịp nào khác) chỉ để bù cho đủ 2 nhát
                 continue
             if ten in nhip_da and ten != "doi_doan":    # một nhịp = một nhát hiệu ứng (bảng tra: nhấn ở mọi chỗ là không chỗ nào nổi)
                 continue
             con = [k for k in ks if k not in da]
             if con:
-                k = rng.choice(con[:2])          # 2 kiểu hợp nhất của nhịp → đa dạng giữa các video mà vẫn đúng nghĩa
+                k = rng.choice(con[:_DH.chon_trong_top])          # 2 kiểu hợp nhất của nhịp → đa dạng giữa các video mà vẫn đúng nghĩa
                 out.append((round(c, 3), k, rng.choice((-1, 1)), ten)); da.add(k); nhip_da.add(ten)
                 break
     out.sort()

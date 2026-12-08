@@ -1,0 +1,215 @@
+{
+ "_ghi_chu": "Nhịp và chuyển cảnh mạnh. Cách vẽ 14 kiểu chuyển cảnh, độ dài hiệu ứng và mã hoá là của máy.",
+ "theo_phong_cach": {
+  "tvc_cao_cap": {
+   "kieu": [
+    "bloom",
+    "blur",
+    "flash",
+    "rblur",
+    "ripple",
+    "slices",
+    "whip",
+    "zoom"
+   ],
+   "chu_theo_loi_toi_da": 3
+  },
+  "ke_chuyen_nha_vuon": {
+   "kieu": [
+    "blur",
+    "rblur",
+    "ripple",
+    "slices",
+    "whip",
+    "zoom"
+   ],
+   "chu_theo_loi_toi_da": 3
+  },
+  "chuyen_gia_tin_nhanh": {
+   "kieu": [
+    "flash",
+    "glitch",
+    "rblur",
+    "slices",
+    "stripes",
+    "vwhip",
+    "whip",
+    "zoom"
+   ],
+   "chu_theo_loi_toi_da": 4
+  },
+  "viral_soi_dong": {
+   "kieu": [
+    "bloom",
+    "burst",
+    "flash",
+    "glitch",
+    "rblur",
+    "ripple",
+    "slices",
+    "spin",
+    "stripes",
+    "vwhip",
+    "warp",
+    "whip",
+    "zoom"
+   ],
+   "chu_theo_loi_toi_da": 6
+  }
+ },
+ "phong_cach_mac_dinh": "ke_chuyen_nha_vuon",
+ "bang_nhip": [
+  {
+   "nhip": "qua",
+   "mau": "(?<!\\w)(quà|tặng|giá|nghìn|ngàn|ưu đãi|giảm|giỏ)(?!\\w)",
+   "khoi": [
+    "the_qua",
+    "hop_qua",
+    "bang_qua",
+    "nut_gio_hang"
+   ],
+   "kieu": [
+    "burst",
+    "flash",
+    "bloom"
+   ]
+  },
+  {
+   "nhip": "dao_y",
+   "mau": "(?<!\\w)(nhưng|tưởng|ai ngờ|thế mà|vậy mà|hóa ra|không ngờ)(?!\\w)",
+   "khoi": [],
+   "kieu": [
+    "spin",
+    "whip",
+    "vwhip"
+   ]
+  },
+  {
+   "nhip": "van_de",
+   "mau": "(?<!\\w)(sâu|bệnh|vàng lá|rụng|thối|còi|héo|xót|nấm|thiệt|mất mùa|sai|đừng)(?!\\w)",
+   "khoi": [
+    "canh_bao"
+   ],
+   "kieu": [
+    "glitch",
+    "whip"
+   ]
+  },
+  {
+   "nhip": "do_hoa",
+   "mau": null,
+   "khoi": [
+    "so_dem",
+    "checklist",
+    "so_sanh",
+    "bang_lieu",
+    "bang_qua"
+   ],
+   "kieu": [
+    "stripes"
+   ]
+  },
+  {
+   "nhip": "so",
+   "mau": "\\d|(?<!\\w)(hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|lít|nắp|phần trăm)(?!\\w)",
+   "khoi": [
+    "chu_so"
+   ],
+   "kieu": [
+    "zoom",
+    "rblur",
+    "flash"
+   ]
+  },
+  {
+   "nhip": "nuoc",
+   "mau": "(?<!\\w)(tưới|phun|nước|pha|hòa|ngâm)(?!\\w)",
+   "khoi": [],
+   "kieu": [
+    "ripple"
+   ]
+  },
+  {
+   "nhip": "bien_doi",
+   "mau": "(?<!\\w)(xanh lại|bật|ra rễ|khỏe|mập|sạch|lên đọt|đâm chồi|hồi)(?!\\w)",
+   "khoi": [],
+   "kieu": [
+    "warp",
+    "blur",
+    "rblur"
+   ]
+  },
+  {
+   "nhip": "thoi_gian",
+   "mau": "(?<!\\w)(ngày sau|tuần sau|hôm sau|tháng sau)(?!\\w)",
+   "khoi": [],
+   "kieu": [
+    "blur"
+   ]
+  },
+  {
+   "nhip": "san_pham",
+   "mau": "(?<!\\w)(chai|can|đạm|sản phẩm|thuốc|phân bón)(?!\\w)",
+   "khoi": [],
+   "kieu": [
+    "zoom",
+    "rblur",
+    "blur",
+    "flash"
+   ]
+  },
+  {
+   "nhip": "doi_doan",
+   "mau": null,
+   "khoi": [],
+   "kieu": [
+    "slices",
+    "whip",
+    "vwhip"
+   ]
+  }
+ ],
+ "nhip_ai": {
+  "mo": null,
+  "van_de": "van_de",
+  "bang_chung": "bien_doi",
+  "con_so": "so",
+  "lo_sp": "san_pham",
+  "qua": "qua",
+  "chot": null
+ },
+ "tieng_chuyen": {
+  "whip": "slideleft",
+  "vwhip": "slideleft",
+  "slices": "slideleft",
+  "spin": "slideleft",
+  "zoom": "zoomin",
+  "rblur": "zoomin"
+ },
+ "chu_theo_loi": {
+  "kieu": [
+   "whip",
+   "flash",
+   "glitch",
+   "zoom"
+  ],
+  "tieng_chuyen": {
+   "whip": "slideleft",
+   "zoom": "zoomin"
+  },
+  "cach_s": 2.0,
+  "moi_s": 3.5,
+  "toi_da": 6,
+  "dau_s": 0.5,
+  "cuoi_s": 1.5
+ },
+ "do_hoa": {
+  "toi_da": 3,
+  "moi_s": 6.5,
+  "cach_s": 4.0,
+  "dau_s": 0.5,
+  "cuoi_s": 1.5,
+  "chon_trong_top": 2,
+  "doi_doan_toi_da": 2
+ }
+}
