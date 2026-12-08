@@ -33,7 +33,8 @@ def music_pick(group, rng):
     if group == "tiktok" or not group:
         if CFG.get("nhac_tiktok"):
             return None
-        group = rng.choice(["que-acoustic", "vui-mua-sam", "tvc-doanh-nghiep", "chill-nen", "piano-nhe"])
+        import gu
+        group = rng.choice(list(gu.hien_tai().nhac.nhom_ngau_nhien))
     import kho_nhac                                 # kho mặc định + thư mục nhạc người dùng thêm (xem kho_nhac.py)
     return kho_nhac.chon_nhac(group, rng)
 

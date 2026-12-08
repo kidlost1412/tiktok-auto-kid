@@ -6,10 +6,9 @@ import json
 import threading
 from pathlib import Path
 
-NHAC_GU = {"tvc_cao_cap": ["tvc-doanh-nghiep", "piano-nhe", "chill-nen"],
-           "ke_chuyen_nha_vuon": ["que-acoustic", "piano-nhe", "chill-nen"],
-           "chuyen_gia_tin_nhanh": ["vui-mua-sam", "tvc-doanh-nghiep", "chill-nen"],
-           "viral_soi_dong": ["vui-mua-sam", "tet-le-hoi", "que-acoustic"]}
+import gu
+
+NHAC_GU = {k: list(v) for k, v in gu.hien_tai().nhac.theo_phong_cach.items()}
 MAU_NHAN = ["vang", "xanh_la", "cam", "do", "xanh_duong"]
 CHUYEN_MEM = {"tvc_cao_cap": ["fade", "smoothleft", "smoothup"], "ke_chuyen_nha_vuon": ["fade", "smoothup"],
               "chuyen_gia_tin_nhanh": ["slideleft", "slideup", "smoothleft"], "viral_soi_dong": ["slideleft", "slideup", "zoomin", "hon_hop"]}

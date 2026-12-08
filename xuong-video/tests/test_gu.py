@@ -52,6 +52,12 @@ class GuTest(unittest.TestCase):
         self.assertEqual(len(G.canh_bao), 2, G.canh_bao)          # am.nhom.a sai kiểu, am.la khoá lạ
         self.assertEqual(G.nhip, {})                               # mảng chưa có mặc định → rỗng
 
+    def test_ghi_chu_long_bi_bo(self):
+        """Gói không ghi đè tầng lồng → _ghi_chu/_mo ở tầng đó vẫn không được lọt vào giá trị."""
+        _ghi(gu.MAC_DINH / "nhac.json", {"bang": {"_ghi_chu": "x", "_mo": True, "a": [1]}, "ds": [{"_ghi_chu": "y", "b": 2}]})
+        G = gu.nap(self.goi)
+        self.assertEqual((dict(G.nhac.bang), G.nhac.ds[0]), ({"a": (1,)}, {"b": 2}))
+
     def test_chi_doc(self):
         G = gu.nap(self.goi)
         with self.assertRaises(TypeError):

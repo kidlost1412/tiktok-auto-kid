@@ -74,6 +74,13 @@ def _tron(md, goi, duong, cb):
     return md
 
 
+def _sach(o):
+    """Bỏ mọi khoá "_…" (ghi chú, cờ _mo) ở mọi tầng — kể cả tầng gói không ghi đè."""
+    if isinstance(o, dict):
+        return {k: _sach(v) for k, v in o.items() if not k.startswith("_")}
+    return [_sach(v) for v in o] if isinstance(o, list) else o
+
+
 def _doc_json(f, cb):
     try:
         return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
@@ -150,8 +157,8 @@ def nap(goi):
     ra = {}
     for mang in MANG:
         md = _doc_json(MAC_DINH / f"{mang}.json", cb)
-        gia_tri = _tron(md, _doc_json(thu_muc / f"{mang}.json", cb), mang, cb)
-        ra[mang.replace("-", "_")] = _kiem_schema(mang, gia_tri, {k: v for k, v in md.items() if not k.startswith("_")}, cb)
+        gia_tri = _sach(_tron(md, _doc_json(thu_muc / f"{mang}.json", cb), mang, cb))
+        ra[mang.replace("-", "_")] = _kiem_schema(mang, gia_tri, _sach(md), cb)
     _kep(ra, cb)
     ra["goi"] = {**ly_lich, "van_tay": van_tay(thu_muc), "thu_muc": str(thu_muc)}
     ra["canh_bao"] = cb

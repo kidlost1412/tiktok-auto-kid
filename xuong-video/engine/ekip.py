@@ -15,6 +15,7 @@ from dung_remotion import chuan_bi, dung_lo
 from cong_thuc import chuan_hoa
 from don_dep import _f_khoa as lay_f_khoa, khoa_con_song, lay_khoa_lo, nha_khoa_lo, lo_cua_san_pham, cac_khoa_con_song
 import suc_may as SM
+import gu
 import kiem_may as KM
 from kiem_khung import scan
 import su_kien as SK
@@ -31,10 +32,13 @@ COT = ["file", "goc", "giong", "gu_dao_dien", "cong_thuc", "diem_giam_khao", "la
 
 
 def co_nhac_nen(khung, rng):
-    """Kid 01/12: khung không phụ đề (chữ theo lời) → không nhạc nền; khung thẻ đồ hoạ → video có video không (~50%)."""
-    if khung == "chu_theo_loi":
+    """Kid 01/12: khung không phụ đề (chữ theo lời) → không nhạc nền; khung thẻ đồ hoạ → video có video không (~50%).
+    Xác suất theo khung ở gói gu (nhac.xac_suat_co_nhac); 0 → không rút rng."""
+    xs = gu.hien_tai().nhac.xac_suat_co_nhac
+    p = xs.get(khung, xs["mac_dinh"])
+    if p <= 0:
         return False
-    return rng.random() < 0.5
+    return rng.random() < p
 
 
 NHIP_HOP = ("mo", "van_de", "bang_chung", "con_so", "lo_sp", "qua", "chot")    # bảng tra hiệu ứng mục 1

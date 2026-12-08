@@ -1,0 +1,19 @@
+{
+ "_ghi_chu": "Nhạc nền. Bài tối thiểu 40 s, đọc chỉ mục, điểm bắt đầu và cơ chế né giọng là của máy. Mức nhạc thấp hơn giọng vẫn ở config.json (nhac.thap_hon_giong_db).",
+ "xac_suat_co_nhac": {
+  "_mo": true,
+  "_ghi_chu": "Theo khung dựng; khung không ghi thì dùng mac_dinh. 0 = không bao giờ có nhạc (Kid 01/12: chữ theo lời không nhạc nền).",
+  "chu_theo_loi": 0.0,
+  "mac_dinh": 0.5
+ },
+ "nhom_ngau_nhien": ["que-acoustic", "vui-mua-sam", "tvc-doanh-nghiep", "chill-nen", "piano-nhe"],
+ "nhom_cho_dao_dien": ["que-acoustic", "vui-mua-sam", "tvc-doanh-nghiep", "tet-le-hoi", "chill-nen", "piano-nhe"],
+ "theo_phong_cach": {
+  "_ghi_chu": "Thực đơn hẹp cho đạo diễn Gemini (Antigravity), xoay vòng giữa các video.",
+  "tvc_cao_cap": ["tvc-doanh-nghiep", "piano-nhe", "chill-nen"],
+  "ke_chuyen_nha_vuon": ["que-acoustic", "piano-nhe", "chill-nen"],
+  "chuyen_gia_tin_nhanh": ["vui-mua-sam", "tvc-doanh-nghiep", "chill-nen"],
+  "viral_soi_dong": ["vui-mua-sam", "tet-le-hoi", "que-acoustic"]
+ },
+ "tu_loai": ["christmas", "xmas", "santa", "halloween", "jingle", "holiday", "valentine", "easter", "spooky", "horror"]
+}

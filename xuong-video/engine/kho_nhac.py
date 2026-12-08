@@ -21,7 +21,8 @@ AM = (".mp3", ".wav", ".m4a", ".ogg", ".flac")
 GOC_TAI_NGUYEN = HUB / "tai-nguyen"
 CHI_MUC = GOC_TAI_NGUYEN / "_chi-muc-nhac.json"
 TOI_THIEU_S = 40          # bài nhạc nền tối thiểu (giây), giống luật cũ của kho mặc định
-LE_NGOAI = ("christmas", "xmas", "santa", "halloween", "jingle", "holiday", "valentine", "easter", "spooky", "horror")
+import gu
+LE_NGOAI = tuple(gu.hien_tai().nhac.tu_loai)     # nhạc ngày lễ nước ngoài: không hợp video nông nghiệp
 
 
 def cfg():

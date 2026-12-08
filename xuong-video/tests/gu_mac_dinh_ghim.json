@@ -765,6 +765,56 @@
 "am.tu_khoa.tuong_phan": "(?<!\\w)(cùng là|tưởng|ai ngờ|vậy mà|thế mà|hóa ra|không ngờ)(?!\\w)|\\?",
 "am.xeng.p": 0.65,
 "am.xeng.tu": "^(giỏ|chốt|đặt|mua|đơn)$",
+"nhac.nhom_cho_dao_dien": [
+"que-acoustic",
+"vui-mua-sam",
+"tvc-doanh-nghiep",
+"tet-le-hoi",
+"chill-nen",
+"piano-nhe"
+],
+"nhac.nhom_ngau_nhien": [
+"que-acoustic",
+"vui-mua-sam",
+"tvc-doanh-nghiep",
+"chill-nen",
+"piano-nhe"
+],
+"nhac.theo_phong_cach.chuyen_gia_tin_nhanh": [
+"vui-mua-sam",
+"tvc-doanh-nghiep",
+"chill-nen"
+],
+"nhac.theo_phong_cach.ke_chuyen_nha_vuon": [
+"que-acoustic",
+"piano-nhe",
+"chill-nen"
+],
+"nhac.theo_phong_cach.tvc_cao_cap": [
+"tvc-doanh-nghiep",
+"piano-nhe",
+"chill-nen"
+],
+"nhac.theo_phong_cach.viral_soi_dong": [
+"vui-mua-sam",
+"tet-le-hoi",
+"que-acoustic"
+],
+"nhac.tu_loai": [
+"christmas",
+"xmas",
+"santa",
+"halloween",
+"jingle",
+"holiday",
+"valentine",
+"easter",
+"spooky",
+"horror"
+],
+"nhac.xac_suat_co_nhac._mo": true,
+"nhac.xac_suat_co_nhac.chu_theo_loi": 0.0,
+"nhac.xac_suat_co_nhac.mac_dinh": 0.5,
 "nhip.bang_nhip": [
 {
 "khoi": [
