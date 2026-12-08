@@ -1,0 +1,372 @@
+{
+ "_ghi_chu": "Chữ trên màn (phần Python). Số liệu nằm trong các file tsx của Remotion chưa tách (pha 3). Cắt cụm theo ngữ pháp, đọc số, vùng an toàn là của máy.",
+ "bang_mau": {
+  "_mo": true,
+  "_ghi_chu": "Mỗi bảng: warn (vấn đề), val (giá trị), res (kết quả), brand (tên hàng), dan (chữ dẫn). Gói được thêm bảng mới.",
+  "tin": {
+   "warn": "#FF4D5A",
+   "val": "#5FF0E6",
+   "res": "#FFFFFF",
+   "brand": "#FFFFFF",
+   "dan": "#FFFFFF"
+  },
+  "nang_am": {
+   "warn": "#FF6B3D",
+   "val": "#FFD54F",
+   "res": "#FFFFFF",
+   "brand": "#FFF3D6",
+   "dan": "#FFF8EE"
+  },
+  "troi_xanh": {
+   "warn": "#FF5A6E",
+   "val": "#8ED8FF",
+   "res": "#FFFFFF",
+   "brand": "#FFFFFF",
+   "dan": "#F2F8FF"
+  },
+  "san_ho": {
+   "warn": "#FF7A66",
+   "val": "#FFE29A",
+   "res": "#FFFFFF",
+   "brand": "#FFFFFF",
+   "dan": "#FFFFFF"
+  },
+  "hoang_hon": {
+   "warn": "#FF5C8A",
+   "val": "#C9B8FF",
+   "res": "#FFFFFF",
+   "brand": "#FFFFFF",
+   "dan": "#FFF6F8"
+  },
+  "la_non": {
+   "warn": "#FF8A3D",
+   "val": "#B8F27C",
+   "res": "#E9FFD6",
+   "brand": "#FFFFFF",
+   "dan": "#F4FFEA"
+  },
+  "bien_xanh": {
+   "warn": "#FFB547",
+   "val": "#6FE3FF",
+   "res": "#E3FAFF",
+   "brand": "#FFFFFF",
+   "dan": "#F0FCFF"
+  },
+  "kem_nau": {
+   "warn": "#FF7B54",
+   "val": "#FFD9A0",
+   "res": "#FFF1DC",
+   "brand": "#FFF8EE",
+   "dan": "#FFF8EE"
+  },
+  "hong_vang": {
+   "warn": "#FFD166",
+   "val": "#F7A8FF",
+   "res": "#FFFFFF",
+   "brand": "#FFF4FE",
+   "dan": "#FFF4FE"
+  },
+  "ngoc_cam": {
+   "warn": "#FF6F59",
+   "val": "#43E6B0",
+   "res": "#DFFFF4",
+   "brand": "#FFFFFF",
+   "dan": "#F0FFF9"
+  },
+  "vang_chanh": {
+   "warn": "#FF9F1C",
+   "val": "#F4F269",
+   "res": "#FFFFFF",
+   "brand": "#FFFDE0",
+   "dan": "#FFFDF0"
+  }
+ },
+ "font_chinh": [
+  "Unbounded",
+  "DT Phudu",
+  "Montserrat BI"
+ ],
+ "chu_theo_loi": {
+  "tran_kieu_vao": {
+   "type": 3,
+   "glitch": 1,
+   "dau": 2,
+   "roi": 2
+  },
+  "cum_tu": [
+   3,
+   7
+  ],
+  "gop_ngan_s": 0.7,
+  "gop_toi_da_tu": 8,
+  "co_theo_do_dai": [
+   [
+    7,
+    178
+   ],
+   [
+    10,
+    160
+   ],
+   [
+    13,
+    146
+   ],
+   [
+    null,
+    128
+   ]
+  ],
+  "co_ten_hang_toi_da": 132,
+  "kieu_vao": {
+   "brand_so": [
+    "type",
+    "slam",
+    "nay",
+    "roi"
+   ],
+   "brand": [
+    "slam",
+    "nay",
+    "quet"
+   ],
+   "nang": [
+    "dau",
+    "glitch",
+    "slam"
+   ],
+   "so": [
+    "type",
+    "slam",
+    "nay",
+    "roi"
+   ],
+   "warn": [
+    "slam",
+    "fade",
+    "quet"
+   ],
+   "val": [
+    "fade",
+    "type",
+    "slam",
+    "quet",
+    "nay"
+   ],
+   "res": [
+    "slam",
+    "fade",
+    "quet",
+    "nay"
+   ]
+  },
+  "rung": {
+   "p": 0.6,
+   "toi_da": 1
+  },
+  "gach_chan": {
+   "p": 0.5,
+   "toi_da": 1,
+   "tu_khoi": 3
+  },
+  "nhan_dan": {
+   "p": 0.4,
+   "toi_da": 2
+  },
+  "chu_rong": {
+   "p": 0.3,
+   "toi_da": 2
+  },
+  "nghieng": {
+   "p": 0.3,
+   "goc": [
+    -4,
+    -3,
+    3,
+    4
+   ]
+  },
+  "y_tren": 360,
+  "y_duoi": 1480,
+  "y_chot": 1560,
+  "hook_to_toi_da": 16,
+  "hook_kieu": [
+   "flicker",
+   "flash",
+   "drop"
+  ],
+  "qua_y_tren": 380,
+  "qua_y_duoi": 1500
+ },
+ "tu_khoa": {
+  "_ghi_chu": "Từ chính chứa các từ này → màu theo nghĩa: xau = cảnh báo, tot = giá trị, gia_tri = đoạn chốt.",
+  "xau": [
+   "vẫn",
+   "trễ",
+   "lỡ",
+   "muộn",
+   "khô",
+   "cháy",
+   "rụng",
+   "xoăn",
+   "vàng",
+   "thối",
+   "hư",
+   "sâu",
+   "bệnh",
+   "mất",
+   "tốn",
+   "phí",
+   "còi",
+   "cọc",
+   "héo",
+   "gục",
+   "nấm",
+   "rệp",
+   "trĩ",
+   "lụi",
+   "chậm",
+   "yếu",
+   "đói"
+  ],
+  "tot": [
+   "xanh",
+   "bung",
+   "nở",
+   "mập",
+   "khỏe",
+   "khoẻ",
+   "trắng",
+   "dày",
+   "bóng",
+   "mướt",
+   "sạch",
+   "lớn",
+   "to",
+   "đậu",
+   "sai trái",
+   "ra rễ",
+   "ra hoa",
+   "đẻ nhánh",
+   "phục hồi"
+  ],
+  "gia_tri": [
+   "giỏ",
+   "tặng",
+   "quà",
+   "miễn",
+   "nắp",
+   "pha",
+   "lít",
+   "bình",
+   "phuy",
+   "đặt",
+   "mua",
+   "chốt",
+   "ship",
+   "kéo dài",
+   "bền",
+   "nhanh"
+  ]
+ },
+ "khoi_lon": {
+  "_ghi_chu": "Khối chữ phá cách của công thức: cách tô và font (ph Phudu, mi Montserrat, un Unbounded, pt) theo loại khối.",
+  "cach_to": {
+   "chu_so": [
+    "kim",
+    "re",
+    "mau"
+   ],
+   "hook_dap": [
+    "kim",
+    "o",
+    "mau"
+   ],
+   "chu_dap": [
+    "cum",
+    "kim",
+    "o",
+    "mau"
+   ],
+   "chu_tang": [
+    "kim",
+    "mau"
+   ],
+   "chu_nghieng": [
+    "o",
+    "mau"
+   ],
+   "chu_gach": [
+    "mau"
+   ],
+   "chu_mat_na": [
+    "mau"
+   ]
+  },
+  "font": {
+   "chu_so": [
+    "mi",
+    "un",
+    "ph"
+   ],
+   "hook_dap": [
+    "ph",
+    "pt",
+    "un"
+   ],
+   "chu_dap": [
+    "ph",
+    "mi",
+    "un",
+    "pt"
+   ],
+   "chu_tang": [
+    "ph",
+    "un",
+    "pt"
+   ],
+   "chu_nghieng": [
+    "ph",
+    "mi"
+   ],
+   "chu_gach": [
+    "ph",
+    "pt"
+   ],
+   "chu_mat_na": [
+    "ph",
+    "un"
+   ]
+  },
+  "tran_cach_to": {
+   "kim": 2,
+   "re": 1
+  },
+  "p_font_chinh": 0.4
+ },
+ "mau_nhan": {
+  "vang": "#FFD400",
+  "xanh_la": "#3DDC4A",
+  "cam": "#FF8A00",
+  "do": "#FF3B3B",
+  "xanh_duong": "#29D3FF"
+ },
+ "mau_thuong_hieu": {
+  "do": "#D7262E",
+  "xanh": "#2E9E44"
+ },
+ "phu_de_y": {
+  "thap": 1530,
+  "vua": 1490,
+  "cao": 1450
+ },
+ "phu_de_nhom_tu": [
+  3,
+  4
+ ],
+ "mui_ten_nhan": [
+  "GIỎ HÀNG",
+  "BẤM VÀO ĐÂY",
+  "ĐẶT NGAY"
+ ]
+}

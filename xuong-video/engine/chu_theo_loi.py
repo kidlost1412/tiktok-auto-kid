@@ -8,36 +8,27 @@ import re
 from phu_de import cat_cum
 import gu as _gu
 
+_G = _gu.hien_tai().chu
+_L = _G.chu_theo_loi
+
 FPS = 30
 KHUNG = ("the_do_hoa", "chu_theo_loi")       # the_do_hoa = khung thẻ + phụ đề hiện có
 
 # Kid 23/11: "đa dạng màu, tự do nhưng phải đồng điệu, hợp video, không chói lóa". Mỗi bảng: đỏ/cam ấm cho vấn đề, một màu sáng dịu cho giá trị,
 # trắng cho kết quả. Không dùng xanh lá (chìm trên nền lá — bài học v10), không neon gắt.
-BANG_MAU = {
-    "tin":       {"warn": "#FF4D5A", "val": "#5FF0E6", "res": "#FFFFFF", "brand": "#FFFFFF", "dan": "#FFFFFF"},     # v10 Kid duyệt
-    "nang_am":   {"warn": "#FF6B3D", "val": "#FFD54F", "res": "#FFFFFF", "brand": "#FFF3D6", "dan": "#FFF8EE"},
-    "troi_xanh": {"warn": "#FF5A6E", "val": "#8ED8FF", "res": "#FFFFFF", "brand": "#FFFFFF", "dan": "#F2F8FF"},
-    "san_ho":    {"warn": "#FF7A66", "val": "#FFE29A", "res": "#FFFFFF", "brand": "#FFFFFF", "dan": "#FFFFFF"},
-    "hoang_hon": {"warn": "#FF5C8A", "val": "#C9B8FF", "res": "#FFFFFF", "brand": "#FFFFFF", "dan": "#FFF6F8"},
-    # Kid 24/11: "không phải video nào cũng 1 màu" — thêm bảng khác hẳn tông (không đỏ-trắng), vẫn dịu, chữ chính có màu
-    "la_non":    {"warn": "#FF8A3D", "val": "#B8F27C", "res": "#E9FFD6", "brand": "#FFFFFF", "dan": "#F4FFEA"},
-    "bien_xanh": {"warn": "#FFB547", "val": "#6FE3FF", "res": "#E3FAFF", "brand": "#FFFFFF", "dan": "#F0FCFF"},
-    "kem_nau":   {"warn": "#FF7B54", "val": "#FFD9A0", "res": "#FFF1DC", "brand": "#FFF8EE", "dan": "#FFF8EE"},
-    "hong_vang": {"warn": "#FFD166", "val": "#F7A8FF", "res": "#FFFFFF", "brand": "#FFF4FE", "dan": "#FFF4FE"},
-    "ngoc_cam":  {"warn": "#FF6F59", "val": "#43E6B0", "res": "#DFFFF4", "brand": "#FFFFFF", "dan": "#F0FFF9"},
-    "vang_chanh":{"warn": "#FF9F1C", "val": "#F4F269", "res": "#FFFFFF", "brand": "#FFFDE0", "dan": "#FFFDF0"},
-}
-TOI_DA_GO = 3
-TRAN_MODE = {"type": TOI_DA_GO, "glitch": 1, "dau": 2, "roi": 2}     # gõ phím dày thành ồn (v10); nhiễu/đóng dấu là gia vị, ít mới mạnh
-FONT_CHINH = ("Unbounded", "DT Phudu", "Montserrat BI")     # đã thử đủ dấu tiếng Việt viết hoa
+# Bảng màu, font, trần kiểu vào: gu/_mac_dinh/chu.json (lịch sử ở git trước 08/12)
+BANG_MAU = {k: dict(v) for k, v in _G.bang_mau.items()}
+TOI_DA_GO = _L.tran_kieu_vao["type"]
+TRAN_MODE = dict(_L.tran_kieu_vao)     # gõ phím dày thành ồn (v10); nhiễu/đóng dấu là gia vị, ít mới mạnh
+FONT_CHINH = tuple(_G.font_chinh)     # font phải có đủ dấu tiếng Việt viết hoa
 
 SO = re.compile(r"\d|^(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|lăm|mốt|trăm|nghìn|ngàn|triệu|nửa|rưỡi|chục)$", re.I)
 DON_VI = {"lít", "ml", "mi", "li", "nắp", "bình", "phuy", "can", "chai", "gói", "kg", "ký", "lượt", "ngày", "công", "sào", "gốc", "cây", "lần",
           "%", "phần", "trăm", "đồng", "tuần", "tháng", "giờ", "phút", "tấn", "tạ", "hũ", "lọ", "thùng"}
-XAU = re.compile(r"\b(vẫn|trễ|lỡ|muộn|khô|cháy|rụng|xoăn|vàng|thối|hư|sâu|bệnh|mất|tốn|phí|còi|cọc|héo|gục|nấm|rệp|trĩ|lụi|chậm|yếu|đói)\b", re.I)
+XAU = re.compile(r"\b(" + "|".join(_G.tu_khoa.xau) + r")\b", re.I)
 NOI = {"là", "thì", "mà", "rồi", "nha", "nhé", "nhá", "á", "ạ", "đó", "luôn", "vậy", "và", "nên", "cho", "để", "khi", "với"}     # từ nối cuối cụm: đọc thì có, chữ trên hình bỏ
-TOT = re.compile(r"\b(xanh|bung|nở|mập|khỏe|khoẻ|trắng|dày|bóng|mướt|sạch|lớn|to|đậu|sai trái|ra rễ|ra hoa|đẻ nhánh|phục hồi)\b", re.I)
-GIA_TRI = re.compile(r"\b(giỏ|tặng|quà|miễn|nắp|pha|lít|bình|phuy|đặt|mua|chốt|ship|kéo dài|bền|nhanh)\b", re.I)
+TOT = re.compile(r"\b(" + "|".join(_G.tu_khoa.tot) + r")\b", re.I)
+GIA_TRI = re.compile(r"\b(" + "|".join(_G.tu_khoa.gia_tri) + r")\b", re.I)
 
 
 def _sach(w):
@@ -71,14 +62,14 @@ def _cat_khoi(sents, ten=()):
         hien = [w["w"] for w in ws]
         i = 0
         cum = []
-        for c in cat_cum(hien, 3, 7, _cam(ws, list(ten))):
+        for c in cat_cum(hien, *_L.cum_tu, _cam(ws, list(ten))):
             n = len(c.split())
             cum.append(ws[i:i + n]); i += n
         if i < len(ws):
             cum[-1:] = [(cum[-1] if cum else []) + ws[i:]]
         gop = []
         for c in cum:
-            if gop and (gop[-1][-1]["e"] - gop[-1][0]["s"] < 0.7) and len(gop[-1]) + len(c) <= 8:
+            if gop and (gop[-1][-1]["e"] - gop[-1][0]["s"] < _L.gop_ngan_s) and len(gop[-1]) + len(c) <= _L.gop_toi_da_tu:
                 gop[-1] = gop[-1] + c
             else:
                 gop.append(list(c))
@@ -198,7 +189,7 @@ def so_hoa(text):
 
 def _co(key):
     L = len(key)
-    return 178 if L <= 7 else 160 if L <= 10 else 146 if L <= 13 else 128
+    return next(c for n, c in _L.co_theo_do_dai if n is None or L <= n)
 
 
 def _dan_so(ws):
@@ -220,7 +211,7 @@ BO_PHAN = {"lá", "đọt", "rễ", "bông", "trái", "cây", "hoa", "cành", "�
 SAU_HAI = {"trĩ", "rệp", "sâu", "nấm"}            # tên sâu bệnh: cần chữ đứng trước ("bọ trĩ", "rệp sáp")
 
 
-def _chu_hook(sents, toi_da=16):
+def _chu_hook(sents, toi_da=_L.hook_to_toi_da):
     """Chữ khổng lồ mở video từ câu đầu (Kid 24/11: hook đau thay tên hàng): cụm triệu chứng ("ỚT VÀNG LÁ", "VẪN CÒI?"),
     không có thì cụm số mạnh ("1 TRIỆU NHÀ VƯỜN"); không có gì → None (dùng tên hàng)."""
     ws = [_sach(w["w"]) for w in sents[0]["words"]] if sents and sents[0].get("words") else []
@@ -321,36 +312,36 @@ def tao_khoi(sents, keys, ten_hang, total, rng, bang=None, do_mat=None, nhan_o=N
         tot = vai == "res" and bool(TOT.search(key.lower()))
         mau_k = mau["warn"] if nang else mau["val"] if tot else mau[vai]
         if vai == "brand":
-            uu = ["type", "slam", "nay", "roi"] if so else ["slam", "nay", "quet"]
+            uu = list(_L.kieu_vao.brand_so if so else _L.kieu_vao.brand)
         elif nang:
-            uu = ["dau", "glitch", "slam"]
+            uu = list(_L.kieu_vao.nang)
         elif so:
-            uu = ["type", "slam", "nay", "roi"]
+            uu = list(_L.kieu_vao.so)
         elif vai == "warn":
-            uu = ["slam", "fade", "quet"]
+            uu = list(_L.kieu_vao.warn)
         elif vai == "val":
-            uu = ["fade", "type", "slam", "quet", "nay"]
+            uu = list(_L.kieu_vao.val)
         else:
-            uu = ["slam", "fade", "quet", "nay"]
+            uu = list(_L.kieu_vao.res)
         con = [m for m in uu if dem_mode.get(m, 0) < TRAN_MODE.get(m, 99) and m != truoc_mode]     # không lặp kiểu liền kề, có trần mỗi kiểu
         mode = rng.choice(con or [m for m in ("slam", "fade") if m != truoc_mode])
         dem_mode[mode] = dem_mode.get(mode, 0) + 1
         truoc_mode = mode
         d = None
-        if (vai == "warn" or nang) and XAU.search(txt) and mode not in ("dau", "glitch") and deco["shake"] < 1 and rng.random() < 0.6:
+        if (vai == "warn" or nang) and XAU.search(txt) and mode not in ("dau", "glitch") and deco["shake"] < _L.rung.toi_da and rng.random() < _L.rung.p:
             d = "shake"
-        elif vai == "val" and not so and deco["under"] < 1 and k > 2 and rng.random() < 0.5:
+        elif vai == "val" and not so and deco["under"] < _L.gach_chan.toi_da and k > _L.gach_chan.tu_khoi - 1 and rng.random() < _L.gach_chan.p:
             d = "under"
         if d:
             deco[d] += 1
         look = "gloss" if vai == "brand" else "flat"
         if look == "flat" and mode not in ("glitch", "dau") and not d:          # nhãn dán / chữ rỗng: điểm nhấn, ≤ 2 lần mỗi kiểu
-            if (vai == "val" or tot or so) and dem_look["hop"] < 2 and rng.random() < 0.4:
+            if (vai == "val" or tot or so) and dem_look["hop"] < _L.nhan_dan.toi_da and rng.random() < _L.nhan_dan.p:
                 look = "hop"
-            elif vai in ("res", "warn") and mode in ("fade", "slam", "quet") and dem_look["vien"] < 2 and rng.random() < 0.3:
+            elif vai in ("res", "warn") and mode in ("fade", "slam", "quet") and dem_look["vien"] < _L.chu_rong.toi_da and rng.random() < _L.chu_rong.p:
                 look = "vien"
             dem_look[look] = dem_look.get(look, 0) + 1
-        nghieng = rng.choice([-4, -3, 3, 4]) if vai != "brand" and mode != "dau" and rng.random() < 0.3 else 0
+        nghieng = rng.choice(_L.nghieng.goc) if vai != "brand" and mode != "dau" and rng.random() < _L.nghieng.p else 0
         for x in dan:                                     # chữ dẫn: từ nặng / con số đổi màu riêng
             if XAU.fullmatch(_sach(x["w"])):
                 x["m"] = mau["warn"]
@@ -358,7 +349,7 @@ def tao_khoi(sents, keys, ten_hang, total, rng, bang=None, do_mat=None, nhan_o=N
                 x["m"] = mau["val"]
         f0 = max(0, int(round(ws[0]["s"] * FPS)) - 2)
         out.append({"f0": f0, "dan": dan, "key": key, "kf": max(f0, int(round(ws[a]["s"] * FPS)) - 2) if a < len(ws) else f0, "duoi": duoi,
-                    "vai": vai, "mau": mau_k, "co": min(_co(key), 132) if vai == "brand" else _co(key), "mode": mode, "deco": d,
+                    "vai": vai, "mau": mau_k, "co": min(_co(key), _L.co_ten_hang_toi_da) if vai == "brand" else _co(key), "mode": mode, "deco": d,
                     "font": ften if vai == "brand" else fchinh, "look": look, "nghieng": nghieng,
                     "icon": "gio" if "GIỎ" in key else None, "t_cau": sents[si]["s"]})
     for i, x in enumerate(out):                    # cắt cứng: khối hiện tới lúc khối sau vào
@@ -379,7 +370,7 @@ def tao_khoi(sents, keys, ten_hang, total, rng, bang=None, do_mat=None, nhan_o=N
             diem["tren" if tren else "duoi"] += 0.6
         tren = diem["tren"] < diem["duoi"] or (diem["tren"] == diem["duoi"] and i % 2 == 0)
         x["vt"] = "tren" if tren else "duoi"
-        x["y"] = 360 if tren else (1560 if i >= len(out) - 2 else 1480)
+        x["y"] = _L.y_tren if tren else (_L.y_chot if i >= len(out) - 2 else _L.y_duoi)
     hook = None
     if out and (ten or _chu_hook(sents)):             # chữ khổng lồ vàng kim (chỉ 1 lần): câu đau/số mạnh của câu mở, không có mới dùng tên hàng
         to = _chu_hook(sents)
@@ -387,13 +378,13 @@ def tao_khoi(sents, keys, ten_hang, total, rng, bang=None, do_mat=None, nhan_o=N
             to = " ".join(str(ten_hang).split()[:2]).upper()
             if len(to) > 10:
                 to = str(ten_hang).split()[0].upper()
-        hook = {"text": to, "f0": 0, "f1": out[1]["f0"] if len(out) > 1 else out[0]["f1"], "kieu": rng.choice(["flicker", "flash", "drop"])}
-        out[0]["vt"], out[0]["y"] = "duoi", 1480     # chữ khổng lồ chiếm phía trên → khối đầu xuống dưới
+        hook = {"text": to, "f0": 0, "f1": out[1]["f0"] if len(out) > 1 else out[0]["f1"], "kieu": rng.choice(_L.hook_kieu)}
+        out[0]["vt"], out[0]["y"] = "duoi", _L.y_duoi     # chữ khổng lồ chiếm phía trên → khối đầu xuống dưới
     qua = None
     noi_qua = any(re.search(r"tặng|quà", (x["key"] + " " + " ".join(d["w"] for d in x["dan"])).lower()) for x in out[-3:])
     if qua_txt and out and not noi_qua:              # Kid: video nào cũng khép bằng quà thật → lời chưa nhắc thì hiện dòng quà ở khối cuối, phía đối diện
         cuoi = out[-1]
-        qua = {"text": str(qua_txt).upper()[:30], "f0": cuoi["kf"], "f1": cuoi["f1"], "y": 1500 if cuoi["vt"] == "tren" else 380, "mau": mau["val"]}
+        qua = {"text": str(qua_txt).upper()[:30], "f0": cuoi["kf"], "f1": cuoi["f1"], "y": _L.qua_y_duoi if cuoi["vt"] == "tren" else _L.qua_y_tren, "mau": mau["val"]}
     return {"khoi": out, "hook": hook, "qua": qua, "bang": bang, "font": fchinh, "font_ten": ften, "dan_mau": mau["dan"],
             "het_loi_f": int(round(sents[-1]["e"] * FPS))}
 

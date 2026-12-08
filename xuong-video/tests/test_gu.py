@@ -101,6 +101,19 @@ class GuThatTest(unittest.TestCase):
         self.assertEqual((G.goi.id, list(G.canh_bao)), ("khoi-dau", []))
         self.assertRegex(G.goi.van_tay, "^[0-9a-f]{8}$")
 
+    def test_bang_mau_thieu_mau_bi_chan(self):
+        """Gói thêm bảng màu thiếu vai → schema trả bang_mau về mặc định (khỏi KeyError lúc dựng); bảng đủ thì nhận."""
+        tam = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, tam, True)
+        _ghi(tam / "goi.json", {"dinh_dang": 1, "id": "thu", "ten": "Thử", "phien_ban": 1})
+        du = {"warn": "#FF0000", "val": "#00FF00", "res": "#FFFFFF", "brand": "#FFFFFF", "dan": "#FFFFFF"}
+        _ghi(tam / "chu.json", {"bang_mau": {"moi": du}})
+        self.assertEqual(dict(gu.nap(tam).chu.bang_mau["moi"]), du)
+        _ghi(tam / "chu.json", {"bang_mau": {"thieu": {"warn": "#FF0000"}}})
+        G = gu.nap(tam)
+        self.assertNotIn("thieu", G.chu.bang_mau)
+        self.assertIn("tin", G.chu.bang_mau)
+        self.assertTrue(any("bang_mau" in c for c in G.canh_bao))
+
     def test_khop_ban_ghim(self):
         """Mặc định máy chỉ được THÊM: giá trị đã ghim không được đổi; khoá mới phải ghim thêm (gu_mac_dinh_ghim.json)."""
         hien = {f"{f.stem}.{k}": v for f in sorted(gu.MAC_DINH.glob("*.json"))

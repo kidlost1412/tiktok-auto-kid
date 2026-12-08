@@ -8,6 +8,7 @@ from dung import render, sentence_times, MENU as MENU_NEN
 from phu_de import chia_dong, cau_hinh as cau_hinh_phu_de, loc_phu_de
 from cong_thuc import RECIPES, xep_khoi, chon_atmos, khung_tron, chot_qua, HEADER_QUA
 import sfx as SFX
+import gu as _gu
 from lam_sach import lam_sach
 from anh_bia import chon_bia
 from ne_nhan import dat_khoi, dat_mui_ten
@@ -31,8 +32,9 @@ MENU_CHU = {
 # menu đầy đủ cho AI chọn
 MENU = {**MENU_CHU, "chuyen_canh": MENU_NEN["chuyen_canh"], "chuyen_dong": MENU_NEN["chuyen_dong"],
         "mau": list(MENU_NEN["mau"]), "nhip": MENU_NEN["nhip"]}
-ACCENT = {"vang": "#FFD400", "xanh_la": "#3DDC4A", "cam": "#FF8A00", "do": "#FF3B3B", "xanh_duong": "#29D3FF"}
-CENTER_Y = {"thap": 1530, "vua": 1490, "cao": 1450}   # phụ đề đặt thấp, ngay trên vùng chữ TikTok ở đáy (~y 1600+)
+_CHU = _gu.hien_tai().chu
+ACCENT = dict(_CHU.mau_nhan)
+CENTER_Y = dict(_CHU.phu_de_y)   # phụ đề đặt thấp, ngay trên vùng chữ TikTok ở đáy (~y 1600+)
 
 
 def pick(key, val, rng):
@@ -155,15 +157,15 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
         "lines": lines,
         "cap": {"style": cap, "center_y": cy, "bat": pd["bat"], "co": pd["co"], "max_px": pd["co"],
                 "upper": pick("viet_hoa", st.get("viet_hoa"), rng) == "co"},
-        "caption": {"style": cap, "center_y": cy, "upper": pick("viet_hoa", st.get("viet_hoa"), rng) == "co", "group": 2 if big else rng.choice([3, 4])},
-        "colors": {"accent": ACCENT[mau_nhan], "brand_red": "#D7262E", "brand_green": "#2E9E44", "text": "#FFFFFF"},
+        "caption": {"style": cap, "center_y": cy, "upper": pick("viet_hoa", st.get("viet_hoa"), rng) == "co", "group": 2 if big else rng.choice(_CHU.phu_de_nhom_tu)},
+        "colors": {"accent": ACCENT[mau_nhan], "brand_red": _CHU.mau_thuong_hieu.do, "brand_green": _CHU.mau_thuong_hieu.xanh, "text": "#FFFFFF"},
         "dong_chu": dong_chu_video(plan.get("seed", 0)),   # "gsap" = chữ lớn chuyển động GSAP (tắt / mọi video / đan xen)
         "open_card": {"kind": pick("the_mo", st.get("the_mo"), rng), "text": (st.get("chu_the_mo") or plan.get("ten_thuong_hieu", ""))[:26],
                       "f1": min(int(round((sents[0]["e"] + 0.3) * FPS)), 100)},
         "cta": {"kind": pick("the_chot", st.get("the_chot"), rng), "line1": ((qua or {}).get("dong1") or st.get("chu_chot_1") or "QUÀ TẶNG THEO ĐƠN")[:26],
                 "line2": (st.get("chu_chot_2") or (qua or {}).get("dong2") or "BẤM GIỎ HÀNG")[:24], "f0": cta_f0,
                 "header": "🎁 " + (qua["header"] if qua else HEADER_QUA[0])},
-        "arrow": {"f0": cta_f0 + 10, "label": st.get("nhan_mui_ten") or rng.choice(["GIỎ HÀNG", "BẤM VÀO ĐÂY", "ĐẶT NGAY"])},
+        "arrow": {"f0": cta_f0 + 10, "label": st.get("nhan_mui_ten") or rng.choice(_CHU.mui_ten_nhan)},
         "progress_bar": st.get("thanh_tien_do") == "co",          # mặc định tắt: chỉ bật khi đạo diễn nêu
     }
     if blocks:
@@ -260,11 +262,9 @@ def gio_xeng(words, chot, rng, p=SFX._AM.xeng.p):
 # 23/11 Kid: "các kiểu text không cố định, không phải chỗ nào cũng vàng kim… cần đa dạng edit cao cấp, phù hợp nông dân".
 # Mỗi khối chữ lớn tự bốc CÁCH TÔ + FONT riêng; luật: hai khối liền nhau không cùng cách tô, vàng kim ≤ 2 khối/video,
 # số rè ≤ 1, cụm nhiều cỡ chỉ cho chữ đập (có chữ nhấn). Font: Phudu là chính, font khác xen vào, không lặp liền.
-KIEU_THEO_LOAI = {"chu_so": ("kim", "re", "mau"), "hook_dap": ("kim", "o", "mau"), "chu_dap": ("cum", "kim", "o", "mau"),
-                  "chu_tang": ("kim", "mau"), "chu_nghieng": ("o", "mau"), "chu_gach": ("mau",), "chu_mat_na": ("mau",)}
-FONT_THEO_LOAI = {"chu_so": ("mi", "un", "ph"), "hook_dap": ("ph", "pt", "un"), "chu_dap": ("ph", "mi", "un", "pt"),
-                  "chu_tang": ("ph", "un", "pt"), "chu_nghieng": ("ph", "mi"), "chu_gach": ("ph", "pt"), "chu_mat_na": ("ph", "un")}
-TRAN_KIEU = {"kim": 2, "re": 1}
+KIEU_THEO_LOAI = {k: tuple(v) for k, v in _CHU.khoi_lon.cach_to.items()}
+FONT_THEO_LOAI = {k: tuple(v) for k, v in _CHU.khoi_lon.font.items()}
+TRAN_KIEU = dict(_CHU.khoi_lon.tran_cach_to)
 
 
 def gan_kieu_chu(blocks, rng):
@@ -279,7 +279,7 @@ def gan_kieu_chu(blocks, rng):
         dem[b["kieu"]] = dem.get(b["kieu"], 0) + 1
         fs = FONT_THEO_LOAI[b["loai"]]
         fok = [f for f in fs if f == "ph" or f != truoc_f]
-        b["font"] = "ph" if rng.random() < 0.4 and "ph" in fok else rng.choice(fok)
+        b["font"] = "ph" if rng.random() < _CHU.khoi_lon.p_font_chinh and "ph" in fok else rng.choice(fok)
         truoc_k, truoc_f = b["kieu"], b["font"]
     return blocks
 

@@ -765,6 +765,316 @@
 "am.tu_khoa.tuong_phan": "(?<!\\w)(cùng là|tưởng|ai ngờ|vậy mà|thế mà|hóa ra|không ngờ)(?!\\w)|\\?",
 "am.xeng.p": 0.65,
 "am.xeng.tu": "^(giỏ|chốt|đặt|mua|đơn)$",
+"chu.bang_mau._mo": true,
+"chu.bang_mau.bien_xanh.brand": "#FFFFFF",
+"chu.bang_mau.bien_xanh.dan": "#F0FCFF",
+"chu.bang_mau.bien_xanh.res": "#E3FAFF",
+"chu.bang_mau.bien_xanh.val": "#6FE3FF",
+"chu.bang_mau.bien_xanh.warn": "#FFB547",
+"chu.bang_mau.hoang_hon.brand": "#FFFFFF",
+"chu.bang_mau.hoang_hon.dan": "#FFF6F8",
+"chu.bang_mau.hoang_hon.res": "#FFFFFF",
+"chu.bang_mau.hoang_hon.val": "#C9B8FF",
+"chu.bang_mau.hoang_hon.warn": "#FF5C8A",
+"chu.bang_mau.hong_vang.brand": "#FFF4FE",
+"chu.bang_mau.hong_vang.dan": "#FFF4FE",
+"chu.bang_mau.hong_vang.res": "#FFFFFF",
+"chu.bang_mau.hong_vang.val": "#F7A8FF",
+"chu.bang_mau.hong_vang.warn": "#FFD166",
+"chu.bang_mau.kem_nau.brand": "#FFF8EE",
+"chu.bang_mau.kem_nau.dan": "#FFF8EE",
+"chu.bang_mau.kem_nau.res": "#FFF1DC",
+"chu.bang_mau.kem_nau.val": "#FFD9A0",
+"chu.bang_mau.kem_nau.warn": "#FF7B54",
+"chu.bang_mau.la_non.brand": "#FFFFFF",
+"chu.bang_mau.la_non.dan": "#F4FFEA",
+"chu.bang_mau.la_non.res": "#E9FFD6",
+"chu.bang_mau.la_non.val": "#B8F27C",
+"chu.bang_mau.la_non.warn": "#FF8A3D",
+"chu.bang_mau.nang_am.brand": "#FFF3D6",
+"chu.bang_mau.nang_am.dan": "#FFF8EE",
+"chu.bang_mau.nang_am.res": "#FFFFFF",
+"chu.bang_mau.nang_am.val": "#FFD54F",
+"chu.bang_mau.nang_am.warn": "#FF6B3D",
+"chu.bang_mau.ngoc_cam.brand": "#FFFFFF",
+"chu.bang_mau.ngoc_cam.dan": "#F0FFF9",
+"chu.bang_mau.ngoc_cam.res": "#DFFFF4",
+"chu.bang_mau.ngoc_cam.val": "#43E6B0",
+"chu.bang_mau.ngoc_cam.warn": "#FF6F59",
+"chu.bang_mau.san_ho.brand": "#FFFFFF",
+"chu.bang_mau.san_ho.dan": "#FFFFFF",
+"chu.bang_mau.san_ho.res": "#FFFFFF",
+"chu.bang_mau.san_ho.val": "#FFE29A",
+"chu.bang_mau.san_ho.warn": "#FF7A66",
+"chu.bang_mau.tin.brand": "#FFFFFF",
+"chu.bang_mau.tin.dan": "#FFFFFF",
+"chu.bang_mau.tin.res": "#FFFFFF",
+"chu.bang_mau.tin.val": "#5FF0E6",
+"chu.bang_mau.tin.warn": "#FF4D5A",
+"chu.bang_mau.troi_xanh.brand": "#FFFFFF",
+"chu.bang_mau.troi_xanh.dan": "#F2F8FF",
+"chu.bang_mau.troi_xanh.res": "#FFFFFF",
+"chu.bang_mau.troi_xanh.val": "#8ED8FF",
+"chu.bang_mau.troi_xanh.warn": "#FF5A6E",
+"chu.bang_mau.vang_chanh.brand": "#FFFDE0",
+"chu.bang_mau.vang_chanh.dan": "#FFFDF0",
+"chu.bang_mau.vang_chanh.res": "#FFFFFF",
+"chu.bang_mau.vang_chanh.val": "#F4F269",
+"chu.bang_mau.vang_chanh.warn": "#FF9F1C",
+"chu.chu_theo_loi.chu_rong.p": 0.3,
+"chu.chu_theo_loi.chu_rong.toi_da": 2,
+"chu.chu_theo_loi.co_ten_hang_toi_da": 132,
+"chu.chu_theo_loi.co_theo_do_dai": [
+[
+7,
+178
+],
+[
+10,
+160
+],
+[
+13,
+146
+],
+[
+null,
+128
+]
+],
+"chu.chu_theo_loi.cum_tu": [
+3,
+7
+],
+"chu.chu_theo_loi.gach_chan.p": 0.5,
+"chu.chu_theo_loi.gach_chan.toi_da": 1,
+"chu.chu_theo_loi.gach_chan.tu_khoi": 3,
+"chu.chu_theo_loi.gop_ngan_s": 0.7,
+"chu.chu_theo_loi.gop_toi_da_tu": 8,
+"chu.chu_theo_loi.hook_kieu": [
+"flicker",
+"flash",
+"drop"
+],
+"chu.chu_theo_loi.hook_to_toi_da": 16,
+"chu.chu_theo_loi.kieu_vao.brand": [
+"slam",
+"nay",
+"quet"
+],
+"chu.chu_theo_loi.kieu_vao.brand_so": [
+"type",
+"slam",
+"nay",
+"roi"
+],
+"chu.chu_theo_loi.kieu_vao.nang": [
+"dau",
+"glitch",
+"slam"
+],
+"chu.chu_theo_loi.kieu_vao.res": [
+"slam",
+"fade",
+"quet",
+"nay"
+],
+"chu.chu_theo_loi.kieu_vao.so": [
+"type",
+"slam",
+"nay",
+"roi"
+],
+"chu.chu_theo_loi.kieu_vao.val": [
+"fade",
+"type",
+"slam",
+"quet",
+"nay"
+],
+"chu.chu_theo_loi.kieu_vao.warn": [
+"slam",
+"fade",
+"quet"
+],
+"chu.chu_theo_loi.nghieng.goc": [
+-4,
+-3,
+3,
+4
+],
+"chu.chu_theo_loi.nghieng.p": 0.3,
+"chu.chu_theo_loi.nhan_dan.p": 0.4,
+"chu.chu_theo_loi.nhan_dan.toi_da": 2,
+"chu.chu_theo_loi.qua_y_duoi": 1500,
+"chu.chu_theo_loi.qua_y_tren": 380,
+"chu.chu_theo_loi.rung.p": 0.6,
+"chu.chu_theo_loi.rung.toi_da": 1,
+"chu.chu_theo_loi.tran_kieu_vao.dau": 2,
+"chu.chu_theo_loi.tran_kieu_vao.glitch": 1,
+"chu.chu_theo_loi.tran_kieu_vao.roi": 2,
+"chu.chu_theo_loi.tran_kieu_vao.type": 3,
+"chu.chu_theo_loi.y_chot": 1560,
+"chu.chu_theo_loi.y_duoi": 1480,
+"chu.chu_theo_loi.y_tren": 360,
+"chu.font_chinh": [
+"Unbounded",
+"DT Phudu",
+"Montserrat BI"
+],
+"chu.khoi_lon.cach_to.chu_dap": [
+"cum",
+"kim",
+"o",
+"mau"
+],
+"chu.khoi_lon.cach_to.chu_gach": [
+"mau"
+],
+"chu.khoi_lon.cach_to.chu_mat_na": [
+"mau"
+],
+"chu.khoi_lon.cach_to.chu_nghieng": [
+"o",
+"mau"
+],
+"chu.khoi_lon.cach_to.chu_so": [
+"kim",
+"re",
+"mau"
+],
+"chu.khoi_lon.cach_to.chu_tang": [
+"kim",
+"mau"
+],
+"chu.khoi_lon.cach_to.hook_dap": [
+"kim",
+"o",
+"mau"
+],
+"chu.khoi_lon.font.chu_dap": [
+"ph",
+"mi",
+"un",
+"pt"
+],
+"chu.khoi_lon.font.chu_gach": [
+"ph",
+"pt"
+],
+"chu.khoi_lon.font.chu_mat_na": [
+"ph",
+"un"
+],
+"chu.khoi_lon.font.chu_nghieng": [
+"ph",
+"mi"
+],
+"chu.khoi_lon.font.chu_so": [
+"mi",
+"un",
+"ph"
+],
+"chu.khoi_lon.font.chu_tang": [
+"ph",
+"un",
+"pt"
+],
+"chu.khoi_lon.font.hook_dap": [
+"ph",
+"pt",
+"un"
+],
+"chu.khoi_lon.p_font_chinh": 0.4,
+"chu.khoi_lon.tran_cach_to.kim": 2,
+"chu.khoi_lon.tran_cach_to.re": 1,
+"chu.mau_nhan.cam": "#FF8A00",
+"chu.mau_nhan.do": "#FF3B3B",
+"chu.mau_nhan.vang": "#FFD400",
+"chu.mau_nhan.xanh_duong": "#29D3FF",
+"chu.mau_nhan.xanh_la": "#3DDC4A",
+"chu.mau_thuong_hieu.do": "#D7262E",
+"chu.mau_thuong_hieu.xanh": "#2E9E44",
+"chu.mui_ten_nhan": [
+"GIỎ HÀNG",
+"BẤM VÀO ĐÂY",
+"ĐẶT NGAY"
+],
+"chu.phu_de_nhom_tu": [
+3,
+4
+],
+"chu.phu_de_y.cao": 1450,
+"chu.phu_de_y.thap": 1530,
+"chu.phu_de_y.vua": 1490,
+"chu.tu_khoa.gia_tri": [
+"giỏ",
+"tặng",
+"quà",
+"miễn",
+"nắp",
+"pha",
+"lít",
+"bình",
+"phuy",
+"đặt",
+"mua",
+"chốt",
+"ship",
+"kéo dài",
+"bền",
+"nhanh"
+],
+"chu.tu_khoa.tot": [
+"xanh",
+"bung",
+"nở",
+"mập",
+"khỏe",
+"khoẻ",
+"trắng",
+"dày",
+"bóng",
+"mướt",
+"sạch",
+"lớn",
+"to",
+"đậu",
+"sai trái",
+"ra rễ",
+"ra hoa",
+"đẻ nhánh",
+"phục hồi"
+],
+"chu.tu_khoa.xau": [
+"vẫn",
+"trễ",
+"lỡ",
+"muộn",
+"khô",
+"cháy",
+"rụng",
+"xoăn",
+"vàng",
+"thối",
+"hư",
+"sâu",
+"bệnh",
+"mất",
+"tốn",
+"phí",
+"còi",
+"cọc",
+"héo",
+"gục",
+"nấm",
+"rệp",
+"trĩ",
+"lụi",
+"chậm",
+"yếu",
+"đói"
+],
 "cong-thuc.atmos_hue": [
 0,
 20,
