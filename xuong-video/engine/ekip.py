@@ -113,10 +113,10 @@ def segs_theo_luat(sents, total, shots, per, rng, y_canh=None):
         a = 0.0 if k == 0 else (sents[k - 1]["e"] + s["s"]) / 2
         b = total if k == len(sents) - 1 else (s["e"] + sents[k + 1]["s"]) / 2
         bounds.append((a, b))
-    used, segs, rot = set(), [], ("khung_mo", "day_zoom", "khung_nho", "day_zoom")
+    used, segs, rot = set(), [], tuple(gu.hien_tai().dao_dien.du_phong.xoay_bo_cuc)
     for k, (a, b) in enumerate(bounds):
         span = b - a
-        n = max(1, min(2 if sents[k]["e"] - sents[k]["s"] > 4 else 1, int(span // 1.8)))      # mỗi cảnh ≥ 1,8 s
+        n = max(1, min(2 if sents[k]["e"] - sents[k]["s"] > gu.hien_tai().dao_dien.du_phong.cau_dai_s else 1, int(span // gu.hien_tai().dao_dien.du_phong.canh_toi_thieu_s)))      # mỗi cảnh ≥ 1,8 s
         dur = span / n
         goi = [by[i] for i in (per[k] if per and k < len(per) else []) if i in by]
         rest = sorted((s for s in pool if s not in goi), key=lambda s: -_diem_lien_quan(s, sents[k]["text"], yc[k] if k < len(yc) else "") - rng.random() * 0.5)

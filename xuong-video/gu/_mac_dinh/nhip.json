@@ -211,5 +211,10 @@
   "cuoi_s": 1.5,
   "chon_trong_top": 2,
   "doi_doan_toi_da": 2
+ },
+ "canh": {
+  "_ghi_chu": "Độ dài cảnh trong bảng dựng của đạo diễn.",
+  "toi_thieu_s": 1.6,
+  "manh_toi_thieu_s": 0.9
  }
 }

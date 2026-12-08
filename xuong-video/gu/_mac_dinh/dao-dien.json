@@ -1,0 +1,102 @@
+{
+ "_ghi_chu": "Đạo diễn và chọn cảnh. Số tờ ảnh, cỡ ô, khớp tên cây, định dạng bảng dựng, cách xin thêm cảnh là của máy; ở đây là gu đạo diễn, độ rộng ứng viên, trọng số điểm, chống lặp, các bước sửa sau đạo diễn.",
+ "phong_cach": {
+  "_ghi_chu": "Mỗi đạo diễn một câu, chèn vào {{gu}} của đề. Cùng lời đọc → video khác nhau.",
+  "tvc_cao_cap": {
+   "mo_ta": "Đạo diễn TVC cao cấp: nhịp chắc, cảnh đẹp nhất, ít mà sang, chữ gọn, màu sạch, chuyển cảnh mượt; khoe sản phẩm như quảng cáo truyền hình."
+  },
+  "viral_soi_dong": {
+   "mo_ta": "Đạo diễn viral TikTok: mở đầu giật mắt trong 1 giây, nhịp nhanh, nhiều cú cắt, chia khung, zoom đập vào chữ nhấn, SFX dày, năng lượng cao."
+  },
+  "ke_chuyen_nha_vuon": {
+   "mo_ta": "Đạo diễn kể chuyện nhà vườn: chân thật, gần gũi, cảnh vườn và tay người làm, nhịp vừa, cảm giác người thật việc thật."
+  },
+  "chuyen_gia_tin_nhanh": {
+   "mo_ta": "Đạo diễn kiểu chuyên gia/tin nhanh: rõ ràng, nhiều thông tin trực quan (danh sách, số đếm, so sánh), cảnh minh hoạ đúng từng ý."
+  }
+ },
+ "ung_vien": {
+  "moi_cau": 6,
+  "muc_canh": {
+   "it": [
+    4,
+    3
+   ],
+   "vua": [
+    6,
+    4
+   ],
+   "nhieu": [
+    8,
+    5
+   ],
+   "rat_nhieu": [
+    10,
+    6
+   ]
+  },
+  "pool_top": 10,
+  "nhiet": 1.5,
+  "san_thua": 6.0,
+  "kho_nho": 80,
+  "tran_kho_nho": 0.6,
+  "so_aff": 10,
+  "qua_moi_mon": [
+   3,
+   2
+  ]
+ },
+ "diem": {
+  "dung_cay": 4,
+  "dung_vai": 2,
+  "dep": 0.5,
+  "lap_trong_video": 1.2,
+  "mo_co_chu_tru": 2.0,
+  "canh_xau_tru": 1.0
+ },
+ "chong_lap": {
+  "w_met": 1.5,
+  "ty_bo_met": 0.35,
+  "mu_dung_tron_doi": 0.7,
+  "w_dung_tron_doi": 2.0,
+  "phat_anh_em": 6.0,
+  "phat_mo_chot": 30.0,
+  "so_video_mo_chot": 6,
+  "ty_anh_em": 0.3,
+  "ty_kho_them_nho": 0.45,
+  "theo_ngay": [
+   [
+    0,
+    3
+   ],
+   [
+    3,
+    2
+   ],
+   [
+    7,
+    1
+   ]
+  ],
+  "so_video_khong_ngay": 14
+ },
+ "xin_them": {
+  "so_cau": 3,
+  "canh_moi_lan": 8
+ },
+ "buoc_sau": {
+  "chot_qua_toi_thieu_s": 1.5,
+  "o_phu_nguoi_p": 0.4
+ },
+ "du_phong": {
+  "_ghi_chu": "Máy tự dựng khi đạo diễn AI hỏng.",
+  "xoay_bo_cuc": [
+   "khung_mo",
+   "day_zoom",
+   "khung_nho",
+   "day_zoom"
+  ],
+  "canh_toi_thieu_s": 1.8,
+  "cau_dai_s": 4
+ }
+}

@@ -23,12 +23,9 @@ from duong_dan import CODE, DATA as HUB, cfg as cfg_hub, cfg_tho, khung_giay, ke
 FPS = 30
 SO_TAY = lambda: prompt_mau.doc_luat("SO-TAY-EDITOR.md")   # sổ tay editor cao cấp — mọi vai dựng/chấm đọc
 
-GU = {   # mỗi đạo diễn một gu → cùng lời ra các video khác hẳn nhau
-    "tvc_cao_cap": "Đạo diễn TVC cao cấp: nhịp chắc, cảnh đẹp nhất, ít mà sang, chữ gọn, màu sạch, chuyển cảnh mượt; khoe sản phẩm như quảng cáo truyền hình.",
-    "viral_soi_dong": "Đạo diễn viral TikTok: mở đầu giật mắt trong 1 giây, nhịp nhanh, nhiều cú cắt, chia khung, zoom đập vào chữ nhấn, SFX dày, năng lượng cao.",
-    "ke_chuyen_nha_vuon": "Đạo diễn kể chuyện nhà vườn: chân thật, gần gũi, cảnh vườn và tay người làm, nhịp vừa, cảm giác người thật việc thật.",
-    "chuyen_gia_tin_nhanh": "Đạo diễn kiểu chuyên gia/tin nhanh: rõ ràng, nhiều thông tin trực quan (danh sách, số đếm, so sánh), cảnh minh hoạ đúng từng ý.",
-}
+_DD = gu.hien_tai().dao_dien      # gu đạo diễn: gu/_mac_dinh/dao-dien.json (lịch sử từng số ở git trước 08/12)
+_UV, _DIEM, _CL = _DD.ung_vien, _DD.diem, _DD.chong_lap
+GU = {k: v.mo_ta for k, v in _DD.phong_cach.items()}   # mỗi đạo diễn một gu → cùng lời ra các video khác hẳn nhau
 BO_CUC_MO_TA = {
     "day": "toàn màn hình nguyên cảnh (≤2,8 s, quá thì máy đổi sang phóng cắt)",
     "day_zoom": "phóng cắt 1 vùng của cảnh, toàn màn (đổi khung gốc — chống reup)",
@@ -43,25 +40,25 @@ BO_CUC_MO_TA = {
 
 
 # ---------------------------------------------------------------- mệt cảnh (chống lặp cảnh qua video)
-KHO_NHO = 80              # kho riêng < 80 cảnh dùng được = "kho nhỏ": hạn mức ứng viên chặt hơn, kho chung được thêm rộng hơn
-TOI_DA_MOI_CAU = 6        # Kid 25/11: 10 → 6 (đỡ token đạo diễn, máy lọc kỹ hơn); mặc định ứng viên mỗi câu (gồm cả cảnh kho chung); config dao_dien.ung_vien_moi_cau, trần TRAN_MOI_CAU
+KHO_NHO = _UV.kho_nho              # kho riêng < 80 cảnh dùng được = "kho nhỏ": hạn mức ứng viên chặt hơn, kho chung được thêm rộng hơn
+TOI_DA_MOI_CAU = _UV.moi_cau        # Kid 25/11: 10 → 6 (đỡ token đạo diễn, máy lọc kỹ hơn); mặc định ứng viên mỗi câu (gồm cả cảnh kho chung); config dao_dien.ung_vien_moi_cau, trần TRAN_MOI_CAU
 TRAN_MOI_CAU = 14
 KHUNG_MOI_CANH = 6        # mặc định số khung/ô ứng viên (rải đều đầu→cuối đoạn dùng được; Kid 24/11: 3→4→6, ô 778×228, 12 ô/tờ, ~2,9k token/tờ); config dao_dien.khung_moi_canh, 1 = ảnh _khung cũ
 TRAN_KHUNG = 10
 TOI_DA_TO_SHEET = 6       # tối đa 6 tờ ảnh ứng viên (6 khung/ô: 72 ứng viên như 4 tờ × 18 ô cũ)
-TRAN_KHO_NHO = 0.60       # kho nhỏ: tổng ứng viên riêng của 1 video ≤ 60% kho
-TY_BO_MET = 0.35          # bỏ tối đa 35% cảnh MỆT NHẤT khỏi ứng viên (miễn mọi vai trò của cảnh còn đủ cảnh thay)
-W_MET = 1.5               # 1 đơn vị mệt = trừ 1,5 điểm liên quan
-MU_DUNG_TRON_DOI = 0.7    # phạt theo TỔNG số lần đã dùng (mọi thời điểm) tăng chậm dần: n ** 0,7 (15 lần ≈ 6,7; 4 lần ≈ 2,6)
-W_DUNG_TRON_DOI = 2.0     # 1 lần-quy-đổi = 2 đơn vị mệt (×W_MET = 3 điểm): cảnh dùng 15 lần thua cảnh chưa dùng ~30 điểm, 3 lần ~12 điểm → chỉ cảnh hơn hẳn mới thắng nổi
-POOL_TOP = 10             # top-5 mỗi câu bốc ngẫu nhiên có trọng số từ 10 cảnh điểm cao nhất (không còn gần như cố định)
-NHIET_TOP = 1.5           # trọng số bốc = exp((điểm − điểm cao nhất)/1,5): cảnh hơn 1,5 điểm chỉ còn ~37% cơ hội
-SAN_TOP = 6.0             # cảnh thua điểm cao nhất quá 6 điểm không vào pool (chặn cảnh quá yếu)
-PHAT_ANH_EM = 6.0         # video anh em (cùng lời) đã dùng cảnh này
-PHAT_MO_CHOT = 30.0       # cảnh trùng cảnh mở/chốt của 6 video gần nhất
-SO_VIDEO_MO_CHOT = 6
-TY_ANH_EM = 0.30          # 2 video cùng lời đọc: tối đa 30% cảnh chung
-TY_KHO_THEM_NHO = 0.45    # kho riêng nhỏ: kho chung được chiếm tới 45% (thay vì 30%) số cảnh + ô phụ
+TRAN_KHO_NHO = _UV.tran_kho_nho       # kho nhỏ: tổng ứng viên riêng của 1 video ≤ 60% kho
+TY_BO_MET = _CL.ty_bo_met          # bỏ tối đa 35% cảnh MỆT NHẤT khỏi ứng viên (miễn mọi vai trò của cảnh còn đủ cảnh thay)
+W_MET = _CL.w_met               # 1 đơn vị mệt = trừ 1,5 điểm liên quan
+MU_DUNG_TRON_DOI = _CL.mu_dung_tron_doi    # phạt theo TỔNG số lần đã dùng (mọi thời điểm) tăng chậm dần: n ** 0,7 (15 lần ≈ 6,7; 4 lần ≈ 2,6)
+W_DUNG_TRON_DOI = _CL.w_dung_tron_doi     # 1 lần-quy-đổi = 2 đơn vị mệt (×W_MET = 3 điểm): cảnh dùng 15 lần thua cảnh chưa dùng ~30 điểm, 3 lần ~12 điểm → chỉ cảnh hơn hẳn mới thắng nổi
+POOL_TOP = _UV.pool_top             # top-5 mỗi câu bốc ngẫu nhiên có trọng số từ 10 cảnh điểm cao nhất (không còn gần như cố định)
+NHIET_TOP = _UV.nhiet           # trọng số bốc = exp((điểm − điểm cao nhất)/1,5): cảnh hơn 1,5 điểm chỉ còn ~37% cơ hội
+SAN_TOP = _UV.san_thua             # cảnh thua điểm cao nhất quá 6 điểm không vào pool (chặn cảnh quá yếu)
+PHAT_ANH_EM = _CL.phat_anh_em         # video anh em (cùng lời) đã dùng cảnh này
+PHAT_MO_CHOT = _CL.phat_mo_chot       # cảnh trùng cảnh mở/chốt của 6 video gần nhất
+SO_VIDEO_MO_CHOT = _CL.so_video_mo_chot
+TY_ANH_EM = _CL.ty_anh_em          # 2 video cùng lời đọc: tối đa 30% cảnh chung
+TY_KHO_THEM_NHO = _CL.ty_kho_them_nho    # kho riêng nhỏ: kho chung được chiếm tới 45% (thay vì 30%) số cảnh + ô phụ
 TOI_DA_TO = 32            # 1 khung/ô: 1 tờ = 8 cột × 4 hàng ô 190×338 (≤ 1520 px: model không thu nhỏ → ô ≥ 180 px)
 MAX_ANH = TOI_DA_TO_SHEET * TOI_DA_TO
 
@@ -150,7 +147,7 @@ TO_TOI_DA_GEMINI = 4      # Kid 01/12: Gemini 4 tờ (~48 cảnh) thay vì 5–6
 
 
 # 04/12 Kid: một nút "Số cảnh cho đạo diễn chọn" — mỗi mức đặt cả số cảnh/câu lẫn số tờ ảnh (thiếu tờ thì cảnh thừa bị cắt bớt)
-MUC_CANH = {"it": (4, 3), "vua": (6, 4), "nhieu": (8, 5), "rat_nhieu": (10, 6)}
+MUC_CANH = {k: tuple(v) for k, v in _UV.muc_canh.items()}
 
 
 def toi_da_to():
@@ -246,14 +243,14 @@ def tinh_met(ls, today=None, tranh=(), anh_em=(), hom_nay=()):
     (Phạt "đã dùng trong cùng video" áp lúc chọn: cảnh đã dùng không được chọn lại.) → {id: mệt}."""
     today = today or datetime.date.today(); met = {}
     cong = lambda i, w: met.__setitem__(i, met.get(i, 0) + w)
-    for r in [r for r in ls if r["ngay"] is None][-14:]:
+    for r in [r for r in ls if r["ngay"] is None][-_CL.so_video_khong_ngay:]:
         for i in r["ids"]:
             cong(i, 1)
     for r in ls:
         if r["ngay"] is None:
             continue
         tuoi = (today - r["ngay"]).days
-        w = 3 if tuoi <= 0 else 2 if tuoi <= 3 else 1 if tuoi <= 7 else 0
+        w = next((w for han, w in _CL.theo_ngay if tuoi <= han), 0)
         if w:
             for i in r["ids"] + r["phu"]:
                 cong(i, w)
@@ -332,7 +329,7 @@ CAY_RE = {   # cây trồng: mã trong canh.json "cay" ↔ cách nói trong lờ
     "ot": r"\bớt\b|\bot\b", "sau_rieng": r"sầu riêng|sau_rieng", "mai_vang": r"mai vàng|cây mai|vườn mai|gốc mai|mai_vang",
     "rau_mau": r"\brau\b|\bcải\b(?! (?:thiện|tạo|tiến|cách))|dưa leo|rau_mau", "lua": r"\blúa\b|\blua\b", "thanh_long": r"thanh long|thanh_long",
 }
-DIEM_CAY = 4
+DIEM_CAY = _DIEM.dung_cay
 TEN_CAY = {"ca_phe": "cà phê", "ho_tieu": "tiêu", "ot": "ớt", "sau_rieng": "sầu riêng", "mai_vang": "mai vàng", "rau_mau": "rau màu", "lua": "lúa", "thanh_long": "thanh long"}
 
 
@@ -364,13 +361,13 @@ def _diem_lien_quan(shot, sent, y_canh, cay_noi=frozenset()):
     blob = ((shot.get("soat") or {}).get("ghi", "") + " " + shot.get("mo_ta", "") + " " + " ".join(shot.get("the", [])) + " " + (shot.get("noi") or "")).lower()
     toks = {t for t in re.findall(r"\w+", q) if len(t) > 2}
     s = sum(1 for t in toks if t in blob)
-    s += 2 * sum(1 for v in shot.get("vai_tro", []) if v.replace("_", " ") in q or v in q or any(k in q for k in VAI_TU.get(v, ())))
+    s += _DIEM.dung_vai * sum(1 for v in shot.get("vai_tro", []) if v.replace("_", " ") in q or v in q or any(k in q for k in VAI_TU.get(v, ())))
     cq, cs = cay_trong(sent), cay_trong(" ".join(map(str, shot.get("cay") or [])))   # lời nhắc cây nào → cảnh đúng cây lên, cảnh cây khác xuống
     if cq and cs:
         s += DIEM_CAY if cq & cs else -DIEM_CAY
     elif cay_noi and cs:                                # câu nối tiếp về bộ phận cây vừa nhắc: nghiêng nhẹ về cây đó
         s += DIEM_CAY / 2 if cay_noi & cs else -DIEM_CAY / 2
-    return s + ((shot.get("soat") or {}).get("dep") or 3) * 0.5
+    return s + ((shot.get("soat") or {}).get("dep") or 3) * _DIEM.dep
 
 
 def _boc_top(xep, d, k, rng):
@@ -414,12 +411,12 @@ def ung_vien(sents, y_canh, shots, rng, n_moi_cau=TOI_DA_MOI_CAU, tranh=(), dem_
     for k in range(n):
         def diem(s):
             i = s["id"]
-            d = rel[k].get(i, 0) - W_MET * met.get(i, 0) - 1.2 * hien.get(i, 0) - rng.random()
+            d = rel[k].get(i, 0) - W_MET * met.get(i, 0) - _DIEM.lap_trong_video * hien.get(i, 0) - rng.random()
             so = s.get("soat") or {}
             if k == 0 and (so.get("chu_muc") or 0) >= 1:   # câu mở: tránh cảnh đã có chữ chèn sẵn (đè chữ móc câu)
-                d -= 2.0
+                d -= _DIEM.mo_co_chu_tru
             if (so.get("dep") or 3) <= 2:                    # cảnh xấu (điểm máy ≤ 2) chỉ dùng khi thật cần
-                d -= 1.0
+                d -= _DIEM.canh_xau_tru
             return d - (PHAT_MO_CHOT if (k == 0 and i in mo_gan) or (k == n - 1 and i in chot_gan) else 0)
         xep = sorted(ok, key=lambda s: -diem(s))
         top = _boc_top(xep, {s["id"]: diem(s) for s in xep[:POOL_TOP]}, max(1, n_moi_cau - 1), rng)
@@ -445,7 +442,7 @@ def chon_ung_vien(ma, sents, y_canh, shots, rng, tranh=(), anh_em=None, qua=None
     for k, st in enumerate(sents):
         yc = y_canh[k] if k < len(y_canh) else ""
         def diem(x):
-            d = _diem_lien_quan(x, st["text"], yc) - W_MET * met.get(x["id"], 0) - 1.2 * hien.get(x["id"], 0) - rng.random()
+            d = _diem_lien_quan(x, st["text"], yc) - W_MET * met.get(x["id"], 0) - _DIEM.lap_trong_video * hien.get(x["id"], 0) - rng.random()
             return d - (PHAT_MO_CHOT if (k == 0 and x["id"] in mo) or (k == n - 1 and x["id"] in chot) else 0)
         for x in sorted(chung, key=lambda x: -diem(x))[:nc]:
             chon[x["id"]] = x; per[k].append(x["id"]); hien[x["id"]] = hien.get(x["id"], 0) + 1
@@ -456,7 +453,7 @@ def chon_ung_vien(ma, sents, y_canh, shots, rng, tranh=(), anh_em=None, qua=None
             nhac = [t for t in (qua or {}) if any(t in s["text"].lower() and re.search(r"tặng|quà|kèm|biếu", s["text"].lower()) for s in sents)] or list(qua or {})
         for tu_khoa in nhac:
             ds = qua[tu_khoa]
-            for x in rng.sample(ds, k=min(3 if len(nhac) == 1 else 2, len(ds))):
+            for x in rng.sample(ds, k=min(_UV.qua_moi_mon[0] if len(nhac) == 1 else _UV.qua_moi_mon[1], len(ds))):
                 if x["id"] not in per[k]:
                     chon[x["id"]] = x; per[k].append(x["id"])
     aff = sorted([s for s in shots if la_aff(s) and not bad(s, chinh=False) and not str(s["id"]).startswith(("Q-", "V-"))],
@@ -700,7 +697,7 @@ def bai_hoc_cho(ma):
     return "\n".join(chung + (["Riêng sản phẩm này:"] + rieng if rieng else []))
 
 
-SO_AFF = 10               # số cảnh AFF (người thật cầm/nói về sản phẩm) luôn có trong tờ ứng viên
+SO_AFF = _UV.so_aff               # số cảnh AFF (người thật cầm/nói về sản phẩm) luôn có trong tờ ứng viên
 
 
 def la_aff(s):
@@ -885,8 +882,8 @@ def dao_dien(ma, sp, voice, script, shots, gu_key, work, rng, gop_y="", tranh=()
 # ---------------------------------------------------------------- vòng "đạo diễn xin thêm cảnh" (04/12 Kid)
 # Đạo diễn chỉ thấy vài chục cảnh máy lọc sẵn trong kho cả nghìn cảnh. Câu nào chưa có cảnh ưng → đạo diễn mô tả cảnh cần,
 # máy lục CẢ KHO theo mô tả đó, gửi thêm 1 tờ ảnh, đạo diễn chọn lại (thêm đúng 1 lượt gọi AI, chỉ khi xin).
-XIN_TOI_DA = 3            # tối đa 3 câu được xin mỗi video
-XIN_MOI_YEU_CAU = 8       # mỗi yêu cầu: 8 cảnh tìm được
+XIN_TOI_DA = _DD.xin_them.so_cau            # tối đa 3 câu được xin mỗi video
+XIN_MOI_YEU_CAU = _DD.xin_them.canh_moi_lan       # mỗi yêu cầu: 8 cảnh tìm được
 DE_XIN_THEM = """
 
 === XIN THÊM CẢNH (tuỳ chọn) ===
@@ -1031,7 +1028,7 @@ def segs_tu_bang(edl, sents, total, shots):
         items = [c for c in plan.get(k, []) if isinstance(c, dict) and k_id(c.get("id", "")) in by]
         items = [c for c in items if k_id(c["id"]) not in used and not bad(by[k_id(c["id"])])]
         span = b - a
-        items = items[:max(1, int(span // 1.6))]          # mỗi cảnh ≥ ~1,6 s (Kid 01/12: cũ 1,1 s đổi hình quá gấp) (lật nhanh thì dùng bố cục lat_trang)
+        items = items[:max(1, int(span // gu.hien_tai().nhip.canh.toi_thieu_s))]          # mỗi cảnh ≥ ~1,6 s (Kid 01/12: cũ 1,1 s đổi hình quá gấp) (lật nhanh thì dùng bố cục lat_trang)
         if not items:   # AI bỏ sót / chọn sai → máy chọn cảnh chai rõ chưa dùng
             sp_shots = [s for s in shots if not str(s["id"]).startswith(("Q-", "V-"))]       # dự phòng chỉ lấy cảnh của chính sản phẩm
             alt = [s for s in sp_shots if not bad(s) and s["id"] not in used and la_chai(s)] or [s for s in sp_shots if not bad(s)] or shots
@@ -1042,7 +1039,7 @@ def segs_tu_bang(edl, sents, total, shots):
         try:                                   # đạo diễn ghi "tu" (số thứ tự từ) cho cảnh thứ 2 trở đi → cắt đúng lúc từ đó được đọc
             lo, hi = tu_cau[k]
             cat = [a] + [max(a, tu_s[int(c["tu"])] - 0.08) for c in items[1:]] + [b]
-            if all(lo <= int(c["tu"]) < hi for c in items[1:]) and all(cat[j + 1] - cat[j] >= 0.9 for j in range(len(items))):
+            if all(lo <= int(c["tu"]) < hi for c in items[1:]) and all(cat[j + 1] - cat[j] >= gu.hien_tai().nhip.canh.manh_toi_thieu_s for j in range(len(items))):
                 moc = cat
         except Exception:
             pass
@@ -1076,7 +1073,7 @@ def segs_tu_bang(edl, sents, total, shots):
             mid = (sh["dep"][0] + sh["dep"][1]) / 2
             qua_giu = [s for s in [cu["shot"]] + list(cu.get("phu_shots") or []) if la_q(s)][:1]       # cảnh quà đang có ở đoạn chốt: giữ làm cảnh phụ
             bc = "khung_mo" if cu["bo_cuc"] in ("pip_troi", "pip_giua", "luoi_4") else cu["bo_cuc"]
-            if qua_giu and cu["dur"] >= 1.5 and (BC.so_phu_toi_da(bc) < 1 or bc in ("pip_troi", "pip_giua")):
+            if qua_giu and cu["dur"] >= _DD.buoc_sau.chot_qua_toi_thieu_s and (BC.so_phu_toi_da(bc) < 1 or bc in ("pip_troi", "pip_giua")):
                 bc = "chia_ngang"; cu.pop("bo_cuc_may", None)       # kiểu 2 ô (chai chính + quà) đạo diễn-chọn: máy không đổi lại làm mất ô quà
             cu.update(shot=sh, src_start=round(min(max(sh["tu"], mid - cu["dur"] / 2), max(sh["tu"], sh["den"] - cu["dur"])), 2),
                       bo_cuc=bc, phu_shots=qua_giu[:BC.so_phu_toi_da(bc)])
@@ -1155,7 +1152,7 @@ def _chot_co_qua(segs, shots, used):
         return []
     la_q = lambda s: str(s.get("id", "")).startswith("Q-")
     cu = segs[-1]
-    if la_q(cu["shot"]) or any(la_q(p) for p in cu.get("phu_shots") or []) or cu["dur"] < 1.5:
+    if la_q(cu["shot"]) or any(la_q(p) for p in cu.get("phu_shots") or []) or cu["dur"] < _DD.buoc_sau.chot_qua_toi_thieu_s:
         return []
     q = sorted([s for s in shots if la_q(s) and not bad(s, chinh=False) and s["id"] not in used], key=lambda z: -((z.get("soat") or {}).get("dep") or 3))
     if not q:
@@ -1214,7 +1211,7 @@ def _bu_bo_cuc(segs, shots, used, met=None):
     def lay_phu(sg, n):
         out = []
         for _ in range(n):
-            ds = nguoi if rng.random() < 0.4 and nguoi else phu_pool
+            ds = nguoi if rng.random() < _DD.buoc_sau.o_phu_nguoi_p and nguoi else phu_pool
             pool = [s for s in ds if s["file"] != sg["shot"]["file"] and s["id"] not in used]
             if la_chai(sg["shot"]):
                 pool = [s for s in pool if not la_chai(s)] or pool

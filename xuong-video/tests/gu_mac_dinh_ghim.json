@@ -1552,6 +1552,79 @@ null,
 "tvc_sang",
 "so_sanh"
 ],
+"dao-dien.buoc_sau.chot_qua_toi_thieu_s": 1.5,
+"dao-dien.buoc_sau.o_phu_nguoi_p": 0.4,
+"dao-dien.chong_lap.mu_dung_tron_doi": 0.7,
+"dao-dien.chong_lap.phat_anh_em": 6.0,
+"dao-dien.chong_lap.phat_mo_chot": 30.0,
+"dao-dien.chong_lap.so_video_khong_ngay": 14,
+"dao-dien.chong_lap.so_video_mo_chot": 6,
+"dao-dien.chong_lap.theo_ngay": [
+[
+0,
+3
+],
+[
+3,
+2
+],
+[
+7,
+1
+]
+],
+"dao-dien.chong_lap.ty_anh_em": 0.3,
+"dao-dien.chong_lap.ty_bo_met": 0.35,
+"dao-dien.chong_lap.ty_kho_them_nho": 0.45,
+"dao-dien.chong_lap.w_dung_tron_doi": 2.0,
+"dao-dien.chong_lap.w_met": 1.5,
+"dao-dien.diem.canh_xau_tru": 1.0,
+"dao-dien.diem.dep": 0.5,
+"dao-dien.diem.dung_cay": 4,
+"dao-dien.diem.dung_vai": 2,
+"dao-dien.diem.lap_trong_video": 1.2,
+"dao-dien.diem.mo_co_chu_tru": 2.0,
+"dao-dien.du_phong.canh_toi_thieu_s": 1.8,
+"dao-dien.du_phong.cau_dai_s": 4,
+"dao-dien.du_phong.xoay_bo_cuc": [
+"khung_mo",
+"day_zoom",
+"khung_nho",
+"day_zoom"
+],
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.mo_ta": "Đạo diễn kiểu chuyên gia/tin nhanh: rõ ràng, nhiều thông tin trực quan (danh sách, số đếm, so sánh), cảnh minh hoạ đúng từng ý.",
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.mo_ta": "Đạo diễn kể chuyện nhà vườn: chân thật, gần gũi, cảnh vườn và tay người làm, nhịp vừa, cảm giác người thật việc thật.",
+"dao-dien.phong_cach.tvc_cao_cap.mo_ta": "Đạo diễn TVC cao cấp: nhịp chắc, cảnh đẹp nhất, ít mà sang, chữ gọn, màu sạch, chuyển cảnh mượt; khoe sản phẩm như quảng cáo truyền hình.",
+"dao-dien.phong_cach.viral_soi_dong.mo_ta": "Đạo diễn viral TikTok: mở đầu giật mắt trong 1 giây, nhịp nhanh, nhiều cú cắt, chia khung, zoom đập vào chữ nhấn, SFX dày, năng lượng cao.",
+"dao-dien.ung_vien.kho_nho": 80,
+"dao-dien.ung_vien.moi_cau": 6,
+"dao-dien.ung_vien.muc_canh.it": [
+4,
+3
+],
+"dao-dien.ung_vien.muc_canh.nhieu": [
+8,
+5
+],
+"dao-dien.ung_vien.muc_canh.rat_nhieu": [
+10,
+6
+],
+"dao-dien.ung_vien.muc_canh.vua": [
+6,
+4
+],
+"dao-dien.ung_vien.nhiet": 1.5,
+"dao-dien.ung_vien.pool_top": 10,
+"dao-dien.ung_vien.qua_moi_mon": [
+3,
+2
+],
+"dao-dien.ung_vien.san_thua": 6.0,
+"dao-dien.ung_vien.so_aff": 10,
+"dao-dien.ung_vien.tran_kho_nho": 0.6,
+"dao-dien.xin_them.canh_moi_lan": 8,
+"dao-dien.xin_them.so_cau": 3,
 "khung.bo_goc_px": 30,
 "khung.cho_the": [
 [
@@ -2272,6 +2345,8 @@ null,
 "nhip": "doi_doan"
 }
 ],
+"nhip.canh.manh_toi_thieu_s": 0.9,
+"nhip.canh.toi_thieu_s": 1.6,
 "nhip.chu_theo_loi.cach_s": 2.0,
 "nhip.chu_theo_loi.cuoi_s": 1.5,
 "nhip.chu_theo_loi.dau_s": 0.5,
