@@ -237,17 +237,8 @@ def hao_han_muc(truoc, sau, tk_dung):
     return out
 
 
-_HM_TRUOC = {}       # hạn mức lúc lô bắt đầu (mỗi lô một tiến trình)
-
-
-def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
-    t_bat_dau = time.time()
-    global _HM_TRUOC
-    _HM_TRUOC = anh_han_muc()
-    day = datetime.date.today().isoformat()
-    out_dir = Path(CFG["duong_dan"]["ra"]) / day
-    tam = out_dir / "_tam" / datetime.datetime.now().strftime(f"lo-{ma_sp}-%H%M%S")      # thư mục tạm riêng cho từng lô (có mã sản phẩm: 2 lô chạy song song không đụng nhau)
-    (out_dir / "_giong").mkdir(parents=True, exist_ok=True)
+def nap_kho(ma_sp, log):
+    """Hồ sơ + kho cảnh của sản phẩm đã lọc (mất file, nhoè, chữ lạ) + kho phụ + cảnh quà → (sp, shots, chung, qua). Dùng chung cho lô thật và chay_kho."""
     sp = json.loads((HUB / "san-pham" / ma_sp / "san-pham.json").read_text(encoding="utf-8"))
     shots = json.loads((HUB / "san-pham" / ma_sp / "canh.json").read_text(encoding="utf-8"))
     for x in shots:                       # kho kiểu cũ (vd. Nano Đồng) thiếu "dep" → dùng cả đoạn
@@ -289,6 +280,42 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
         log(f"  ⚠ không dò được chữ lạ trong cảnh: {e}")
     if qua:
         log(f"  cảnh quà tặng thật: " + ", ".join(f"{k} ({len(v)})" for k, v in qua.items()))
+    return sp, shots, chung, qua
+
+
+def lap_ke_hoach(t, edl, segs, sp, used_sigs, may_dung=False):
+    """Bảng dựng của đạo diễn → phong cách st (đã chuẩn hoá công thức) + kế hoạch máy dựng; ghi vào t["st"], t["plan"]. Dùng chung cho lô thật và chay_kho."""
+    st = {kk: edl.get(kk) for kk in ("cong_thuc", "phu_de", "mau_nhan", "chuyen_canh", "chuyen_dong", "mau", "sfx", "nhac", "am_mo", "vien") if edl.get(kk)}
+    st["khoi"] = [x for x in edl.get("khoi", []) if isinstance(x, dict)]
+    st["nhan_tu"] = edl.get("nhan_tu") or t["sc"].get("nhan_tu", [])
+    with _khoa_sig:                       # 3 luồng đạo diễn cùng sửa used_sigs (lỗi rà soát #11)
+        if t["sc"].get("chu_mo"):
+            st["chu_the_mo"] = t["sc"]["chu_mo"]      # chữ mở do biên kịch viết: dùng khi đạo diễn không tự đặt chữ móc câu
+        st = chuan_hoa(st, t["rng"], used_sigs, tu_do=bool(segs) and not may_dung, dang=t["sc"].get("dang"), goc=t["sc"].get("goc"))      # máy tự dựng: cho xoay vòng công thức như thường
+    st["_qua"] = sp.get("qua_tang", [])
+    st["_so_that"] = sp.get("su_that_duoc_noi", [])           # số to (so_dem) chỉ nhận số có trong sự thật của chính sản phẩm
+    st["khung_dung"] = t.get("khung", "the_do_hoa")
+    st["loi_bang"] = t.get("bang")
+    st["gu"] = t["gu"]                      # khung thẻ đồ hoạ chọn bảng chuyển cảnh mạnh theo gu đạo diễn
+    st["nhip_cau"] = nhip_cau(edl)          # bảng tra 01/12: nhịp đạo diễn ghi cho từng câu → chuyển cảnh hợp nhịp
+    t["plan"] = {"seed": t["rng"].randint(1, 10**9), "phong_cach": st, "canh": t["sc"].get("canh", []), "dong": t["sc"].get("dong"),
+                 "ten_thuong_hieu": (sp.get("ten_ngan") or sp["ten_goi"]).upper(), "edl_segs": segs,
+                 "vmin": khung_giay(sp, CFG)[0]}
+    t["st"] = st
+
+
+_HM_TRUOC = {}       # hạn mức lúc lô bắt đầu (mỗi lô một tiến trình)
+
+
+def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
+    t_bat_dau = time.time()
+    global _HM_TRUOC
+    _HM_TRUOC = anh_han_muc()
+    day = datetime.date.today().isoformat()
+    out_dir = Path(CFG["duong_dan"]["ra"]) / day
+    tam = out_dir / "_tam" / datetime.datetime.now().strftime(f"lo-{ma_sp}-%H%M%S")      # thư mục tạm riêng cho từng lô (có mã sản phẩm: 2 lô chạy song song không đụng nhau)
+    (out_dir / "_giong").mkdir(parents=True, exist_ok=True)
+    sp, shots, chung, qua = nap_kho(ma_sp, log)
     per = CFG["lo"]["video_moi_giong"]
     gu_keys = list(GU)
     ten_sp = sp.get("ten_ngan") or sp.get("ten_goi") or ma_sp
@@ -479,25 +506,10 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
                 SK.ghi("dao-dien", "loi", f"Máy tự dựng lỗi: {str(e2)[:80]}", video=f'{t["vname"]}-{t["j"]}')
                 t["hong"] = True
                 return t
-        st = {kk: edl.get(kk) for kk in ("cong_thuc", "phu_de", "mau_nhan", "chuyen_canh", "chuyen_dong", "mau", "sfx", "nhac", "am_mo", "vien") if edl.get(kk)}
-        st["khoi"] = [x for x in edl.get("khoi", []) if isinstance(x, dict)]
-        st["nhan_tu"] = edl.get("nhan_tu") or t["sc"].get("nhan_tu", [])
-        with _khoa_sig:                       # 3 luồng đạo diễn cùng sửa used_sigs (lỗi rà soát #11)
-            if t["sc"].get("chu_mo"):
-                st["chu_the_mo"] = t["sc"]["chu_mo"]      # chữ mở do biên kịch viết: dùng khi đạo diễn không tự đặt chữ móc câu
-            st = chuan_hoa(st, t["rng"], used_sigs, tu_do=bool(segs) and not may_dung, dang=t["sc"].get("dang"), goc=t["sc"].get("goc"))      # máy tự dựng: cho xoay vòng công thức như thường
-        st["_qua"] = sp.get("qua_tang", [])
-        st["_so_that"] = sp.get("su_that_duoc_noi", [])           # số to (so_dem) chỉ nhận số có trong sự thật của chính sản phẩm
-        t.update(edl=edl, st=st, sua=sua)
-        st["khung_dung"] = t.get("khung", "the_do_hoa")
-        st["loi_bang"] = t.get("bang")
-        st["gu"] = t["gu"]                      # khung thẻ đồ hoạ chọn bảng chuyển cảnh mạnh theo gu đạo diễn
-        st["nhip_cau"] = nhip_cau(edl)          # bảng tra 01/12: nhịp đạo diễn ghi cho từng câu → chuyển cảnh hợp nhịp
-        t["plan"] = {"seed": t["rng"].randint(1, 10**9), "phong_cach": st, "canh": t["sc"].get("canh", []), "dong": t["sc"].get("dong"),
-                     "ten_thuong_hieu": (sp.get("ten_ngan") or sp["ten_goi"]).upper(), "edl_segs": segs,
-                     "vmin": khung_giay(sp, CFG)[0]}
+        lap_ke_hoach(t, edl, segs, sp, used_sigs, may_dung)
+        t.update(edl=edl, sua=sua)
         SK.ghi("dao-dien", "xong", "Đã có bảng dựng", video=f'{t["vname"]}-{t["j"]}', gu=t["gu"], may=may_dung or None,
-               cong_thuc=str(st.get("cong_thuc") or edl.get("cong_thuc") or "")[:40] or None, so_canh=len(segs or []),
+               cong_thuc=str(t["st"].get("cong_thuc") or edl.get("cong_thuc") or "")[:40] or None, so_canh=len(segs or []),
                y=str(edl.get("ly_do") or "")[:90] or None,
                xin_them=edl.get("_xin_them") or None)        # 04/12: đạo diễn xin thêm cảnh câu nào, tìm/dùng bao nhiêu
         return t

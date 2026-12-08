@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "goi.json — lý lịch gói gu",
+  "type": "object",
+  "required": ["dinh_dang", "id", "ten", "phien_ban"],
+  "properties": {
+    "dinh_dang": { "type": "integer", "minimum": 1, "description": "Phiên bản cấu trúc gói, do máy quản. Gói mới tạo ghi đúng số máy đang dùng." },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$", "description": "Mã gói: chữ thường không dấu, số, gạch ngang. Trùng tên thư mục gói." },
+    "ten": { "type": "string", "minLength": 1, "description": "Tên hiển thị, ví dụ \"Gu của Kid\"." },
+    "phien_ban": { "type": "integer", "minimum": 1, "description": "Phiên bản gu, tác giả quản. Tăng 1 mỗi lần lưu chỉnh sửa; video ghi số này vào _kem." },
+    "tac_gia": { "type": "string" },
+    "mo_ta": { "type": "string", "description": "Một câu nói gu này hợp với kiểu video nào." },
+    "may_toi_thieu": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "Bản app thấp nhất hiểu hết các chỉnh trong gói." },
+    "goc_tu": {
+      "type": "object",
+      "description": "Gói này nhân bản từ gói nào (để so khác biệt).",
+      "required": ["id", "phien_ban"],
+      "properties": { "id": { "type": "string" }, "phien_ban": { "type": "integer" } }
+    }
+  }
+}

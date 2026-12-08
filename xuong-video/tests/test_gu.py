@@ -1,0 +1,110 @@
+"""08/12 tách gu: nạp gói gu = mặc định máy + gói, khoá lạ/sai kiểu không làm hỏng, sàn chuẩn kẹp, mặc định máy chỉ được thêm."""
+import copy
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+GOC = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(GOC / "engine"))
+import gu  # noqa: E402
+import san_chuan  # noqa: E402
+
+
+def _ghi(f, o):
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(o, ensure_ascii=False), encoding="utf-8")
+
+
+def _phang(o, duong=""):
+    if isinstance(o, dict):
+        return {k2: v2 for k, v in o.items() for k2, v2 in _phang(v, f"{duong}.{k}" if duong else k).items()}
+    return {duong: o}
+
+
+class GuTest(unittest.TestCase):
+    def setUp(self):
+        self.tam = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tam, True)
+        md, sc = self.tam / "_mac_dinh", self.tam / "_schema"
+        sc.mkdir()
+        shutil.copy(gu.SCHEMA / "goi.schema.json", sc)
+        _ghi(md / "am.json", {"_ghi_chu": "x", "mat_do": 10, "nhom": {"a": 1, "b": 2}, "ds": [1, 2],
+                              "bang": {"_mo": True, "x": {"db": -3}}})
+        for k, v in {"MAC_DINH": md, "SCHEMA": sc}.items():
+            p = mock.patch.object(gu, k, v)
+            p.start(); self.addCleanup(p.stop)
+        self.goi = self.tam / "thu"
+        _ghi(self.goi / "goi.json", {"dinh_dang": 1, "id": "thu", "ten": "Thử", "phien_ban": 3})
+
+    def test_tron_va_bo_qua(self):
+        _ghi(self.goi / "am.json", {"_ghi_chu": "y", "mat_do": 12.5, "nhom": {"a": "sai"}, "la": 1, "ds": [9],
+                                    "bang": {"y": {"db": 0}}})
+        G = gu.nap(self.goi)
+        self.assertEqual(G.am.mat_do, 12.5)
+        self.assertEqual(dict(G.am.nhom), {"a": 1, "b": 2})
+        self.assertEqual(G.am.ds, (9,))
+        self.assertEqual(set(G.am.bang), {"x", "y"})
+        self.assertNotIn("la", G.am)
+        self.assertEqual(len(G.canh_bao), 2, G.canh_bao)          # am.nhom.a sai kiểu, am.la khoá lạ
+        self.assertEqual(G.nhip, {})                               # mảng chưa có mặc định → rỗng
+
+    def test_chi_doc(self):
+        G = gu.nap(self.goi)
+        with self.assertRaises(TypeError):
+            G.am["mat_do"] = 1
+        sua = copy.deepcopy(G.am)
+        sua["ds"].append(3)
+        self.assertEqual((type(sua), G.am.ds), (dict, (1, 2)))
+
+    def test_schema_ve_mac_dinh(self):
+        _ghi(gu.SCHEMA / "am.schema.json", {"type": "object", "properties": {"mat_do": {"type": "number", "maximum": 20}}})
+        _ghi(self.goi / "am.json", {"mat_do": 30})
+        G = gu.nap(self.goi)
+        self.assertEqual(G.am.mat_do, 10)
+        self.assertIn("am.mat_do", G.canh_bao[0])
+
+    def test_san_chuan_kep(self):
+        _ghi(self.goi / "am.json", {"mat_do": 18, "nhom": {"a": -5}})
+        with mock.patch.object(san_chuan, "KHOANG", {"am.mat_do": (None, 15), "am.nhom.a": (0, None), "am.khong_co": (0, 1)}):
+            G = gu.nap(self.goi)
+        self.assertEqual((G.am.mat_do, G.am.nhom.a), (15, 0))
+        self.assertEqual(len(G.canh_bao), 2)
+
+    def test_goi_hong_va_moi_hon(self):
+        _ghi(self.goi / "goi.json", {"id": "thu"})
+        with self.assertRaises(ValueError):
+            gu.nap(self.goi)
+        _ghi(self.goi / "goi.json", {"dinh_dang": 2, "id": "thu", "ten": "Thử", "phien_ban": 1, "may_toi_thieu": "99.0.0"})
+        self.assertEqual(len(gu.nap(self.goi).canh_bao), 2)
+
+    def test_van_tay(self):
+        a = gu.van_tay(self.goi)
+        _ghi(self.goi / "lich-su" / "x.json", {"a": 1})
+        self.assertEqual(gu.van_tay(self.goi), a)
+        _ghi(self.goi / "am.json", {"mat_do": 11})
+        self.assertNotEqual(gu.van_tay(self.goi), a)
+
+
+class GuThatTest(unittest.TestCase):
+    def test_khoi_dau_nap_sach(self):
+        G = gu.nap("khoi-dau")
+        self.assertEqual((G.goi.id, list(G.canh_bao)), ("khoi-dau", []))
+        self.assertRegex(G.goi.van_tay, "^[0-9a-f]{8}$")
+
+    def test_khop_ban_ghim(self):
+        """Mặc định máy chỉ được THÊM: giá trị đã ghim không được đổi; khoá mới phải ghim thêm (gu_mac_dinh_ghim.json)."""
+        hien = {f"{f.stem}.{k}": v for f in sorted(gu.MAC_DINH.glob("*.json"))
+                for k, v in _phang(json.loads(f.read_text(encoding="utf-8"))).items()}
+        ghim = json.loads((Path(__file__).parent / "gu_mac_dinh_ghim.json").read_text(encoding="utf-8"))
+        doi = [k for k in ghim if k in hien and hien[k] != ghim[k]]
+        mat = [k for k in ghim if k not in hien]
+        moi = [k for k in hien if k not in ghim]
+        self.assertEqual((doi, mat, moi), ([], [], []), "đổi/mất khoá mặc định là cấm; khoá mới thì ghim thêm")
+
+
+if __name__ == "__main__":
+    unittest.main()
