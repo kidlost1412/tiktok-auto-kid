@@ -98,5 +98,31 @@
   ],
   "canh_toi_thieu_s": 1.8,
   "cau_dai_s": 4
+ },
+ "thuc_don": {
+  "_ghi_chu": "Danh sách cho đạo diễn AI chọn. Chuyển cảnh/chuyển động/màu lấy từ máy dựng.",
+  "phu_de": [
+   "to_dan",
+   "mo_sang",
+   "o_nhay",
+   "gach_chay",
+   "nhich_len",
+   "hop_mo",
+   "quet_mau",
+   "vien_day"
+  ],
+  "mau_nhan": [
+   "vang",
+   "xanh_la",
+   "cam",
+   "do",
+   "xanh_duong"
+  ],
+  "sfx": [
+   "gon",
+   "vua",
+   "soi_dong",
+   "mo_dau_am"
+  ]
  }
 }

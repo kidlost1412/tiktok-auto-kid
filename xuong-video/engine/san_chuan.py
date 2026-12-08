@@ -15,5 +15,7 @@ KHOANG = {
     # Công thức: ít nhất 1 khối; chốt dài 2–15 s (ngắn hơn không kịp đọc thẻ quà)
     # Đạo diễn: ứng viên/câu như nút cấu hình (3–14); nhiệt bốc > 0 (chia cho nó)
     "dao_dien.ung_vien.moi_cau": (3, 14), "dao_dien.ung_vien.nhiet": (0.1, None),
+    # Giám khảo: điểm đạt trên thang 10
+    "duyet.nguong_dat": (0, 10),
     "cong_thuc.khoi_toi_da": (1, None), "cong_thuc.moc.chot_toi_thieu_s": (2, 15), "cong_thuc.moc.chot_toi_da_s": (2, 15),
 }

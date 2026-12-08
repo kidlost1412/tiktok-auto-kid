@@ -593,5 +593,28 @@
   "s": 0.16,
   "tu": 0.84
  },
- "mat_trong_o": 0.38
+ "mat_trong_o": 0.38,
+ "mo_ta_cho_dao_dien": {
+  "_ghi_chu": "Một dòng mô tả từng bố cục gửi đạo diễn AI (số cảnh phụ máy tự ghi thêm).",
+  "day": "toàn màn nguyên cảnh; quá 2,8 s máy tự đổi khung giữa đoạn (phóng cắt) chứ không đổi kiểu",
+  "day_zoom": "phóng cắt 1 vùng của cảnh, toàn màn, đổi hẳn khung gốc",
+  "pip_troi": "cảnh chính toàn màn + 1 ô cảnh phụ lớn bật vào giữa phía trên (tránh khi cảnh chính là chai cận)",
+  "pip_giua": "cảnh chính toàn màn + 1 ô phụ ngang lớn giữa phía trên (tránh khi cảnh chính là chai cận)",
+  "khung_mo": "cảnh thu vào khung bo góc lớn, viền trắng, trên nền mờ của chính nó",
+  "khung_nho": "khung bo góc gần kín màn trên nền mờ",
+  "chia_doi": "2 ô trên/dưới cùng vào một lúc (chính + 1 phụ), hợp so sánh trước/sau",
+  "chia_ngang": "2 cột cạnh nhau cùng vào một lúc (chính + 1 phụ), hợp hai người cùng cầm chai",
+  "luoi_4": "lưới 2×2 cùng vào một lúc (chính + 3 phụ), rất hiếm, chỉ 1 lần/video, đoạn ≥ 2,2 s",
+  "chia_3": "1 ô to ở trên + 2 ô nhỏ cạnh nhau ở dưới, cùng vào một lúc (chính + 2 phụ), hợp nhiều nhà vườn cùng nói về sản phẩm",
+  "ba_doc": "3 dải dọc cạnh nhau cùng vào một lúc (chính + 2 phụ), hợp 3 người đứng cầm chai",
+  "khung_hien": "giữ 1 khung to (hợp aff cầm chai) 3–5 s, trong lúc đó 2 thẻ cảnh phụ nghiêng bật vào lần lượt hai bên (ưu tiên aff/người khác), đoạn ≥ 2,8 s",
+  "khung_chay": "khung giữa (aff) + 2 cột cảnh aff/tư liệu khác nhau trôi dọc ngược chiều hai bên, đoạn ≥ 2,5 s",
+  "chay_mot": "khung chính rộng bên trái + 1 cột cảnh aff/tư liệu khác nhau trôi dọc bên phải, đoạn ≥ 2,5 s",
+  "chay_ngang": "khung chính giữa + 2 thanh ô vuông cảnh aff khác nhau trôi ngang trên/dưới, đoạn ≥ 2,5 s",
+  "xoay_quanh": "khung giữa (aff/người) + 5–8 thẻ aff khác quay vòng quanh khung (băng chuyền / nghiêng / vòng tròn, chiều và tốc độ máy đổi mỗi lần), đoạn ≥ 2,5 s",
+  "chong_the": "khung to + 4–6 thẻ aff khác bay vào từ hai bên chồng lên nhau như xấp ảnh ở nửa dưới (khoe nhiều người dùng), đoạn ≥ 2,8 s",
+  "roi_the": "khung to + 5–8 thẻ aff khác rơi so le từ trên xuống như mưa ảnh (khoe độ lan truyền), đoạn ≥ 2,5 s",
+  "hien_mat": "khung to + 3–4 thẻ aff khác lần lượt bật lên rồi thu mất ở chỗ trống (không che mặt/nhãn), đoạn ≥ 2,8 s",
+  "lat_trang": "lật trang nhanh: cảnh chính + 2–7 cảnh phụ (tổng 3–8) cắt cứng liên tiếp toàn màn, mỗi lát ≥ 0,28 s; hợp chuỗi nhà vườn khen sản phẩm"
+ }
 }

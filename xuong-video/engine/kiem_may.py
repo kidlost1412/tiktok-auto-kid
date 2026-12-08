@@ -18,33 +18,23 @@ W, H = 1080, 1920
 DAO_DIEN, MAY = "dao_dien", "may"
 
 # (id, câu hỏi cho giám khảo, người sửa được, nặng?) — thứ tự = thứ tự ưu tiên khi chọn 3 lỗi nặng nhất
-MUC = [
-    ("hook", "MÓC CÂU: hai khung đầu (hình + chữ mở) khiến người đang lướt dừng lại; hình đầu khớp ý câu mở đang đọc (không lấy cảnh lạc ý hay cảnh tĩnh nhạt); chữ mở gây tò mò, không lặp nguyên câu đọc, không chỉ là tên sản phẩm", DAO_DIEN, True),
-    ("nhan_ro", "NHÃN RÕ: khi lời nhắc tên sản phẩm thì thấy chai/can với nhãn đọc được", DAO_DIEN, True),
-    ("chot_chai", "CHỐT CÓ CHAI: đoạn chốt thấy rõ chai/can sản phẩm", DAO_DIEN, True),
-    ("hinh_hop_loi", "HÌNH HỢP LỜI: hình ở từng câu khớp điều đang nói (đủ phù hợp là được, không khắt khe)", DAO_DIEN, False),
-    ("chot_qua", "CHỐT CÓ QUÀ: video nào cũng chốt bằng quà tặng (thẻ chốt nêu quà) nên đoạn chốt phải thấy gói quà thật, DÙ lời đọc im về quà; chỉ chọn 'không áp dụng' nếu tờ ảnh không cho thấy kho có cảnh quà", "qua", False),
-    ("nut_gio", "NÚT GIỎ HÀNG: đoạn chốt có nút/mũi tên giỏ hàng nhìn thấy được", MAY, False),
-    ("khong_che_nhan", "KHÔNG CHE NHÃN: chữ, phụ đề, sticker, khối chữ không đè lên nhãn chai", MAY, True),
-    ("nguoi_noi", "NGƯỜI THẬT: có cảnh người thật cầm/dùng/nói về sản phẩm (lệch khẩu hình với lời đọc KHÔNG phải lỗi); chọn 'không áp dụng' nếu tờ ảnh không cho thấy kho có cảnh như vậy", DAO_DIEN, False),
-    ("hinh_sach", "HÌNH SẠCH: không tối, mờ, méo, bệt màu/lớp màu phủ, khung chớp", MAY, False),
-    ("khoang_tho", "KHOẢNG THỞ: mỗi lúc một điểm nhấn, không hai khối chữ cùng lúc, có nhịp nghỉ cho mắt", DAO_DIEN, False),
-    ("da_dang_bo_cuc", "BỐ CỤC & CHỐNG TRÙNG: không lặp một kiểu bố cục suốt bài; khung toàn màn không biến tấu thì phải có chữ lớn (không để khung trơn)", DAO_DIEN, False),
-    ("khong_lap", "NHỊP & KHÔNG LẶP: không lặp cảnh na ná nhau, không có cảnh đứng yên quá lâu (~5 s)", DAO_DIEN, False),
-    ("vung_an_toan", "VÙNG AN TOÀN: chữ/nút không nằm sát mép trên, sát đáy hay vùng giao diện TikTok", MAY, False),
-]
+_DY = _gu.hien_tai().duyet      # giám khảo theo gu: gu/_mac_dinh/duyet.json (câu hỏi, nặng, thứ tự ưu tiên)
+_NGUOI_SUA = {"hook": DAO_DIEN, "nhan_ro": DAO_DIEN, "chot_chai": DAO_DIEN, "hinh_hop_loi": DAO_DIEN, "chot_qua": "qua", "nut_gio": MAY,
+              "khong_che_nhan": MAY, "nguoi_noi": DAO_DIEN, "hinh_sach": MAY, "khoang_tho": DAO_DIEN, "da_dang_bo_cuc": DAO_DIEN,
+              "khong_lap": DAO_DIEN, "vung_an_toan": MAY}       # ai sửa được mục này — của máy
+MUC = [(k, m.hoi, _NGUOI_SUA[k], m.nang) for k, m in _DY.muc.items()]
 TEN_NGAN = {"hook": "móc câu", "nhan_ro": "nhãn rõ", "chot_chai": "chốt có chai", "hinh_hop_loi": "hình hợp lời", "chot_qua": "chốt có quà",
             "nut_gio": "nút giỏ hàng", "khong_che_nhan": "không che nhãn", "nguoi_noi": "người nói", "hinh_sach": "hình sạch",
             "khoang_tho": "khoảng thở", "da_dang_bo_cuc": "đa dạng bố cục", "khong_lap": "nhịp/không lặp", "vung_an_toan": "vùng an toàn"}
 TEN_MUC = [m[0] for m in MUC]
 # Kid 23/11: thống kê 313 video Kid đều duyệt đạt — AI đánh trượt oan nhiều nhất ở mục vị trí/độ sạch (code đặt cố định, AI nhìn ảnh đoán),
 # "người thật" chưa trượt lần nào. Nay AI chỉ hỏi 6 mục cần mắt; 4 mục máy tự đo (không bắt lỗi = đạt); 3 mục cảm tính bỏ hẳn.
-AI_HOI = ["hook", "nhan_ro", "chot_chai", "chot_qua", "hinh_hop_loi", "khong_lap"]
+AI_HOI = list(_DY.ai_hoi)
 CHI_MAY = {"nut_gio", "khong_che_nhan", "vung_an_toan", "da_dang_bo_cuc"}
 MUC_NANG = {m[0] for m in MUC if m[3]}
-NGUONG_DAT = 7.0
+NGUONG_DAT = _DY.nguong_dat
 TOI_THIEU_AI = 0.6           # AI phải trả lời ≥ 60% số mục được hỏi, ít hơn = trả lời hỏng
-STATIC_S = 5.0               # một cảnh đứng yên quá chừng này giây
+STATIC_S = _DY.canh_dung_yen_s               # một cảnh đứng yên quá chừng này giây
 CHONG_NHAN = _gu.hien_tai().nhan_mat.kiem_chong_nhan            # chữ phủ ≥ 10% diện tích khung nhãn = che nhãn
 CHONG_NHAN_PHU_DE = _gu.hien_tai().nhan_mat.kiem_chong_nhan_phu_de    # phụ đề chỉ chạm mép dưới nhãn (≤ 25%) vẫn đọc được tên — tờ ảnh 22/11: 11/12 ca 10% là oan hoặc chỉ chạm mép
 CAO_PHU_DE = 150             # dải phụ đề (1–2 dòng) quanh center_y

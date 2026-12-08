@@ -1,0 +1,67 @@
+{
+ "_ghi_chu": "Giám khảo chấm theo gu. Thứ tự mục = thứ tự ưu tiên khi chọn 3 lỗi nặng nhất. Mục nào máy tự đo, ai sửa được là của máy. Ngưỡng tự duyệt (dat_tu) vẫn ở config.json.",
+ "nguong_dat": 7.0,
+ "canh_dung_yen_s": 5.0,
+ "muc": {
+  "hook": {
+   "hoi": "MÓC CÂU: hai khung đầu (hình + chữ mở) khiến người đang lướt dừng lại; hình đầu khớp ý câu mở đang đọc (không lấy cảnh lạc ý hay cảnh tĩnh nhạt); chữ mở gây tò mò, không lặp nguyên câu đọc, không chỉ là tên sản phẩm",
+   "nang": true
+  },
+  "nhan_ro": {
+   "hoi": "NHÃN RÕ: khi lời nhắc tên sản phẩm thì thấy chai/can với nhãn đọc được",
+   "nang": true
+  },
+  "chot_chai": {
+   "hoi": "CHỐT CÓ CHAI: đoạn chốt thấy rõ chai/can sản phẩm",
+   "nang": true
+  },
+  "hinh_hop_loi": {
+   "hoi": "HÌNH HỢP LỜI: hình ở từng câu khớp điều đang nói (đủ phù hợp là được, không khắt khe)",
+   "nang": false
+  },
+  "chot_qua": {
+   "hoi": "CHỐT CÓ QUÀ: video nào cũng chốt bằng quà tặng (thẻ chốt nêu quà) nên đoạn chốt phải thấy gói quà thật, DÙ lời đọc im về quà; chỉ chọn 'không áp dụng' nếu tờ ảnh không cho thấy kho có cảnh quà",
+   "nang": false
+  },
+  "nut_gio": {
+   "hoi": "NÚT GIỎ HÀNG: đoạn chốt có nút/mũi tên giỏ hàng nhìn thấy được",
+   "nang": false
+  },
+  "khong_che_nhan": {
+   "hoi": "KHÔNG CHE NHÃN: chữ, phụ đề, sticker, khối chữ không đè lên nhãn chai",
+   "nang": true
+  },
+  "nguoi_noi": {
+   "hoi": "NGƯỜI THẬT: có cảnh người thật cầm/dùng/nói về sản phẩm (lệch khẩu hình với lời đọc KHÔNG phải lỗi); chọn 'không áp dụng' nếu tờ ảnh không cho thấy kho có cảnh như vậy",
+   "nang": false
+  },
+  "hinh_sach": {
+   "hoi": "HÌNH SẠCH: không tối, mờ, méo, bệt màu/lớp màu phủ, khung chớp",
+   "nang": false
+  },
+  "khoang_tho": {
+   "hoi": "KHOẢNG THỞ: mỗi lúc một điểm nhấn, không hai khối chữ cùng lúc, có nhịp nghỉ cho mắt",
+   "nang": false
+  },
+  "da_dang_bo_cuc": {
+   "hoi": "BỐ CỤC & CHỐNG TRÙNG: không lặp một kiểu bố cục suốt bài; khung toàn màn không biến tấu thì phải có chữ lớn (không để khung trơn)",
+   "nang": false
+  },
+  "khong_lap": {
+   "hoi": "NHỊP & KHÔNG LẶP: không lặp cảnh na ná nhau, không có cảnh đứng yên quá lâu (~5 s)",
+   "nang": false
+  },
+  "vung_an_toan": {
+   "hoi": "VÙNG AN TOÀN: chữ/nút không nằm sát mép trên, sát đáy hay vùng giao diện TikTok",
+   "nang": false
+  }
+ },
+ "ai_hoi": [
+  "hook",
+  "nhan_ro",
+  "chot_chai",
+  "chot_qua",
+  "hinh_hop_loi",
+  "khong_lap"
+ ]
+}

@@ -47,28 +47,7 @@ CHIA_MIN, LUOI_MIN, KIEU_TOI_DA = _LU["chia_toi_thieu_s"], _LU["luoi_toi_thieu_s
 VIEN_TEN = _K["vien_mau"]
 _CR, _NM, _NAY = _K["chong_reup"], _K["nen_mo"], _K["nay_vao"]
 MAT_O = _K["mat_trong_o"]              # tâm mặt nằm ở chừng này chiều cao ô
-MO_TA = {   # kiểu → (mô tả 1 dòng cho đạo diễn, số cảnh phụ cần)
-    "day": ("toàn màn nguyên cảnh; quá 2,8 s máy tự đổi khung giữa đoạn (phóng cắt) chứ không đổi kiểu", 0),
-    "day_zoom": ("phóng cắt 1 vùng của cảnh, toàn màn, đổi hẳn khung gốc", 0),
-    "pip_troi": ("cảnh chính toàn màn + 1 ô cảnh phụ lớn bật vào giữa phía trên (tránh khi cảnh chính là chai cận)", 1),
-    "pip_giua": ("cảnh chính toàn màn + 1 ô phụ ngang lớn giữa phía trên (tránh khi cảnh chính là chai cận)", 1),
-    "khung_mo": ("cảnh thu vào khung bo góc lớn, viền trắng, trên nền mờ của chính nó", 0),
-    "khung_nho": ("khung bo góc gần kín màn trên nền mờ", 0),
-    "chia_doi": ("2 ô trên/dưới cùng vào một lúc (chính + 1 phụ), hợp so sánh trước/sau", 1),
-    "chia_ngang": ("2 cột cạnh nhau cùng vào một lúc (chính + 1 phụ), hợp hai người cùng cầm chai", 1),
-    "luoi_4": ("lưới 2×2 cùng vào một lúc (chính + 3 phụ), rất hiếm, chỉ 1 lần/video, đoạn ≥ 2,2 s", 3),
-    "chia_3": ("1 ô to ở trên + 2 ô nhỏ cạnh nhau ở dưới, cùng vào một lúc (chính + 2 phụ), hợp nhiều nhà vườn cùng nói về sản phẩm", 2),
-    "ba_doc": ("3 dải dọc cạnh nhau cùng vào một lúc (chính + 2 phụ), hợp 3 người đứng cầm chai", 2),
-    "khung_hien": ("giữ 1 khung to (hợp aff cầm chai) 3–5 s, trong lúc đó 2 thẻ cảnh phụ nghiêng bật vào lần lượt hai bên (ưu tiên aff/người khác), đoạn ≥ 2,8 s", 2),
-    "khung_chay": ("khung giữa (aff) + 2 cột cảnh aff/tư liệu khác nhau trôi dọc ngược chiều hai bên, đoạn ≥ 2,5 s", 3),
-    "chay_mot": ("khung chính rộng bên trái + 1 cột cảnh aff/tư liệu khác nhau trôi dọc bên phải, đoạn ≥ 2,5 s", 3),
-    "chay_ngang": ("khung chính giữa + 2 thanh ô vuông cảnh aff khác nhau trôi ngang trên/dưới, đoạn ≥ 2,5 s", 3),
-    "xoay_quanh": ("khung giữa (aff/người) + 5–8 thẻ aff khác quay vòng quanh khung (băng chuyền / nghiêng / vòng tròn, chiều và tốc độ máy đổi mỗi lần), đoạn ≥ 2,5 s", 5),
-    "chong_the": ("khung to + 4–6 thẻ aff khác bay vào từ hai bên chồng lên nhau như xấp ảnh ở nửa dưới (khoe nhiều người dùng), đoạn ≥ 2,8 s", 4),
-    "roi_the": ("khung to + 5–8 thẻ aff khác rơi so le từ trên xuống như mưa ảnh (khoe độ lan truyền), đoạn ≥ 2,5 s", 5),
-    "hien_mat": ("khung to + 3–4 thẻ aff khác lần lượt bật lên rồi thu mất ở chỗ trống (không che mặt/nhãn), đoạn ≥ 2,8 s", 3),
-    "lat_trang": ("lật trang nhanh: cảnh chính + 2–7 cảnh phụ (tổng 3–8) cắt cứng liên tiếp toàn màn, mỗi lát ≥ 0,28 s; hợp chuỗi nhà vườn khen sản phẩm", 2),
-}
+MO_TA = {k: (m, SO_PHU[k]) for k, m in _K["mo_ta_cho_dao_dien"].items()}   # kiểu → (mô tả 1 dòng cho đạo diễn, số cảnh phụ cần)
 
 
 def mo_ta_bo_cuc():
