@@ -1055,7 +1055,7 @@ def segs_tu_bang(edl, sents, total, shots):
             L = c.get("bo_cuc") if not may else "day_zoom"
             if L in ("pip_troi", "pip_giua") and la_chai(sh):
                 L = "khung_mo"; sua.append(f"câu {k}: ô trời trên cảnh chai → khung")
-            if L == "luoi_4" and (dur < 2.2 or any(sg.get("bo_cuc") == "luoi_4" for sg in segs)):
+            if L == "luoi_4" and (dur < BC.LUOI_MIN or any(sg.get("bo_cuc") == "luoi_4" for sg in segs)):
                 L = "chia_doi"
             phu = []
             for pid in c.get("phu") or []:

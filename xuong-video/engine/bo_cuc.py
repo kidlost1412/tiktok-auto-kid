@@ -6,78 +6,47 @@ Kiểu (theo video mẫu TC01-V15 Kid gửi):
   chia_doi  2 ô trên/dưới, ô 2 hiện sau
   luoi_4    lưới 2×2, 4 ô hiện lần lượt
 Trả về đoạn filter FFmpeg cho từng đoạn cảnh + mốc ô xuất hiện (để gắn SFX)."""
+import copy
 from pathlib import Path
 
-W, H, FPS = 1080, 1920, 30
-DAI_DAY = 3.6   # toàn màn nguyên khung dài hơn → đổi khung giữa đoạn (chống reup). Kid 01/12: 2,8 → 3,6 cho cảnh đứng lâu hơn
-B = 8          # viền trắng
-R = 30         # bo góc
-MASK_DIR = Path(__file__).resolve().parent / "_mask"
+import gu as _gu
 
-RECTS = {   # (x, y, w, h) — w,h là phần hình bên trong viền
-    "khung_mo":   [(32, 140, 1016, 1560)],    # Kid 01/12: khung đứng 1 mình to gần kín màn (cũ 968×1430)
-    "khung_nho":  [(48, 170, 984, 1500)],     # cũ 760×1140 — quá nhỏ
-    "chia_doi":   [(32, 170, 1000, 740), (32, 946, 1000, 740)],
-    "chia_ngang": [(24, 330, 508, 1080), (548, 330, 508, 1080)],
-    "luoi_4":     [(36, 170, 490, 720), (554, 170, 490, 720), (36, 924, 490, 720), (554, 924, 490, 720)],
-    "pip_trai":   [(165, 220, 750, 600)],   # Kid 10/11: ô chèn phải ở GIỮA, đủ to (không ô nhỏ ở góc)
-    "pip_phai":   [(165, 220, 750, 600)],
-    "pip_giua":   [(130, 250, 820, 560)],
-    # kiểu mới (vùng an toàn TikTok: viền ngoài nằm trong y 228–1576, lề ngang ≥ 32; chừa cột nút bên phải ở phần trên)
-    "chia_3":     [(40, 236, 1000, 700), (40, 968, 484, 600), (556, 968, 484, 600)],      # 1 ô to trên + 2 ô dưới
-    "ba_doc":     [(38, 290, 316, 1240), (382, 290, 316, 1240), (726, 290, 316, 1240)],   # 3 dải dọc
-    # Kid 24/11: "giữ 1 khung 3–5 s mà trong đó các khung aff khác hiện lên" — khung to + 2 thẻ nghiêng bật vào lần lượt hai bên (dưới tầm mặt)
-    "khung_hien": [(56, 180, 968, 1430), (36, 790, 340, 604), (684, 730, 340, 604)],
-    # Kid 24/11: "1 aff lớn 1 khung, có các khung video chạy xung quanh" — khung giữa + 2 cột cảnh phụ trôi dọc ngược chiều (cột dựng riêng ở loc)
-    "khung_chay": [(252, 330, 568, 1180)],
-    "chay_mot":   [(40, 300, 740, 1250)],      # 1 cột trôi bên phải, khung chính rộng hơn
-    "chay_ngang": [(90, 470, 900, 950)],       # 2 thanh ô vuông trôi ngang trên/dưới
-    # Kid 24/11 lần 2: "các video xoay tròn quanh người", "hiện rồi mất"
-    "xoay_quanh": [(230, 380, 620, 1100)],     # khung giữa + thẻ aff quay vòng như băng chuyền quanh khung (sau khung thì nhỏ, trước khung thì to)
-    "hien_mat":   [(56, 180, 968, 1430)],      # khung to + thẻ aff bật lên rồi thu mất, lần lượt từng thẻ
-    "chong_the":  [(56, 180, 968, 1430)],      # thẻ aff bay vào từ hai bên, chồng lên nhau như xấp ảnh ở nửa dưới
-    "roi_the":    [(56, 180, 968, 1430)],      # thẻ aff rơi từ trên xuống so le như mưa ảnh
-}
-APPEAR = {"khung_mo": [0.0], "khung_nho": [0.0], "chia_doi": [0.0, 0.0], "chia_ngang": [0.0, 0.0], "luoi_4": [0.0, 0.0, 0.0, 0.0],
-          "pip_trai": [0.25], "pip_phai": [0.25], "pip_giua": [0.25], "chia_3": [0.0] * 3, "ba_doc": [0.0] * 3,
-          "khung_hien": [0.0, 0.3, 0.6], "khung_chay": [0.0], "chay_mot": [0.0], "chay_ngang": [0.0],
-          "xoay_quanh": [0.0], "hien_mat": [0.0], "chong_the": [0.0], "roi_the": [0.0]}
+W, H, FPS = 1080, 1920, 30
+MASK_DIR = Path(__file__).resolve().parent / "_mask"
+# Gu khung (gu/_mac_dinh/khung.json, lịch sử từng số ghi ở git trước 08/12): hình học ô, lúc hiện, thẻ/dải trôi, trọng số, trần/sàn, chống reup.
+_K = copy.deepcopy(_gu.hien_tai().khung)
+_N = _gu.hien_tai().nhan_mat
+DAI_DAY = _K["chong_reup"]["dai_day_s"]      # toàn màn nguyên khung dài hơn → đổi khung giữa đoạn (chống reup)
+B, R = _K["vien_px"], _K["bo_goc_px"]         # viền, bo góc
+RECTS = {k: [tuple(r) for r in v] for k, v in _K["o"].items()}    # (x, y, w, h) — w,h là phần hình bên trong viền
+APPEAR = _K["hien_s"]
 TI_LE_HIEN = {"khung_hien"}        # APPEAR của kiểu này là PHẦN của độ dài đoạn (0,3 → ở 30% đoạn), không phải giây
-NGHIENG = {"khung_hien": [0.0, 0.06, -0.05]}      # góc nghiêng (radian) từng ô
-# Kiểu "khung + dải cảnh trôi" (Kid 24/11: mỗi video khác nhau — dọc 2 cột / dọc 1 cột / ngang 2 thanh; cảnh trong dải KHÔNG trùng nhau, ưu tiên aff cầm hàng)
-# ô (rộng, cao); dải: (trục, vị trí cố định, hướng ±1); khe giữa ô; tốc độ trôi px/s
-CHAY = {"khung_chay": {"o": (200, 500), "dai": [("doc", 28, -1), ("doc", 1080 - 28 - 216, 1)]},
-        "chay_mot":   {"o": (230, 520), "dai": [("doc", 1080 - 24 - 246, -1)]},
-        "chay_ngang": {"o": (240, 240), "dai": [("ngang", 170, -1), ("ngang", 1450, 1)]}}
-KHE_CHAY, TOC_CHAY = 18, 75       # Kid 24/11: dải trôi nhanh hơn để khoe nhiều cảnh hơn (40 → 75 px/s)
-# Kiểu "thẻ động" quanh khung chính: kích thước thẻ, số thẻ tối đa
-# Kid 24/11: thẻ xoay 5–10 cảnh (ít nhất 5), xoay nhanh hơn, nhiều kiểu quỹ đạo
-# Kid 24/11 tối: thẻ cắt 3:4 làm mất đầu người → mọi thẻ dọc 9:16 = lấy trọn khung cảnh gốc
-THE = {"xoay_quanh": {"o": (220, 392), "toi_da": 8}, "hien_mat": {"o": (340, 604), "toi_da": 4},
-       "chong_the": {"o": (330, 586), "toi_da": 6}, "roi_the": {"o": (240, 426), "toi_da": 8}}
+NGHIENG = _K["nghieng"]            # góc nghiêng (radian) từng ô
+# "khung + dải cảnh trôi": ô (rộng, cao); dải: (trục, vị trí cố định, hướng ±1); khe giữa ô; tốc độ trôi px/s
+CHAY = {k: {"o": tuple(v["o"]), "dai": [tuple(d) for d in v["dai"]]} for k, v in _K["dai_chay"].items()}
+KHE_CHAY, TOC_CHAY = _K["khe_chay_px"], _K["toc_chay_px_s"]
+THE = {k: {"o": tuple(v["o"]), "toi_da": v["toi_da"]} for k, v in _K["the"].items()}     # thẻ động quanh khung chính
 # quỹ đạo: x = 540 + px·sin(a), y = cy + py·sin(a) + pz·cos(a); sau=True: cos<0 là vòng sau (nhỏ, khuất sau khung)
-QUY_DAO = {"bang_chuyen": dict(px=440, py=0, pz=240, cy=1150, sau=True), "nghieng": dict(px=430, py=280, pz=170, cy=960, sau=True),
-           "vong_tron": dict(px=450, py=0, pz=720, cy=930, sau=False), "elip_duoi": dict(px=470, py=0, pz=190, cy=1320, sau=True)}
-VONG_XOAY = (6.5, 9.0)   # giây/vòng; Kid 24/11 tối: 2,8–4 s quá nhanh, không kịp nhìn
+QUY_DAO = _K["quy_dao"]
+VONG_XOAY = tuple(_K["vong_xoay_s"])   # giây/vòng
 # Mọi ô của một kiểu nhiều ô vào CÙNG LÚC từ khung đầu của đoạn (không nền mờ trống). Chỉ ô trời (pip) hiện sau để nổi trên cảnh chính.
-SO_PHU = {"day": 0, "day_zoom": 0, "khung_mo": 0, "khung_nho": 0, "pip_troi": 1, "pip_giua": 1, "chia_doi": 1, "chia_ngang": 1, "luoi_4": 3,
-          "chia_3": 2, "ba_doc": 2, "lat_trang": 2, "khung_hien": 2, "khung_chay": 3, "chay_mot": 3, "chay_ngang": 3,
-          "xoay_quanh": 5, "hien_mat": 3, "chong_the": 4, "roi_the": 5}
-TOI_DA_PHU = {"lat_trang": 7, "khung_chay": 12, "chay_mot": 6, "chay_ngang": 12, "hien_mat": 4, "xoay_quanh": 8, "chong_the": 6, "roi_the": 8}       # lat_trang: cảnh chính + 2–7 cảnh phụ (tổng 3–8 cảnh); SO_PHU là mức TỐI THIỂU
-LAT_MIN = 0.28                      # lát lật trang ngắn nhất (giây)
-# Kid 10/11: "không hẳn phải 4 khung, 1 khung 2 khung cũng được, đa dạng để tránh trùng" → lưới 4 chỉ là kiểu hiếm
-TRONG_SO = {"day": 0.26, "day_zoom": 0.12, "pip_troi": 0.15, "pip_giua": 0.08, "khung_mo": 0.13, "khung_nho": 0.08,
-            "chia_doi": 0.09, "chia_ngang": 0.07, "luoi_4": 0.04}
+SO_PHU = _K["so_phu"]
+TOI_DA_PHU = _K["toi_da_phu"]          # SO_PHU là mức TỐI THIỂU
+LAT_MIN = _K["lat_min_s"]              # lát lật trang ngắn nhất (giây)
+TRONG_SO = _K["trong_so"]
 MAY_CHON = frozenset(TRONG_SO)                            # kiểu MÁY được tự chọn khi đạo diễn không chọn (kiểu mới chỉ do đạo diễn chọn)
 NEN_RO = {"day", "day_zoom", "pip_troi", "pip_giua"}      # kiểu giữ cảnh chính toàn màn làm nền
 HOP_MO = {"khung_mo", "khung_nho", "chia_doi", "chia_ngang", "luoi_4", "chia_3", "ba_doc", "khung_hien", "khung_chay", "chay_mot", "chay_ngang",
           "xoay_quanh", "hien_mat", "chong_the", "roi_the"}   # "khung trên nền mờ" = kiểu có RECTS mà KHÔNG thuộc NEN_RO (build boxblur ở loc())
 TOAN = ("day", "day_zoom")                                # toàn màn thuần (không ô chèn)
 NHIEU_O = {"chia_doi", "chia_ngang", "luoi_4", "chia_3", "ba_doc"}   # kiểu nhiều ô: mọi ô hiện cùng lúc, 1 "pop" cho cả kiểu
-GAN_NHAT = {"chong_the": "hien_mat", "roi_the": "hien_mat", "xoay_quanh": "khung_hien", "hien_mat": "khung_hien", "khung_chay": "khung_hien", "chay_mot": "khung_hien", "chay_ngang": "khung_hien", "khung_hien": "khung_mo", "luoi_4": "chia_3", "chia_3": "chia_doi", "ba_doc": "chia_ngang", "chia_doi": "khung_mo", "chia_ngang": "khung_mo",
-            "pip_troi": "khung_mo", "pip_giua": "khung_mo", "lat_trang": "day_zoom"}   # thiếu cảnh phụ → kiểu gần nhất cần ít phụ hơn
-TRAN_HOP_MO, SAN_TOAN, TOI_DA_LIEN = 0.45, 0.35, 2        # ≤45% đoạn khung-trên-nền-mờ, ≥35% toàn màn thuần, ≤2 đoạn liền cùng kiểu
-VIEN_TEN = {"trang": "white", "vang": "0xFFD400", "xanh": "0x2E9E44"}
+GAN_NHAT = _K["gan_nhat"]              # thiếu cảnh phụ → kiểu gần nhất cần ít phụ hơn
+_LU = _K["luat"]
+TRAN_HOP_MO, SAN_TOAN, TOI_DA_LIEN = _LU["tran_hop_mo"], _LU["san_toan"], 2        # ≤ trần khung-trên-nền-mờ, ≥ sàn toàn màn thuần
+CHIA_MIN, LUOI_MIN, KIEU_TOI_DA = _LU["chia_toi_thieu_s"], _LU["luoi_toi_thieu_s"], _LU["kieu_toi_da_lan"]
+VIEN_TEN = _K["vien_mau"]
+_CR, _NM, _NAY = _K["chong_reup"], _K["nen_mo"], _K["nay_vao"]
+MAT_O = _K["mat_trong_o"]              # tâm mặt nằm ở chừng này chiều cao ô
 MO_TA = {   # kiểu → (mô tả 1 dòng cho đạo diễn, số cảnh phụ cần)
     "day": ("toàn màn nguyên cảnh; quá 2,8 s máy tự đổi khung giữa đoạn (phóng cắt) chứ không đổi kiểu", 0),
     "day_zoom": ("phóng cắt 1 vùng của cảnh, toàn màn, đổi hẳn khung gốc", 0),
@@ -111,7 +80,7 @@ def so_phu_toi_da(L):
     return TOI_DA_PHU.get(L, SO_PHU.get(L, 0))
 
 
-def punch_an_toan(p, ax, ay, nhan, le=0.06):
+def punch_an_toan(p, ax, ay, nhan, le=_N.punch_le_nhan):
     """Phóng cắt p (0.04–0.10) quanh điểm neo (ax, ay ∈ 0–1) mà KHÔNG đẩy khung nhãn chai (nhan = [x0,y0,x1,y1] 0–1) ra ngoài (chừa lề `le`).
     Không có cách nào vừa → giảm p dần, cuối cùng bỏ punch. → (p, ax, ay)."""
     try:
@@ -132,12 +101,12 @@ def tuy_chon(rng, shot=None, vien="white"):
     o = {"side": rng.choice(["trai", "phai"]),
          "vien": VIEN_TEN.get(str(vien), vien or "white"),   # MỘT kiểu viền cho cả video (lấy từ plan), không ngẫu nhiên mỗi đoạn
          "ox": round(rng.uniform(0.15, 0.85), 2), "oy": round(rng.uniform(0.2, 0.7), 2), "z": rng.choice([1.25, 1.35, 1.45])}
-    p, ax, ay = punch_an_toan(round(rng.uniform(0.04, 0.10), 3), round(rng.uniform(0, 1), 3), round(rng.uniform(0, 1), 3),
+    p, ax, ay = punch_an_toan(round(rng.uniform(*_CR["punch"]), 3), round(rng.uniform(0, 1), 3), round(rng.uniform(0, 1), 3),
                               ((shot or {}).get("soat") or {}).get("nhan"))
     if (shot or {}).get("nhan_can_hop") and not ((shot or {}).get("soat") or {}).get("nhan"):
         p = 0.0                                           # kho kiểu 3: có chai SP mà chưa định vị nhãn → không phóng, khỏi cắt mất nhãn
-    o.update(punch=p, ax=ax, ay=ay, toc_do=rng.choice([0.92, 0.96, 1.0, 1.04, 1.08]), hue=rng.choice([-2, -1, 0, 1, 2]),
-             tp=round(rng.uniform(0.98, 1.03), 3), huong=rng.choice([-1, 1]), truc=rng.choice(["x", "y"]))
+    o.update(punch=p, ax=ax, ay=ay, toc_do=rng.choice(_CR["toc_do"]), hue=rng.choice(_CR["hue"]),
+             tp=round(rng.uniform(*_CR["tuong_phan"]), 3), huong=rng.choice([-1, 1]), truc=rng.choice(["x", "y"]))
     return o
 
 
@@ -169,7 +138,7 @@ def nhan_hieu_dung(L, opt, nhan):
 
 def dat_doi_khung(opt, nhan=None):
     """Đoạn "day" quá 2,8 s: nửa sau đổi khung (cắt cứng, phóng thêm 8–12% neo đối diện, không cắt mất nhãn) thay vì đổi sang kiểu khác."""
-    p, ax, ay = punch_an_toan(0.11, 1 - float(opt.get("ax", 0.5)), 1 - float(opt.get("ay", 0.5)), nhan) if nhan else (0.11, 1 - float(opt.get("ax", 0.5)), 1 - float(opt.get("ay", 0.5)))
+    p, ax, ay = punch_an_toan(_CR["doi_khung_phong"], 1 - float(opt.get("ax", 0.5)), 1 - float(opt.get("ay", 0.5)), nhan) if nhan else (_CR["doi_khung_phong"], 1 - float(opt.get("ax", 0.5)), 1 - float(opt.get("ay", 0.5)))
     if p <= 0:
         p, ax, ay = 0.05, 0.5, 0.5
     opt.update(doi_khung=True, p2=p, ax2=ax, ay2=ay)
@@ -219,7 +188,7 @@ def canh_o_hep(L, shot, phu):
 def mask(w, h):
     """Mặt nạ bo góc (gồm cả viền) — tạo 1 lần, lưu lại."""
     MASK_DIR.mkdir(exist_ok=True)
-    f = MASK_DIR / f"m{w}x{h}.png"
+    f = MASK_DIR / (f"m{w}x{h}.png" if (B, R) == (8, 30) else f"m{w}x{h}_b{B}r{R}.png")
     if not f.exists():
         from PIL import Image, ImageDraw
         im = Image.new("L", (w + 2 * B, h + 2 * B), 0)
@@ -236,14 +205,14 @@ def chon_bo_cuc(segs, rng, nhip="vua"):
         d = sg["dur"]
         opts = dict(TRONG_SO)
         if nhip == "nhanh":
-            opts["day"] += 0.08
+            opts["day"] += _LU["nhip_nhanh_them_day"]
         if d > DAI_DAY:
             opts.pop("day")
-        if d < 1.5:
+        if d < CHIA_MIN:
             opts.pop("chia_doi", None); opts.pop("chia_ngang", None)
         if la_chai(sg["shot"]):   # cảnh chai cận: ô trên trời sẽ che nắp/logo
             opts.pop("pip_troi", None); opts.pop("pip_giua", None)
-        if d < 2.2 or k == 0:
+        if d < LUOI_MIN or k == 0:
             opts.pop("luoi_4", None)
         for kk in NHIEU_O:        # mỗi kiểu nhiều ô tối đa 1 lần/video
             if dem.get(kk):
@@ -252,7 +221,7 @@ def chon_bo_cuc(segs, rng, nhip="vua"):
             for kk in [x for x in opts if x in O_HEP and x not in NEN_RO and x not in O_CAO]:
                 opts.pop(kk)
         for kk in list(opts):
-            if (kk == prev and kk != "day") or dem.get(kk, 0) >= 3:
+            if (kk == prev and kk != "day") or dem.get(kk, 0) >= KIEU_TOI_DA:
                 opts.pop(kk)
         if k == len(segs) - 1:   # đoạn chốt có bảng quà/nút giỏ hàng → bố cục gọn để chữ chốt dễ đọc
             opts = {kk: v for kk, v in opts.items() if kk in ("day", "day_zoom", "khung_mo")} or {"day_zoom": 1}
@@ -321,17 +290,17 @@ def ep_bo_cuc(segs, layouts, rng, lay_phu=None, khung=None, kho_canh=None, used=
     return L, ghi
 
 
-O_KHUNG_LOI = 2     # khung "chữ theo lời" (Kid 23/11): hình toàn màn + chữ to là chính; chia ô / khung nền mờ chỉ 1–2 lần mỗi video
+O_KHUNG_LOI = _K["chu_theo_loi_o_toi_da"]     # khung "chữ theo lời" (Kid 23/11): hình toàn màn + chữ to là chính; chia ô / khung nền mờ chỉ 1–2 lần mỗi video
 
 
 # Kid 24/11: mỗi kiểu ≤ 1 lần/video, tính riêng ngoài O_KHUNG_LOI; KHÔNG video nào cũng có — mỗi video khác một chút (xác suất + kiểu dải ngẫu nhiên)
 # Kid 24/11 lần 2: "các kiểu edit đó anh muốn claude nó quyết, đa dạng mới mẻ liên tục" → ĐẠO DIỄN chọn kiểu đặc biệt (giữ nguyên, ngoài trần O_KHUNG_LOI);
 # đạo diễn không chọn kiểu nào → máy bốc 1 kiểu (xác suất P_MAY_DAC_BIET), tránh kiểu các video gần đây đã dùng (kieu_gan).
-DAC_BIET = {"khung_hien": 2.8, "khung_chay": 2.5, "chay_mot": 2.5, "chay_ngang": 2.5, "xoay_quanh": 2.5, "hien_mat": 2.8, "chong_the": 2.8, "roi_the": 2.5}   # kiểu → đoạn tối thiểu (giây)
-TOI_DA_DAC_BIET = 2
+DAC_BIET = _K["dac_biet"]["toi_thieu_s"]   # kiểu → đoạn tối thiểu (giây)
+TOI_DA_DAC_BIET = _K["dac_biet"]["toi_da"]
 THE_DE = {"khung_hien", "hien_mat", "xoay_quanh", "chong_the", "roi_the"}   # kiểu đặt thẻ ĐÈ lên khung chính
-NHAN_TO = 0.30             # nhãn chai > 30% khung → thẻ đè không né được (giám khảo 24/11: "ô chèn che nhãn can" 2 lần)
-P_MAY_DAC_BIET = 0.75
+NHAN_TO = _N.nhan_to_doi_dai             # nhãn chai > 30% khung → thẻ đè không né được (giám khảo 24/11: "ô chèn che nhãn can" 2 lần)
+P_MAY_DAC_BIET = _K["dac_biet"]["p_may"]
 KIEU_CHAY = ("khung_chay", "chay_mot", "chay_ngang")
 _DA_DUNG = []            # kiểu đặc biệt đã dùng trong tiến trình này (2 video cùng lô chưa kịp ghi sổ)
 
@@ -466,7 +435,7 @@ def _khung_loi(segs, L, ghi, lay_phu=None, rng=None, kho_canh=None, used=None, m
             L[i] = "khung_mo"; ghi.append(f"đoạn {i}: aff đứng 1 mình > {AFF_DON} s → khung to nền mờ")
 
 
-AFF_DON, TUA_AFF = 2.0, 1.35
+AFF_DON, TUA_AFF = _CR["aff_don_s"], _CR["tua_aff"]
 DON_O = {"day", "day_zoom", "khung_mo", "khung_nho"}
 
 
@@ -481,7 +450,7 @@ def _aff_don(segs, L, lay_phu, ghi):
     for i, sg in enumerate(segs):
         if L[i] not in DON_O or float(sg["dur"]) <= AFF_DON or not _aff(sg["shot"]):
             continue
-        if i < len(segs) - 1 and "chia_ngang" not in L and float(sg["dur"]) >= 1.5 and lay_phu:
+        if i < len(segs) - 1 and "chia_ngang" not in L and float(sg["dur"]) >= CHIA_MIN and lay_phu:
             ban = None
             for _ in range(4):
                 moi = list(lay_phu(sg, 1))[:1]
@@ -520,13 +489,13 @@ def _ep_bo_cuc(segs, layouts, rng, lay_phu=None):
             return False
         if K == "day" and dur(i) > DAI_DAY:
             return False
-        if K == "luoi_4" and dur(i) < 2.2:
+        if K == "luoi_4" and dur(i) < LUOI_MIN:
             return False
         if K in NHIEU_O and any(cur[j] == K for j in range(n) if j != i):
             return False
         if K in O_HEP and K not in NEN_RO and not vua_o_hep(sh(i), K):
             return False
-        return not (K in ("chia_doi", "chia_ngang") and dur(i) < 1.5)
+        return not (K in ("chia_doi", "chia_ngang") and dur(i) < CHIA_MIN)
 
     def them_phu(i, K):               # đủ ô phụ cho K? (lấy thêm qua lay_phu nếu thiếu)
         need = SO_PHU[K] - len(segs[i].get("phu_shots", []))
@@ -548,9 +517,9 @@ def _ep_bo_cuc(segs, layouts, rng, lay_phu=None):
             return "khung_mo"
         if K == "day" and dur(i) > DAI_DAY:
             return "day_zoom"
-        if K == "luoi_4" and (dur(i) < 2.2 or "luoi_4" in L[:i]):
-            return "chia_doi" if dur(i) >= 1.5 else "khung_mo"
-        if K in ("chia_doi", "chia_ngang") and dur(i) < 1.5:
+        if K == "luoi_4" and (dur(i) < LUOI_MIN or "luoi_4" in L[:i]):
+            return "chia_doi" if dur(i) >= CHIA_MIN else "khung_mo"
+        if K in ("chia_doi", "chia_ngang") and dur(i) < CHIA_MIN:
             return "khung_mo"
         if SO_PHU[K] and not them_phu(i, K):
             return "khung_mo" if chai(i) else "day_zoom"
@@ -574,7 +543,7 @@ def _ep_bo_cuc(segs, layouts, rng, lay_phu=None):
         lien = sum(1 for i in range(2, n) if c[i] == c[i - 1] == c[i - 2])
         return (10 * (max(0, mo - han_mo) + max(0, san_toan - toan)) + 8 * lien + 4 * max(0, nho - (n - toan))
                 + (1 if n >= 4 and not co_chia(c) and co_chia_duoc else 0) + (1 if n >= 4 and not any(k in ("pip_troi", "pip_giua") for k in c) and pip_duoc else 0))
-    co_chia_duoc = any(0 < i < n - 1 and dur(i) >= 1.5 for i in tu_do)
+    co_chia_duoc = any(0 < i < n - 1 and dur(i) >= CHIA_MIN for i in tu_do)
     pip_duoc = any(not chai(i) for i in tu_do)
     for _ in range(40):               # tìm cục bộ (chỉ đoạn máy tự gán): mỗi vòng đổi 1 đoạn nếu giảm được chi phí
         c0 = gia(L); tot = []
@@ -662,7 +631,7 @@ def _troi(w, h, d, opt, k, chai, ay=0.5, truc=None, cx=None, bien=None, fy=None)
     fx = f"(0.5+{dr * a:.2f}*(2*t/{d:.3f}-1))"
     if cx is not None:            # dải hẹp: giữ tâm ngang tại cx (0–1 trong cảnh, vd. mặt người hoặc giữa khung chai), chỉ trôi rất nhẹ
         b = 0.1 if bien is None else bien
-        y = f"clip(ih*{fy:.3f}-{h}*0.38,0,ih-{h})" if fy is not None else f"(ih-{h})*{ay}"
+        y = f"clip(ih*{fy:.3f}-{h}*{MAT_O},0,ih-{h})" if fy is not None else f"(ih-{h})*{ay}"
         return (f"scale={int(w * zs) // 2 * 2}:{int(h * zs) // 2 * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h}:"
                 f"x='clip(iw*{cx:.3f}-{w}/2+(iw-{w})*{dr * b:.2f}*(2*t/{d:.3f}-1),0,iw-{w})':y='{y}'")
     truc = truc or opt.get("truc", "x")        # ay: neo dọc khi chỉ trôi ngang (ô nhiều người: lấy phần trên để không cắt đầu)
@@ -677,7 +646,7 @@ def lat_trang_chia(d, so_clip):
     return n, sl, [round(sl * k, 3) for k in range(1, n)]
 
 
-LAT_PUNCH = [(0.04, 0.5, 0.5), (0.09, 0.2, 0.3), (0.06, 0.8, 0.3), (0.11, 0.3, 0.75), (0.05, 0.7, 0.7), (0.10, 0.5, 0.15), (0.07, 0.1, 0.5), (0.12, 0.9, 0.5)]
+LAT_PUNCH = [tuple(p) for p in _K["lat_punch"]]
 
 
 def _lat_trang(i, d, main_idx, phu_idx, grade, opt, shot, phu_shots):
@@ -733,8 +702,8 @@ def loc(i, L, d, main_idx, phu_idx, mask_idx, grade, motion, opt, shot, phu_shot
         fc += srcs
     else:
         fc.append(f"[{main_idx}:v]{_pre(shot)}{cham}{base},{tail},split=2[m{i}a][m{i}b]")
-        fc.append(f"[m{i}a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},{grade},boxblur=28:2,"
-                  f"eq=brightness=-0.12:saturation=0.85[b{i}]")
+        fc.append(f"[m{i}a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},{grade},boxblur={_NM['boxblur']}:2,"
+                  f"eq=brightness={_NM['sang']}:saturation={_NM['bao_hoa']}[b{i}]")
         fc.append(f"[m{i}b]null[s{i}_0]")
         for k, pi in enumerate(phu_idx):
             fc.append(f"[{pi}:v]{_pre(phu_shots[k])}{base},{tail}[s{i}_{k+1}]")
@@ -771,8 +740,8 @@ def loc(i, L, d, main_idx, phu_idx, mask_idx, grade, motion, opt, shot, phu_shot
         cx0, cy0 = x - B + (w + 2 * B) / 2, y - B + (h + 2 * B) / 2                    # tâm ô cố định, ô xoay/nảy quanh tâm
         fc.append(f"[p{i}_{k}][mk{i}_{k}]alphamerge{xoay}[q{i}_{k}]")
         if ta > 0:      # ô phụ hiện bằng "nảy to dần" 0,16 s, luôn đục (không alpha mờ → hết bóng ma), và chỉ sau khi chuyển cảnh xong
-            e = f"min(1,max(0,(t-{ta})/0.16))"
-            fc.append(f"[q{i}_{k}]scale=w='trunc({pw}*(0.84+0.16*{e})/2)*2':h='trunc({ph}*(0.84+0.16*{e})/2)*2':eval=frame[r{i}_{k}]")
+            e = f"min(1,max(0,(t-{ta})/{_NAY['s']}))"
+            fc.append(f"[q{i}_{k}]scale=w='trunc({pw}*({_NAY['tu']}+{round(1 - _NAY['tu'], 6)}*{e})/2)*2':h='trunc({ph}*({_NAY['tu']}+{round(1 - _NAY['tu'], 6)}*{e})/2)*2':eval=frame[r{i}_{k}]")
             fc.append(f"[{cur}][r{i}_{k}]overlay=x='{cx0}-w/2':y='{cy0}-h/2':eval=frame:enable='gte(t,{ta})'[{nxt}]")
             times.append(ta)
         else:
@@ -789,7 +758,7 @@ def loc(i, L, d, main_idx, phu_idx, mask_idx, grade, motion, opt, shot, phu_shot
     return fc, times
 
 
-CHO_THE = [(36, 790), (684, 730), (36, 240), (684, 260)]     # khung_hien: chỗ đặt thẻ 340×604 (dưới trái, dưới phải, trên trái, trên phải)
+CHO_THE = [tuple(c) for c in _K["cho_the"]]     # khung_hien: chỗ đặt thẻ 340×604 (dưới trái, dưới phải, trên trái, trên phải)
 
 
 def o_hien(shot):

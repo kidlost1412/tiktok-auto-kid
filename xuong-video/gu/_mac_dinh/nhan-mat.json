@@ -1,0 +1,25 @@
+{
+ "_ghi_chu": "Nhãn sản phẩm và mặt người: né hay đè, ngưỡng. Khi đã né thì máy né cho đúng.",
+ "punch_le_nhan": 0.06,
+ "nhan_to_doi_dai": 0.3,
+ "chu_vi_tri": [
+  250,
+  1060,
+  860,
+  560
+ ],
+ "chu_uu_tien_quen": 0.04,
+ "mui_ten_vi_tri": [
+  1250,
+  1130,
+  1010,
+  890,
+  770,
+  650
+ ],
+ "mui_ten_chong_ok": 0.08,
+ "mui_ten_chong_bo": 0.3,
+ "kiem_chong_nhan": 0.1,
+ "kiem_chong_nhan_phu_de": 0.25,
+ "chu_ne_mat_nguong": 0.45
+}

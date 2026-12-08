@@ -12,6 +12,7 @@ import re, unicodedata
 from bo_cuc import la_chai
 from soat_kho import nguoi_noi
 import ne_nhan
+import gu as _gu
 
 W, H = 1080, 1920
 DAO_DIEN, MAY = "dao_dien", "may"
@@ -44,8 +45,8 @@ MUC_NANG = {m[0] for m in MUC if m[3]}
 NGUONG_DAT = 7.0
 TOI_THIEU_AI = 0.6           # AI phải trả lời ≥ 60% số mục được hỏi, ít hơn = trả lời hỏng
 STATIC_S = 5.0               # một cảnh đứng yên quá chừng này giây
-CHONG_NHAN = 0.10            # chữ phủ ≥ 10% diện tích khung nhãn = che nhãn
-CHONG_NHAN_PHU_DE = 0.25    # phụ đề chỉ chạm mép dưới nhãn (≤ 25%) vẫn đọc được tên — tờ ảnh 22/11: 11/12 ca 10% là oan hoặc chỉ chạm mép
+CHONG_NHAN = _gu.hien_tai().nhan_mat.kiem_chong_nhan            # chữ phủ ≥ 10% diện tích khung nhãn = che nhãn
+CHONG_NHAN_PHU_DE = _gu.hien_tai().nhan_mat.kiem_chong_nhan_phu_de    # phụ đề chỉ chạm mép dưới nhãn (≤ 25%) vẫn đọc được tên — tờ ảnh 22/11: 11/12 ca 10% là oan hoặc chỉ chạm mép
 CAO_PHU_DE = 150             # dải phụ đề (1–2 dòng) quanh center_y
 CENTER_Y_MAC_DINH = 1490
 

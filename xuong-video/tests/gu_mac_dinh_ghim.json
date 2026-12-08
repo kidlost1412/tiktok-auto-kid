@@ -765,6 +765,543 @@
 "am.tu_khoa.tuong_phan": "(?<!\\w)(cùng là|tưởng|ai ngờ|vậy mà|thế mà|hóa ra|không ngờ)(?!\\w)|\\?",
 "am.xeng.p": 0.65,
 "am.xeng.tu": "^(giỏ|chốt|đặt|mua|đơn)$",
+"khung.bo_goc_px": 30,
+"khung.cho_the": [
+[
+36,
+790
+],
+[
+684,
+730
+],
+[
+36,
+240
+],
+[
+684,
+260
+]
+],
+"khung.chong_reup.aff_don_s": 2.0,
+"khung.chong_reup.dai_day_s": 3.6,
+"khung.chong_reup.doi_khung_phong": 0.11,
+"khung.chong_reup.hue": [
+-2,
+-1,
+0,
+1,
+2
+],
+"khung.chong_reup.punch": [
+0.04,
+0.1
+],
+"khung.chong_reup.toc_do": [
+0.92,
+0.96,
+1.0,
+1.04,
+1.08
+],
+"khung.chong_reup.tua_aff": 1.35,
+"khung.chong_reup.tuong_phan": [
+0.98,
+1.03
+],
+"khung.chu_theo_loi_o_toi_da": 2,
+"khung.dac_biet.p_may": 0.75,
+"khung.dac_biet.toi_da": 2,
+"khung.dac_biet.toi_thieu_s.chay_mot": 2.5,
+"khung.dac_biet.toi_thieu_s.chay_ngang": 2.5,
+"khung.dac_biet.toi_thieu_s.chong_the": 2.8,
+"khung.dac_biet.toi_thieu_s.hien_mat": 2.8,
+"khung.dac_biet.toi_thieu_s.khung_chay": 2.5,
+"khung.dac_biet.toi_thieu_s.khung_hien": 2.8,
+"khung.dac_biet.toi_thieu_s.roi_the": 2.5,
+"khung.dac_biet.toi_thieu_s.xoay_quanh": 2.5,
+"khung.dai_chay.chay_mot.dai": [
+[
+"doc",
+810,
+-1
+]
+],
+"khung.dai_chay.chay_mot.o": [
+230,
+520
+],
+"khung.dai_chay.chay_ngang.dai": [
+[
+"ngang",
+170,
+-1
+],
+[
+"ngang",
+1450,
+1
+]
+],
+"khung.dai_chay.chay_ngang.o": [
+240,
+240
+],
+"khung.dai_chay.khung_chay.dai": [
+[
+"doc",
+28,
+-1
+],
+[
+"doc",
+836,
+1
+]
+],
+"khung.dai_chay.khung_chay.o": [
+200,
+500
+],
+"khung.gan_nhat.ba_doc": "chia_ngang",
+"khung.gan_nhat.chay_mot": "khung_hien",
+"khung.gan_nhat.chay_ngang": "khung_hien",
+"khung.gan_nhat.chia_3": "chia_doi",
+"khung.gan_nhat.chia_doi": "khung_mo",
+"khung.gan_nhat.chia_ngang": "khung_mo",
+"khung.gan_nhat.chong_the": "hien_mat",
+"khung.gan_nhat.hien_mat": "khung_hien",
+"khung.gan_nhat.khung_chay": "khung_hien",
+"khung.gan_nhat.khung_hien": "khung_mo",
+"khung.gan_nhat.lat_trang": "day_zoom",
+"khung.gan_nhat.luoi_4": "chia_3",
+"khung.gan_nhat.pip_giua": "khung_mo",
+"khung.gan_nhat.pip_troi": "khung_mo",
+"khung.gan_nhat.roi_the": "hien_mat",
+"khung.gan_nhat.xoay_quanh": "khung_hien",
+"khung.hien_s.ba_doc": [
+0.0,
+0.0,
+0.0
+],
+"khung.hien_s.chay_mot": [
+0.0
+],
+"khung.hien_s.chay_ngang": [
+0.0
+],
+"khung.hien_s.chia_3": [
+0.0,
+0.0,
+0.0
+],
+"khung.hien_s.chia_doi": [
+0.0,
+0.0
+],
+"khung.hien_s.chia_ngang": [
+0.0,
+0.0
+],
+"khung.hien_s.chong_the": [
+0.0
+],
+"khung.hien_s.hien_mat": [
+0.0
+],
+"khung.hien_s.khung_chay": [
+0.0
+],
+"khung.hien_s.khung_hien": [
+0.0,
+0.3,
+0.6
+],
+"khung.hien_s.khung_mo": [
+0.0
+],
+"khung.hien_s.khung_nho": [
+0.0
+],
+"khung.hien_s.luoi_4": [
+0.0,
+0.0,
+0.0,
+0.0
+],
+"khung.hien_s.pip_giua": [
+0.25
+],
+"khung.hien_s.pip_phai": [
+0.25
+],
+"khung.hien_s.pip_trai": [
+0.25
+],
+"khung.hien_s.roi_the": [
+0.0
+],
+"khung.hien_s.xoay_quanh": [
+0.0
+],
+"khung.khe_chay_px": 18,
+"khung.lat_min_s": 0.28,
+"khung.lat_punch": [
+[
+0.04,
+0.5,
+0.5
+],
+[
+0.09,
+0.2,
+0.3
+],
+[
+0.06,
+0.8,
+0.3
+],
+[
+0.11,
+0.3,
+0.75
+],
+[
+0.05,
+0.7,
+0.7
+],
+[
+0.1,
+0.5,
+0.15
+],
+[
+0.07,
+0.1,
+0.5
+],
+[
+0.12,
+0.9,
+0.5
+]
+],
+"khung.luat.chia_toi_thieu_s": 1.5,
+"khung.luat.kieu_toi_da_lan": 3,
+"khung.luat.luoi_toi_thieu_s": 2.2,
+"khung.luat.nhip_nhanh_them_day": 0.08,
+"khung.luat.san_toan": 0.35,
+"khung.luat.tran_hop_mo": 0.45,
+"khung.mat_trong_o": 0.38,
+"khung.nay_vao.s": 0.16,
+"khung.nay_vao.tu": 0.84,
+"khung.nen_mo.bao_hoa": 0.85,
+"khung.nen_mo.boxblur": 28,
+"khung.nen_mo.sang": -0.12,
+"khung.nghieng.khung_hien": [
+0.0,
+0.06,
+-0.05
+],
+"khung.o.ba_doc": [
+[
+38,
+290,
+316,
+1240
+],
+[
+382,
+290,
+316,
+1240
+],
+[
+726,
+290,
+316,
+1240
+]
+],
+"khung.o.chay_mot": [
+[
+40,
+300,
+740,
+1250
+]
+],
+"khung.o.chay_ngang": [
+[
+90,
+470,
+900,
+950
+]
+],
+"khung.o.chia_3": [
+[
+40,
+236,
+1000,
+700
+],
+[
+40,
+968,
+484,
+600
+],
+[
+556,
+968,
+484,
+600
+]
+],
+"khung.o.chia_doi": [
+[
+32,
+170,
+1000,
+740
+],
+[
+32,
+946,
+1000,
+740
+]
+],
+"khung.o.chia_ngang": [
+[
+24,
+330,
+508,
+1080
+],
+[
+548,
+330,
+508,
+1080
+]
+],
+"khung.o.chong_the": [
+[
+56,
+180,
+968,
+1430
+]
+],
+"khung.o.hien_mat": [
+[
+56,
+180,
+968,
+1430
+]
+],
+"khung.o.khung_chay": [
+[
+252,
+330,
+568,
+1180
+]
+],
+"khung.o.khung_hien": [
+[
+56,
+180,
+968,
+1430
+],
+[
+36,
+790,
+340,
+604
+],
+[
+684,
+730,
+340,
+604
+]
+],
+"khung.o.khung_mo": [
+[
+32,
+140,
+1016,
+1560
+]
+],
+"khung.o.khung_nho": [
+[
+48,
+170,
+984,
+1500
+]
+],
+"khung.o.luoi_4": [
+[
+36,
+170,
+490,
+720
+],
+[
+554,
+170,
+490,
+720
+],
+[
+36,
+924,
+490,
+720
+],
+[
+554,
+924,
+490,
+720
+]
+],
+"khung.o.pip_giua": [
+[
+130,
+250,
+820,
+560
+]
+],
+"khung.o.pip_phai": [
+[
+165,
+220,
+750,
+600
+]
+],
+"khung.o.pip_trai": [
+[
+165,
+220,
+750,
+600
+]
+],
+"khung.o.roi_the": [
+[
+56,
+180,
+968,
+1430
+]
+],
+"khung.o.xoay_quanh": [
+[
+230,
+380,
+620,
+1100
+]
+],
+"khung.quy_dao.bang_chuyen.cy": 1150,
+"khung.quy_dao.bang_chuyen.px": 440,
+"khung.quy_dao.bang_chuyen.py": 0,
+"khung.quy_dao.bang_chuyen.pz": 240,
+"khung.quy_dao.bang_chuyen.sau": true,
+"khung.quy_dao.elip_duoi.cy": 1320,
+"khung.quy_dao.elip_duoi.px": 470,
+"khung.quy_dao.elip_duoi.py": 0,
+"khung.quy_dao.elip_duoi.pz": 190,
+"khung.quy_dao.elip_duoi.sau": true,
+"khung.quy_dao.nghieng.cy": 960,
+"khung.quy_dao.nghieng.px": 430,
+"khung.quy_dao.nghieng.py": 280,
+"khung.quy_dao.nghieng.pz": 170,
+"khung.quy_dao.nghieng.sau": true,
+"khung.quy_dao.vong_tron.cy": 930,
+"khung.quy_dao.vong_tron.px": 450,
+"khung.quy_dao.vong_tron.py": 0,
+"khung.quy_dao.vong_tron.pz": 720,
+"khung.quy_dao.vong_tron.sau": false,
+"khung.so_phu.ba_doc": 2,
+"khung.so_phu.chay_mot": 3,
+"khung.so_phu.chay_ngang": 3,
+"khung.so_phu.chia_3": 2,
+"khung.so_phu.chia_doi": 1,
+"khung.so_phu.chia_ngang": 1,
+"khung.so_phu.chong_the": 4,
+"khung.so_phu.day": 0,
+"khung.so_phu.day_zoom": 0,
+"khung.so_phu.hien_mat": 3,
+"khung.so_phu.khung_chay": 3,
+"khung.so_phu.khung_hien": 2,
+"khung.so_phu.khung_mo": 0,
+"khung.so_phu.khung_nho": 0,
+"khung.so_phu.lat_trang": 2,
+"khung.so_phu.luoi_4": 3,
+"khung.so_phu.pip_giua": 1,
+"khung.so_phu.pip_troi": 1,
+"khung.so_phu.roi_the": 5,
+"khung.so_phu.xoay_quanh": 5,
+"khung.the.chong_the.o": [
+330,
+586
+],
+"khung.the.chong_the.toi_da": 6,
+"khung.the.hien_mat.o": [
+340,
+604
+],
+"khung.the.hien_mat.toi_da": 4,
+"khung.the.roi_the.o": [
+240,
+426
+],
+"khung.the.roi_the.toi_da": 8,
+"khung.the.xoay_quanh.o": [
+220,
+392
+],
+"khung.the.xoay_quanh.toi_da": 8,
+"khung.toc_chay_px_s": 75,
+"khung.toi_da_phu.chay_mot": 6,
+"khung.toi_da_phu.chay_ngang": 12,
+"khung.toi_da_phu.chong_the": 6,
+"khung.toi_da_phu.hien_mat": 4,
+"khung.toi_da_phu.khung_chay": 12,
+"khung.toi_da_phu.lat_trang": 7,
+"khung.toi_da_phu.roi_the": 8,
+"khung.toi_da_phu.xoay_quanh": 8,
+"khung.trong_so.chia_doi": 0.09,
+"khung.trong_so.chia_ngang": 0.07,
+"khung.trong_so.day": 0.26,
+"khung.trong_so.day_zoom": 0.12,
+"khung.trong_so.khung_mo": 0.13,
+"khung.trong_so.khung_nho": 0.08,
+"khung.trong_so.luoi_4": 0.04,
+"khung.trong_so.pip_giua": 0.08,
+"khung.trong_so.pip_troi": 0.15,
+"khung.vien_mau.trang": "white",
+"khung.vien_mau.vang": "0xFFD400",
+"khung.vien_mau.xanh": "0x2E9E44",
+"khung.vien_px": 8,
+"khung.vong_xoay_s": [
+6.5,
+9.0
+],
 "nhac.nhom_cho_dao_dien": [
 "que-acoustic",
 "vui-mua-sam",
@@ -815,6 +1352,28 @@
 "nhac.xac_suat_co_nhac._mo": true,
 "nhac.xac_suat_co_nhac.chu_theo_loi": 0.0,
 "nhac.xac_suat_co_nhac.mac_dinh": 0.5,
+"nhan-mat.chu_ne_mat_nguong": 0.45,
+"nhan-mat.chu_uu_tien_quen": 0.04,
+"nhan-mat.chu_vi_tri": [
+250,
+1060,
+860,
+560
+],
+"nhan-mat.kiem_chong_nhan": 0.1,
+"nhan-mat.kiem_chong_nhan_phu_de": 0.25,
+"nhan-mat.mui_ten_chong_bo": 0.3,
+"nhan-mat.mui_ten_chong_ok": 0.08,
+"nhan-mat.mui_ten_vi_tri": [
+1250,
+1130,
+1010,
+890,
+770,
+650
+],
+"nhan-mat.nhan_to_doi_dai": 0.3,
+"nhan-mat.punch_le_nhan": 0.06,
 "nhip.bang_nhip": [
 {
 "khoi": [

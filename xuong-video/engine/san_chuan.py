@@ -10,4 +10,6 @@ KHOANG = {
     "am.muc_theo_vai.scratch": (-12.0, 0.0),
     "am.khoang_toi_thieu_s": (0.20, 0.60),      # 2 tiếng sát hơn thì nghe thành một tiếng bẩn
     "am.nang_toi_da_1_tren": (2, None),          # nhát nặng tối đa 1/2 số cử chỉ, để lời còn rõ
+    # Khung: mặt trong ô ở 30–45% chiều cao (thấp hơn mất đầu / cao hơn hụt cằm); viền, bo góc không âm (mask/pad hỏng)
+    "khung.mat_trong_o": (0.30, 0.45), "khung.vien_px": (0, None), "khung.bo_goc_px": (0, None),
 }

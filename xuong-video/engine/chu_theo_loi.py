@@ -6,6 +6,7 @@ Tài liệu: P:/Quan ly tikttok/thu-kol-vip2/BAN-GIAO_khung-dung-chu-theo-loi.md
 import re
 
 from phu_de import cat_cum
+import gu as _gu
 
 FPS = 30
 KHUNG = ("the_do_hoa", "chu_theo_loi")       # the_do_hoa = khung thẻ + phụ đề hiện có
@@ -368,7 +369,7 @@ def tao_khoi(sents, keys, ten_hang, total, rng, bang=None, do_mat=None, nhan_o=N
         diem = {"tren": 0.0, "duoi": 0.0}
         m = do_mat(t0, t1) if do_mat else None
         if m:
-            diem["tren" if m[1] < 0.45 else "duoi"] += 2.0 if 0.25 < m[1] < 0.7 else 1.0
+            diem["tren" if m[1] < _gu.hien_tai().nhan_mat.chu_ne_mat_nguong else "duoi"] += 2.0 if 0.25 < m[1] < 0.7 else 1.0
         for (x0, y0, x1, y1) in (nhan_o(t0, t1) if nhan_o else []):
             if y0 < 600:
                 diem["tren"] += 1.5

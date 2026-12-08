@@ -7,6 +7,8 @@ CAO = {"checklist": 380, "so_sanh": 360, "bang_qua": 430, "so_dem": 200, "hop_qu
        "canh_bao": 170, "dai_chay": 130, "hook_tung_tu": 300,
        "chu_dap": 400, "chu_mat_na": 400, "chu_nghieng": 400, "chu_tang": 420, "chu_so": 420, "chu_gach": 400}
 VUNG_PHU_DE = (1380, 1600)
+import gu as _gu
+_N = _gu.hien_tai().nhan_mat
 try:                     # bố cục mới (chia_3, ba_doc…): ô ĐẦU là ô của cảnh chính
     import bo_cuc as _BC
     for _k, _r in _BC.RECTS.items():
@@ -58,14 +60,14 @@ def dat_khoi(blocks, doan):
         if not hops:
             continue
         cao = CAO.get(b["loai"], 260)
-        mac_dinh = 250
-        ung = [mac_dinh, 1060, 860, 560]            # y ≥ 230: không lên sát mép trên
+        ung = list(_N.chu_vi_tri)
+        mac_dinh = ung[0]            # y ≥ 230: không lên sát mép trên
         def diem(top):
             khung = (100, top, 980, top + cao)      # khớp Zone trong Blocks.tsx (căn giữa)
             phat = sum(_chong(khung, h) for h in hops) / (880 * cao)
             if top + cao > VUNG_PHU_DE[0]:
                 phat += 1        # không đè phụ đề
-            return phat + (0 if top == mac_dinh else 0.04)     # ưu tiên vị trí quen
+            return phat + (0 if top == mac_dinh else _N.chu_uu_tien_quen)     # ưu tiên vị trí quen
         tot = min(ung, key=diem)
         if tot != mac_dinh:
             b["top"] = tot; doi += 1
@@ -76,10 +78,10 @@ def dat_mui_ten(cta_f0, dur_f, doan):
     hops = hop_trong(doan, cta_f0 / FPS, dur_f / FPS)
     if not hops:
         return None
-    ung = (1250, 1130, 1010, 890, 770, 650)          # luôn trên dòng phụ đề (≥ 1380)
+    ung = _N.mui_ten_vi_tri          # luôn trên dòng phụ đề (≥ 1380)
     phat = lambda top: sum(_chong((40, top, 520, top + 110), h) for h in hops) / (480 * 110)
     for top in ung:
-        if phat(top) < 0.08:
+        if phat(top) < _N.mui_ten_chong_ok:
             return top
     tot = min(ung, key=phat)
-    return tot if phat(tot) < 0.3 else -999   # chai chiếm chỗ mũi tên ở mọi vị trí → bỏ mũi tên (khối chốt đã có nút giỏ hàng)
+    return tot if phat(tot) < _N.mui_ten_chong_bo else -999   # chai chiếm chỗ mũi tên ở mọi vị trí → bỏ mũi tên (khối chốt đã có nút giỏ hàng)

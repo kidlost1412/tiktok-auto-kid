@@ -1,0 +1,597 @@
+{
+ "_ghi_chu": "Khung, bố cục, chống reup. Cách dựng filter ffmpeg, mask, thuật toán chọn bố cục là của máy; ở đây là hình học, trọng số, trần/sàn.",
+ "vien_px": 8,
+ "bo_goc_px": 30,
+ "vien_mau": {
+  "trang": "white",
+  "vang": "0xFFD400",
+  "xanh": "0x2E9E44"
+ },
+ "o": {
+  "khung_mo": [
+   [
+    32,
+    140,
+    1016,
+    1560
+   ]
+  ],
+  "khung_nho": [
+   [
+    48,
+    170,
+    984,
+    1500
+   ]
+  ],
+  "chia_doi": [
+   [
+    32,
+    170,
+    1000,
+    740
+   ],
+   [
+    32,
+    946,
+    1000,
+    740
+   ]
+  ],
+  "chia_ngang": [
+   [
+    24,
+    330,
+    508,
+    1080
+   ],
+   [
+    548,
+    330,
+    508,
+    1080
+   ]
+  ],
+  "luoi_4": [
+   [
+    36,
+    170,
+    490,
+    720
+   ],
+   [
+    554,
+    170,
+    490,
+    720
+   ],
+   [
+    36,
+    924,
+    490,
+    720
+   ],
+   [
+    554,
+    924,
+    490,
+    720
+   ]
+  ],
+  "pip_trai": [
+   [
+    165,
+    220,
+    750,
+    600
+   ]
+  ],
+  "pip_phai": [
+   [
+    165,
+    220,
+    750,
+    600
+   ]
+  ],
+  "pip_giua": [
+   [
+    130,
+    250,
+    820,
+    560
+   ]
+  ],
+  "chia_3": [
+   [
+    40,
+    236,
+    1000,
+    700
+   ],
+   [
+    40,
+    968,
+    484,
+    600
+   ],
+   [
+    556,
+    968,
+    484,
+    600
+   ]
+  ],
+  "ba_doc": [
+   [
+    38,
+    290,
+    316,
+    1240
+   ],
+   [
+    382,
+    290,
+    316,
+    1240
+   ],
+   [
+    726,
+    290,
+    316,
+    1240
+   ]
+  ],
+  "khung_hien": [
+   [
+    56,
+    180,
+    968,
+    1430
+   ],
+   [
+    36,
+    790,
+    340,
+    604
+   ],
+   [
+    684,
+    730,
+    340,
+    604
+   ]
+  ],
+  "khung_chay": [
+   [
+    252,
+    330,
+    568,
+    1180
+   ]
+  ],
+  "chay_mot": [
+   [
+    40,
+    300,
+    740,
+    1250
+   ]
+  ],
+  "chay_ngang": [
+   [
+    90,
+    470,
+    900,
+    950
+   ]
+  ],
+  "xoay_quanh": [
+   [
+    230,
+    380,
+    620,
+    1100
+   ]
+  ],
+  "hien_mat": [
+   [
+    56,
+    180,
+    968,
+    1430
+   ]
+  ],
+  "chong_the": [
+   [
+    56,
+    180,
+    968,
+    1430
+   ]
+  ],
+  "roi_the": [
+   [
+    56,
+    180,
+    968,
+    1430
+   ]
+  ]
+ },
+ "hien_s": {
+  "khung_mo": [
+   0.0
+  ],
+  "khung_nho": [
+   0.0
+  ],
+  "chia_doi": [
+   0.0,
+   0.0
+  ],
+  "chia_ngang": [
+   0.0,
+   0.0
+  ],
+  "luoi_4": [
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pip_trai": [
+   0.25
+  ],
+  "pip_phai": [
+   0.25
+  ],
+  "pip_giua": [
+   0.25
+  ],
+  "chia_3": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ba_doc": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "khung_hien": [
+   0.0,
+   0.3,
+   0.6
+  ],
+  "khung_chay": [
+   0.0
+  ],
+  "chay_mot": [
+   0.0
+  ],
+  "chay_ngang": [
+   0.0
+  ],
+  "xoay_quanh": [
+   0.0
+  ],
+  "hien_mat": [
+   0.0
+  ],
+  "chong_the": [
+   0.0
+  ],
+  "roi_the": [
+   0.0
+  ]
+ },
+ "nghieng": {
+  "khung_hien": [
+   0.0,
+   0.06,
+   -0.05
+  ]
+ },
+ "dai_chay": {
+  "khung_chay": {
+   "o": [
+    200,
+    500
+   ],
+   "dai": [
+    [
+     "doc",
+     28,
+     -1
+    ],
+    [
+     "doc",
+     836,
+     1
+    ]
+   ]
+  },
+  "chay_mot": {
+   "o": [
+    230,
+    520
+   ],
+   "dai": [
+    [
+     "doc",
+     810,
+     -1
+    ]
+   ]
+  },
+  "chay_ngang": {
+   "o": [
+    240,
+    240
+   ],
+   "dai": [
+    [
+     "ngang",
+     170,
+     -1
+    ],
+    [
+     "ngang",
+     1450,
+     1
+    ]
+   ]
+  }
+ },
+ "khe_chay_px": 18,
+ "toc_chay_px_s": 75,
+ "the": {
+  "xoay_quanh": {
+   "o": [
+    220,
+    392
+   ],
+   "toi_da": 8
+  },
+  "hien_mat": {
+   "o": [
+    340,
+    604
+   ],
+   "toi_da": 4
+  },
+  "chong_the": {
+   "o": [
+    330,
+    586
+   ],
+   "toi_da": 6
+  },
+  "roi_the": {
+   "o": [
+    240,
+    426
+   ],
+   "toi_da": 8
+  }
+ },
+ "quy_dao": {
+  "bang_chuyen": {
+   "px": 440,
+   "py": 0,
+   "pz": 240,
+   "cy": 1150,
+   "sau": true
+  },
+  "nghieng": {
+   "px": 430,
+   "py": 280,
+   "pz": 170,
+   "cy": 960,
+   "sau": true
+  },
+  "vong_tron": {
+   "px": 450,
+   "py": 0,
+   "pz": 720,
+   "cy": 930,
+   "sau": false
+  },
+  "elip_duoi": {
+   "px": 470,
+   "py": 0,
+   "pz": 190,
+   "cy": 1320,
+   "sau": true
+  }
+ },
+ "vong_xoay_s": [
+  6.5,
+  9.0
+ ],
+ "so_phu": {
+  "day": 0,
+  "day_zoom": 0,
+  "khung_mo": 0,
+  "khung_nho": 0,
+  "pip_troi": 1,
+  "pip_giua": 1,
+  "chia_doi": 1,
+  "chia_ngang": 1,
+  "luoi_4": 3,
+  "chia_3": 2,
+  "ba_doc": 2,
+  "lat_trang": 2,
+  "khung_hien": 2,
+  "khung_chay": 3,
+  "chay_mot": 3,
+  "chay_ngang": 3,
+  "xoay_quanh": 5,
+  "hien_mat": 3,
+  "chong_the": 4,
+  "roi_the": 5
+ },
+ "toi_da_phu": {
+  "lat_trang": 7,
+  "khung_chay": 12,
+  "chay_mot": 6,
+  "chay_ngang": 12,
+  "hien_mat": 4,
+  "xoay_quanh": 8,
+  "chong_the": 6,
+  "roi_the": 8
+ },
+ "lat_min_s": 0.28,
+ "lat_punch": [
+  [
+   0.04,
+   0.5,
+   0.5
+  ],
+  [
+   0.09,
+   0.2,
+   0.3
+  ],
+  [
+   0.06,
+   0.8,
+   0.3
+  ],
+  [
+   0.11,
+   0.3,
+   0.75
+  ],
+  [
+   0.05,
+   0.7,
+   0.7
+  ],
+  [
+   0.1,
+   0.5,
+   0.15
+  ],
+  [
+   0.07,
+   0.1,
+   0.5
+  ],
+  [
+   0.12,
+   0.9,
+   0.5
+  ]
+ ],
+ "cho_the": [
+  [
+   36,
+   790
+  ],
+  [
+   684,
+   730
+  ],
+  [
+   36,
+   240
+  ],
+  [
+   684,
+   260
+  ]
+ ],
+ "trong_so": {
+  "_ghi_chu": "Kiểu máy tự chọn khi đạo diễn không chọn, với trọng số.",
+  "day": 0.26,
+  "day_zoom": 0.12,
+  "pip_troi": 0.15,
+  "pip_giua": 0.08,
+  "khung_mo": 0.13,
+  "khung_nho": 0.08,
+  "chia_doi": 0.09,
+  "chia_ngang": 0.07,
+  "luoi_4": 0.04
+ },
+ "gan_nhat": {
+  "chong_the": "hien_mat",
+  "roi_the": "hien_mat",
+  "xoay_quanh": "khung_hien",
+  "hien_mat": "khung_hien",
+  "khung_chay": "khung_hien",
+  "chay_mot": "khung_hien",
+  "chay_ngang": "khung_hien",
+  "khung_hien": "khung_mo",
+  "luoi_4": "chia_3",
+  "chia_3": "chia_doi",
+  "ba_doc": "chia_ngang",
+  "chia_doi": "khung_mo",
+  "chia_ngang": "khung_mo",
+  "pip_troi": "khung_mo",
+  "pip_giua": "khung_mo",
+  "lat_trang": "day_zoom"
+ },
+ "luat": {
+  "tran_hop_mo": 0.45,
+  "san_toan": 0.35,
+  "chia_toi_thieu_s": 1.5,
+  "luoi_toi_thieu_s": 2.2,
+  "kieu_toi_da_lan": 3,
+  "nhip_nhanh_them_day": 0.08
+ },
+ "dac_biet": {
+  "toi_thieu_s": {
+   "khung_hien": 2.8,
+   "khung_chay": 2.5,
+   "chay_mot": 2.5,
+   "chay_ngang": 2.5,
+   "xoay_quanh": 2.5,
+   "hien_mat": 2.8,
+   "chong_the": 2.8,
+   "roi_the": 2.5
+  },
+  "toi_da": 2,
+  "p_may": 0.75
+ },
+ "chu_theo_loi_o_toi_da": 2,
+ "chong_reup": {
+  "dai_day_s": 3.6,
+  "punch": [
+   0.04,
+   0.1
+  ],
+  "toc_do": [
+   0.92,
+   0.96,
+   1.0,
+   1.04,
+   1.08
+  ],
+  "hue": [
+   -2,
+   -1,
+   0,
+   1,
+   2
+  ],
+  "tuong_phan": [
+   0.98,
+   1.03
+  ],
+  "doi_khung_phong": 0.11,
+  "aff_don_s": 2.0,
+  "tua_aff": 1.35
+ },
+ "nen_mo": {
+  "boxblur": 28,
+  "sang": -0.12,
+  "bao_hoa": 0.85
+ },
+ "nay_vao": {
+  "s": 0.16,
+  "tu": 0.84
+ },
+ "mat_trong_o": 0.38
+}
