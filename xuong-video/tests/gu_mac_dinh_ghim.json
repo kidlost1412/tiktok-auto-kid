@@ -765,6 +765,483 @@
 "am.tu_khoa.tuong_phan": "(?<!\\w)(cùng là|tưởng|ai ngờ|vậy mà|thế mà|hóa ra|không ngờ)(?!\\w)|\\?",
 "am.xeng.p": 0.65,
 "am.xeng.tu": "^(giỏ|chốt|đặt|mua|đơn)$",
+"cong-thuc.atmos_hue": [
+0,
+20,
+40,
+300,
+330
+],
+"cong-thuc.cong_thuc.con_so.atmos.grain": 0.0,
+"cong-thuc.cong_thuc.con_so.atmos.leak": 0.2,
+"cong-thuc.cong_thuc.con_so.atmos.vignette": 0.4,
+"cong-thuc.cong_thuc.con_so.chot": [
+"nut_gio_hang",
+"the_qua"
+],
+"cong-thuc.cong_thuc.con_so.chuyen_canh": [
+"zoomin",
+"slideup",
+"hon_hop"
+],
+"cong-thuc.cong_thuc.con_so.chuyen_dong": [
+"zoom_vao",
+"hon_hop"
+],
+"cong-thuc.cong_thuc.con_so.giua": [
+"so_dem",
+"bong_chu",
+"da_quang"
+],
+"cong-thuc.cong_thuc.con_so.mau": [
+"tuong_phan",
+"tuoi"
+],
+"cong-thuc.cong_thuc.con_so.mo": [
+"hook_dap",
+"hook_tung_tu"
+],
+"cong-thuc.cong_thuc.con_so.nhac": [
+"vui-mua-sam",
+"tvc-doanh-nghiep",
+"tiktok"
+],
+"cong-thuc.cong_thuc.con_so.nhip": "nhanh",
+"cong-thuc.cong_thuc.con_so.phu_de": [
+"vien_day",
+"to_dan",
+"nhich_len"
+],
+"cong-thuc.cong_thuc.con_so.sfx": [
+"vua",
+"soi_dong",
+"mo_dau_am"
+],
+"cong-thuc.cong_thuc.con_so.ten": "Con số",
+"cong-thuc.cong_thuc.danh_sach.atmos.grain": 0.0,
+"cong-thuc.cong_thuc.danh_sach.atmos.leak": 0.3,
+"cong-thuc.cong_thuc.danh_sach.atmos.vignette": 0.3,
+"cong-thuc.cong_thuc.danh_sach.chot": [
+"bang_qua",
+"the_qua"
+],
+"cong-thuc.cong_thuc.danh_sach.chuyen_canh": [
+"slideleft",
+"slideup",
+"smoothleft"
+],
+"cong-thuc.cong_thuc.danh_sach.chuyen_dong": [
+"zoom_vao",
+"lia_trai",
+"lia_phai"
+],
+"cong-thuc.cong_thuc.danh_sach.giua": [
+"checklist"
+],
+"cong-thuc.cong_thuc.danh_sach.mau": [
+"tuoi",
+"tu_nhien"
+],
+"cong-thuc.cong_thuc.danh_sach.mo": [
+"hook_bang",
+"hook_go_may",
+"hook_mat_na"
+],
+"cong-thuc.cong_thuc.danh_sach.nhac": [
+"tvc-doanh-nghiep",
+"vui-mua-sam",
+"tiktok"
+],
+"cong-thuc.cong_thuc.danh_sach.nhip": "vua",
+"cong-thuc.cong_thuc.danh_sach.phu_de": [
+"to_dan",
+"gach_chay",
+"o_nhay"
+],
+"cong-thuc.cong_thuc.danh_sach.sfx": [
+"vua"
+],
+"cong-thuc.cong_thuc.danh_sach.ten": "Danh sách lý do",
+"cong-thuc.cong_thuc.ke_chuyen.atmos.grain": 0.4,
+"cong-thuc.cong_thuc.ke_chuyen.atmos.leak": 0.5,
+"cong-thuc.cong_thuc.ke_chuyen.atmos.vignette": 0.5,
+"cong-thuc.cong_thuc.ke_chuyen.chot": [
+"the_qua",
+"nut_gio_hang"
+],
+"cong-thuc.cong_thuc.ke_chuyen.chuyen_canh": [
+"fade",
+"smoothup"
+],
+"cong-thuc.cong_thuc.ke_chuyen.chuyen_dong": [
+"zoom_vao",
+"lia_trai",
+"lia_phai"
+],
+"cong-thuc.cong_thuc.ke_chuyen.giua": [
+"lower_third",
+"da_quang"
+],
+"cong-thuc.cong_thuc.ke_chuyen.mau": [
+"am",
+"mat"
+],
+"cong-thuc.cong_thuc.ke_chuyen.mo": [
+"hook_go_may",
+"hook_hoi",
+"hook_mat_na"
+],
+"cong-thuc.cong_thuc.ke_chuyen.nhac": [
+"que-acoustic",
+"tiktok"
+],
+"cong-thuc.cong_thuc.ke_chuyen.nhip": "vua",
+"cong-thuc.cong_thuc.ke_chuyen.phu_de": [
+"mo_sang",
+"hop_mo",
+"to_dan"
+],
+"cong-thuc.cong_thuc.ke_chuyen.sfx": [
+"gon",
+"vua"
+],
+"cong-thuc.cong_thuc.ke_chuyen.ten": "Kể chuyện nhà vườn",
+"cong-thuc.cong_thuc.qua_tang.atmos.grain": 0.0,
+"cong-thuc.cong_thuc.qua_tang.atmos.leak": 0.4,
+"cong-thuc.cong_thuc.qua_tang.atmos.vignette": 0.2,
+"cong-thuc.cong_thuc.qua_tang.chot": [
+"hop_qua",
+"bang_qua"
+],
+"cong-thuc.cong_thuc.qua_tang.chuyen_canh": [
+"slideup",
+"zoomin",
+"hon_hop"
+],
+"cong-thuc.cong_thuc.qua_tang.chuyen_dong": [
+"hon_hop",
+"zoom_vao"
+],
+"cong-thuc.cong_thuc.qua_tang.giua": [
+"bong_chu",
+"nhan_dan"
+],
+"cong-thuc.cong_thuc.qua_tang.mau": [
+"tuoi",
+"am"
+],
+"cong-thuc.cong_thuc.qua_tang.mo": [
+"hook_dap",
+"hook_tem",
+"hook_bang"
+],
+"cong-thuc.cong_thuc.qua_tang.nhac": [
+"vui-mua-sam",
+"tet-le-hoi",
+"tiktok"
+],
+"cong-thuc.cong_thuc.qua_tang.nhip": "vua",
+"cong-thuc.cong_thuc.qua_tang.phu_de": [
+"o_nhay",
+"nhich_len",
+"to_dan"
+],
+"cong-thuc.cong_thuc.qua_tang.sfx": [
+"soi_dong",
+"mo_dau_am",
+"vua"
+],
+"cong-thuc.cong_thuc.qua_tang.ten": "Quà tặng là chính",
+"cong-thuc.cong_thuc.so_sanh.atmos.grain": 0.0,
+"cong-thuc.cong_thuc.so_sanh.atmos.leak": 0.2,
+"cong-thuc.cong_thuc.so_sanh.atmos.vignette": 0.3,
+"cong-thuc.cong_thuc.so_sanh.chot": [
+"the_qua",
+"hop_qua"
+],
+"cong-thuc.cong_thuc.so_sanh.chuyen_canh": [
+"slideleft",
+"smoothleft",
+"hon_hop"
+],
+"cong-thuc.cong_thuc.so_sanh.chuyen_dong": [
+"zoom_vao",
+"zoom_ra"
+],
+"cong-thuc.cong_thuc.so_sanh.giua": [
+"so_sanh",
+"vong_tron"
+],
+"cong-thuc.cong_thuc.so_sanh.mau": [
+"tu_nhien",
+"tuoi"
+],
+"cong-thuc.cong_thuc.so_sanh.mo": [
+"hook_hoi",
+"hook_tem",
+"hook_dap"
+],
+"cong-thuc.cong_thuc.so_sanh.nhac": [
+"tvc-doanh-nghiep",
+"tiktok"
+],
+"cong-thuc.cong_thuc.so_sanh.nhip": "vua",
+"cong-thuc.cong_thuc.so_sanh.phu_de": [
+"o_nhay",
+"to_dan",
+"gach_chay"
+],
+"cong-thuc.cong_thuc.so_sanh.sfx": [
+"vua",
+"mo_dau_am"
+],
+"cong-thuc.cong_thuc.so_sanh.ten": "So sánh",
+"cong-thuc.cong_thuc.soi_dong.atmos.grain": 0.0,
+"cong-thuc.cong_thuc.soi_dong.atmos.leak": 0.3,
+"cong-thuc.cong_thuc.soi_dong.atmos.vignette": 0.2,
+"cong-thuc.cong_thuc.soi_dong.chot": [
+"hop_qua",
+"nut_gio_hang",
+"the_qua"
+],
+"cong-thuc.cong_thuc.soi_dong.chuyen_canh": [
+"slideleft",
+"slideup",
+"zoomin",
+"hon_hop"
+],
+"cong-thuc.cong_thuc.soi_dong.chuyen_dong": [
+"hon_hop"
+],
+"cong-thuc.cong_thuc.soi_dong.giua": [
+"bong_chu",
+"dai_chay",
+"nhan_dan",
+"mui_ten_chi"
+],
+"cong-thuc.cong_thuc.soi_dong.mau": [
+"tuoi",
+"tuong_phan"
+],
+"cong-thuc.cong_thuc.soi_dong.mo": [
+"hook_dap",
+"hook_tem",
+"hook_tung_tu"
+],
+"cong-thuc.cong_thuc.soi_dong.nhac": [
+"vui-mua-sam",
+"tiktok"
+],
+"cong-thuc.cong_thuc.soi_dong.nhip": "nhanh",
+"cong-thuc.cong_thuc.soi_dong.phu_de": [
+"o_nhay",
+"vien_day",
+"nhich_len"
+],
+"cong-thuc.cong_thuc.soi_dong.sfx": [
+"soi_dong",
+"mo_dau_am"
+],
+"cong-thuc.cong_thuc.soi_dong.ten": "Bán hàng sôi động",
+"cong-thuc.cong_thuc.tin_nhanh.atmos.grain": 0.0,
+"cong-thuc.cong_thuc.tin_nhanh.atmos.leak": 0.1,
+"cong-thuc.cong_thuc.tin_nhanh.atmos.vignette": 0.3,
+"cong-thuc.cong_thuc.tin_nhanh.chot": [
+"nut_gio_hang",
+"the_qua"
+],
+"cong-thuc.cong_thuc.tin_nhanh.chuyen_canh": [
+"slideleft",
+"slideup",
+"hon_hop"
+],
+"cong-thuc.cong_thuc.tin_nhanh.chuyen_dong": [
+"hon_hop"
+],
+"cong-thuc.cong_thuc.tin_nhanh.giua": [
+"canh_bao",
+"dai_chay",
+"mui_ten_chi"
+],
+"cong-thuc.cong_thuc.tin_nhanh.mau": [
+"tuong_phan",
+"tuoi"
+],
+"cong-thuc.cong_thuc.tin_nhanh.mo": [
+"hook_tem",
+"hook_bang"
+],
+"cong-thuc.cong_thuc.tin_nhanh.nhac": [
+"vui-mua-sam",
+"tiktok"
+],
+"cong-thuc.cong_thuc.tin_nhanh.nhip": "nhanh",
+"cong-thuc.cong_thuc.tin_nhanh.phu_de": [
+"vien_day",
+"o_nhay",
+"gach_chay"
+],
+"cong-thuc.cong_thuc.tin_nhanh.sfx": [
+"soi_dong",
+"mo_dau_am"
+],
+"cong-thuc.cong_thuc.tin_nhanh.ten": "Tin nhanh mùa vụ",
+"cong-thuc.cong_thuc.tvc_sang.atmos.grain": 0.3,
+"cong-thuc.cong_thuc.tvc_sang.atmos.leak": 0.7,
+"cong-thuc.cong_thuc.tvc_sang.atmos.vignette": 0.6,
+"cong-thuc.cong_thuc.tvc_sang.chot": [
+"the_qua",
+"nut_gio_hang"
+],
+"cong-thuc.cong_thuc.tvc_sang.chuyen_canh": [
+"fade",
+"smoothleft",
+"smoothup"
+],
+"cong-thuc.cong_thuc.tvc_sang.chuyen_dong": [
+"zoom_vao",
+"zoom_ra"
+],
+"cong-thuc.cong_thuc.tvc_sang.giua": [
+"lower_third",
+"vong_tron",
+"da_quang",
+"nhan_dan"
+],
+"cong-thuc.cong_thuc.tvc_sang.mau": [
+"am",
+"mat",
+"tu_nhien"
+],
+"cong-thuc.cong_thuc.tvc_sang.mo": [
+"hook_mat_na",
+"hook_bang",
+"hook_go_may"
+],
+"cong-thuc.cong_thuc.tvc_sang.nhac": [
+"tvc-doanh-nghiep",
+"piano-nhe",
+"tiktok"
+],
+"cong-thuc.cong_thuc.tvc_sang.nhip": "vua",
+"cong-thuc.cong_thuc.tvc_sang.phu_de": [
+"mo_sang",
+"to_dan",
+"quet_mau",
+"hop_mo"
+],
+"cong-thuc.cong_thuc.tvc_sang.sfx": [
+"gon",
+"vua"
+],
+"cong-thuc.cong_thuc.tvc_sang.ten": "TVC sang",
+"cong-thuc.da_dang.bo_dung_nhieu": 2,
+"cong-thuc.da_dang.dung_sai": 1,
+"cong-thuc.da_dang.thu_lai": 12,
+"cong-thuc.du_phong.lower_third_dong2": "Chính hãng Toàn Cầu",
+"cong-thuc.du_phong.nhan_dan": "CHÍNH HÃNG",
+"cong-thuc.khoi_toi_da": 8,
+"cong-thuc.moc.chot_toi_da_s": 7,
+"cong-thuc.moc.chot_toi_thieu_s": 5,
+"cong-thuc.moc.chot_truoc_cau_cuoi_s": 0.15,
+"cong-thuc.moc.hook_dap_s": 1.5,
+"cong-thuc.moc.hook_them_s": 0.3,
+"cong-thuc.moc.hook_toi_da_s": 3.2,
+"cong-thuc.moc.khoi_som_s": 1.5,
+"cong-thuc.qua.chot_mac_dinh": [
+"QUÀ TẶNG THEO ĐƠN",
+"BẤM GIỎ HÀNG"
+],
+"cong-thuc.qua.keu_goi": [
+"BẤM GIỎ HÀNG",
+"ĐẶT NGAY TRONG GIỎ",
+"BẤM GIỎ NHẬN QUÀ"
+],
+"cong-thuc.qua.mau_cau": [
+"MUA {c} TẶNG {it}",
+"TẶNG {it} KHI MUA {c}",
+"ĐẶT {c} – TẶNG {it}"
+],
+"cong-thuc.qua.tieu_de": [
+"QUÀ TẶNG",
+"TẶNG KÈM",
+"QUÀ CHO BÀ CON",
+"ƯU ĐÃI QUÀ"
+],
+"cong-thuc.theo_dang.ba_sai_lam": [
+"danh_sach",
+"tin_nhanh",
+"soi_dong"
+],
+"cong-thuc.theo_dang.chuyen_that_bai": [
+"ke_chuyen",
+"tin_nhanh",
+"soi_dong"
+],
+"cong-thuc.theo_dang.dau_hieu": [
+"danh_sach",
+"tin_nhanh",
+"ke_chuyen"
+],
+"cong-thuc.theo_dang.go_ngai": [
+"so_sanh",
+"ke_chuyen",
+"tvc_sang"
+],
+"cong-thuc.theo_dang.hoai_nghi": [
+"so_sanh",
+"ke_chuyen",
+"tvc_sang"
+],
+"cong-thuc.theo_dang.khach_hoi": [
+"ke_chuyen",
+"so_sanh",
+"tin_nhanh"
+],
+"cong-thuc.theo_dang.khang_dinh": [
+"tvc_sang",
+"soi_dong",
+"qua_tang"
+],
+"cong-thuc.theo_dang.phep_tinh": [
+"con_so",
+"danh_sach",
+"so_sanh"
+],
+"cong-thuc.theo_dang.so_sanh": [
+"so_sanh",
+"con_so",
+"tvc_sang",
+"soi_dong"
+],
+"cong-thuc.theo_dang.soi_nhan": [
+"tvc_sang",
+"danh_sach",
+"so_sanh",
+"con_so"
+],
+"cong-thuc.theo_dang.truoc_sau": [
+"so_sanh",
+"ke_chuyen",
+"tvc_sang",
+"soi_dong"
+],
+"cong-thuc.theo_dang.tung_buoc": [
+"danh_sach",
+"ke_chuyen",
+"tvc_sang"
+],
+"cong-thuc.theo_dang.van_de_giai_phap": [
+"tin_nhanh",
+"ke_chuyen",
+"soi_dong",
+"tvc_sang"
+],
+"cong-thuc.theo_dang.vi_sao": [
+"ke_chuyen",
+"tvc_sang",
+"so_sanh"
+],
 "khung.bo_goc_px": 30,
 "khung.cho_the": [
 [

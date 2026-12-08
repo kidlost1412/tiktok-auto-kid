@@ -1,0 +1,525 @@
+{
+ "_ghi_chu": "Công thức dựng và cách xếp khối chữ. Hợp đồng dữ liệu khối (DATA_SPEC), thời lượng khối tối thiểu, xử lý va vùng, giới hạn 26 ký tự là của máy.",
+ "cong_thuc": {
+  "tvc_sang": {
+   "ten": "TVC sang",
+   "mo": [
+    "hook_mat_na",
+    "hook_bang",
+    "hook_go_may"
+   ],
+   "giua": [
+    "lower_third",
+    "vong_tron",
+    "da_quang",
+    "nhan_dan"
+   ],
+   "chot": [
+    "the_qua",
+    "nut_gio_hang"
+   ],
+   "phu_de": [
+    "mo_sang",
+    "to_dan",
+    "quet_mau",
+    "hop_mo"
+   ],
+   "chuyen_canh": [
+    "fade",
+    "smoothleft",
+    "smoothup"
+   ],
+   "chuyen_dong": [
+    "zoom_vao",
+    "zoom_ra"
+   ],
+   "mau": [
+    "am",
+    "mat",
+    "tu_nhien"
+   ],
+   "nhac": [
+    "tvc-doanh-nghiep",
+    "piano-nhe",
+    "tiktok"
+   ],
+   "sfx": [
+    "gon",
+    "vua"
+   ],
+   "atmos": {
+    "leak": 0.7,
+    "vignette": 0.6,
+    "grain": 0.3
+   },
+   "nhip": "vua"
+  },
+  "soi_dong": {
+   "ten": "Bán hàng sôi động",
+   "mo": [
+    "hook_dap",
+    "hook_tem",
+    "hook_tung_tu"
+   ],
+   "giua": [
+    "bong_chu",
+    "dai_chay",
+    "nhan_dan",
+    "mui_ten_chi"
+   ],
+   "chot": [
+    "hop_qua",
+    "nut_gio_hang",
+    "the_qua"
+   ],
+   "phu_de": [
+    "o_nhay",
+    "vien_day",
+    "nhich_len"
+   ],
+   "chuyen_canh": [
+    "slideleft",
+    "slideup",
+    "zoomin",
+    "hon_hop"
+   ],
+   "chuyen_dong": [
+    "hon_hop"
+   ],
+   "mau": [
+    "tuoi",
+    "tuong_phan"
+   ],
+   "nhac": [
+    "vui-mua-sam",
+    "tiktok"
+   ],
+   "sfx": [
+    "soi_dong",
+    "mo_dau_am"
+   ],
+   "atmos": {
+    "leak": 0.3,
+    "vignette": 0.2,
+    "grain": 0.0
+   },
+   "nhip": "nhanh"
+  },
+  "danh_sach": {
+   "ten": "Danh sách lý do",
+   "mo": [
+    "hook_bang",
+    "hook_go_may",
+    "hook_mat_na"
+   ],
+   "giua": [
+    "checklist"
+   ],
+   "chot": [
+    "bang_qua",
+    "the_qua"
+   ],
+   "phu_de": [
+    "to_dan",
+    "gach_chay",
+    "o_nhay"
+   ],
+   "chuyen_canh": [
+    "slideleft",
+    "slideup",
+    "smoothleft"
+   ],
+   "chuyen_dong": [
+    "zoom_vao",
+    "lia_trai",
+    "lia_phai"
+   ],
+   "mau": [
+    "tuoi",
+    "tu_nhien"
+   ],
+   "nhac": [
+    "tvc-doanh-nghiep",
+    "vui-mua-sam",
+    "tiktok"
+   ],
+   "sfx": [
+    "vua"
+   ],
+   "atmos": {
+    "leak": 0.3,
+    "vignette": 0.3,
+    "grain": 0.0
+   },
+   "nhip": "vua"
+  },
+  "con_so": {
+   "ten": "Con số",
+   "mo": [
+    "hook_dap",
+    "hook_tung_tu"
+   ],
+   "giua": [
+    "so_dem",
+    "bong_chu",
+    "da_quang"
+   ],
+   "chot": [
+    "nut_gio_hang",
+    "the_qua"
+   ],
+   "phu_de": [
+    "vien_day",
+    "to_dan",
+    "nhich_len"
+   ],
+   "chuyen_canh": [
+    "zoomin",
+    "slideup",
+    "hon_hop"
+   ],
+   "chuyen_dong": [
+    "zoom_vao",
+    "hon_hop"
+   ],
+   "mau": [
+    "tuong_phan",
+    "tuoi"
+   ],
+   "nhac": [
+    "vui-mua-sam",
+    "tvc-doanh-nghiep",
+    "tiktok"
+   ],
+   "sfx": [
+    "vua",
+    "soi_dong",
+    "mo_dau_am"
+   ],
+   "atmos": {
+    "leak": 0.2,
+    "vignette": 0.4,
+    "grain": 0.0
+   },
+   "nhip": "nhanh"
+  },
+  "so_sanh": {
+   "ten": "So sánh",
+   "mo": [
+    "hook_hoi",
+    "hook_tem",
+    "hook_dap"
+   ],
+   "giua": [
+    "so_sanh",
+    "vong_tron"
+   ],
+   "chot": [
+    "the_qua",
+    "hop_qua"
+   ],
+   "phu_de": [
+    "o_nhay",
+    "to_dan",
+    "gach_chay"
+   ],
+   "chuyen_canh": [
+    "slideleft",
+    "smoothleft",
+    "hon_hop"
+   ],
+   "chuyen_dong": [
+    "zoom_vao",
+    "zoom_ra"
+   ],
+   "mau": [
+    "tu_nhien",
+    "tuoi"
+   ],
+   "nhac": [
+    "tvc-doanh-nghiep",
+    "tiktok"
+   ],
+   "sfx": [
+    "vua",
+    "mo_dau_am"
+   ],
+   "atmos": {
+    "leak": 0.2,
+    "vignette": 0.3,
+    "grain": 0.0
+   },
+   "nhip": "vua"
+  },
+  "ke_chuyen": {
+   "ten": "Kể chuyện nhà vườn",
+   "mo": [
+    "hook_go_may",
+    "hook_hoi",
+    "hook_mat_na"
+   ],
+   "giua": [
+    "lower_third",
+    "da_quang"
+   ],
+   "chot": [
+    "the_qua",
+    "nut_gio_hang"
+   ],
+   "phu_de": [
+    "mo_sang",
+    "hop_mo",
+    "to_dan"
+   ],
+   "chuyen_canh": [
+    "fade",
+    "smoothup"
+   ],
+   "chuyen_dong": [
+    "zoom_vao",
+    "lia_trai",
+    "lia_phai"
+   ],
+   "mau": [
+    "am",
+    "mat"
+   ],
+   "nhac": [
+    "que-acoustic",
+    "tiktok"
+   ],
+   "sfx": [
+    "gon",
+    "vua"
+   ],
+   "atmos": {
+    "leak": 0.5,
+    "vignette": 0.5,
+    "grain": 0.4
+   },
+   "nhip": "vua"
+  },
+  "tin_nhanh": {
+   "ten": "Tin nhanh mùa vụ",
+   "mo": [
+    "hook_tem",
+    "hook_bang"
+   ],
+   "giua": [
+    "canh_bao",
+    "dai_chay",
+    "mui_ten_chi"
+   ],
+   "chot": [
+    "nut_gio_hang",
+    "the_qua"
+   ],
+   "phu_de": [
+    "vien_day",
+    "o_nhay",
+    "gach_chay"
+   ],
+   "chuyen_canh": [
+    "slideleft",
+    "slideup",
+    "hon_hop"
+   ],
+   "chuyen_dong": [
+    "hon_hop"
+   ],
+   "mau": [
+    "tuong_phan",
+    "tuoi"
+   ],
+   "nhac": [
+    "vui-mua-sam",
+    "tiktok"
+   ],
+   "sfx": [
+    "soi_dong",
+    "mo_dau_am"
+   ],
+   "atmos": {
+    "leak": 0.1,
+    "vignette": 0.3,
+    "grain": 0.0
+   },
+   "nhip": "nhanh"
+  },
+  "qua_tang": {
+   "ten": "Quà tặng là chính",
+   "mo": [
+    "hook_dap",
+    "hook_tem",
+    "hook_bang"
+   ],
+   "giua": [
+    "bong_chu",
+    "nhan_dan"
+   ],
+   "chot": [
+    "hop_qua",
+    "bang_qua"
+   ],
+   "phu_de": [
+    "o_nhay",
+    "nhich_len",
+    "to_dan"
+   ],
+   "chuyen_canh": [
+    "slideup",
+    "zoomin",
+    "hon_hop"
+   ],
+   "chuyen_dong": [
+    "hon_hop",
+    "zoom_vao"
+   ],
+   "mau": [
+    "tuoi",
+    "am"
+   ],
+   "nhac": [
+    "vui-mua-sam",
+    "tet-le-hoi",
+    "tiktok"
+   ],
+   "sfx": [
+    "soi_dong",
+    "mo_dau_am",
+    "vua"
+   ],
+   "atmos": {
+    "leak": 0.4,
+    "vignette": 0.2,
+    "grain": 0.0
+   },
+   "nhip": "vua"
+  }
+ },
+ "theo_dang": {
+  "_ghi_chu": "Dạng bài (THAN trong viet_loi.py) → công thức hợp, tiện nhất đứng trước. Có cả khoá cũ của kịch bản đã lưu.",
+  "van_de_giai_phap": [
+   "tin_nhanh",
+   "ke_chuyen",
+   "soi_dong",
+   "tvc_sang"
+  ],
+  "ba_sai_lam": [
+   "danh_sach",
+   "tin_nhanh",
+   "soi_dong"
+  ],
+  "so_sanh": [
+   "so_sanh",
+   "con_so",
+   "tvc_sang",
+   "soi_dong"
+  ],
+  "go_ngai": [
+   "so_sanh",
+   "ke_chuyen",
+   "tvc_sang"
+  ],
+  "phep_tinh": [
+   "con_so",
+   "danh_sach",
+   "so_sanh"
+  ],
+  "vi_sao": [
+   "ke_chuyen",
+   "tvc_sang",
+   "so_sanh"
+  ],
+  "truoc_sau": [
+   "so_sanh",
+   "ke_chuyen",
+   "tvc_sang",
+   "soi_dong"
+  ],
+  "chuyen_that_bai": [
+   "ke_chuyen",
+   "tin_nhanh",
+   "soi_dong"
+  ],
+  "hoai_nghi": [
+   "so_sanh",
+   "ke_chuyen",
+   "tvc_sang"
+  ],
+  "tung_buoc": [
+   "danh_sach",
+   "ke_chuyen",
+   "tvc_sang"
+  ],
+  "khach_hoi": [
+   "ke_chuyen",
+   "so_sanh",
+   "tin_nhanh"
+  ],
+  "soi_nhan": [
+   "tvc_sang",
+   "danh_sach",
+   "so_sanh",
+   "con_so"
+  ],
+  "dau_hieu": [
+   "danh_sach",
+   "tin_nhanh",
+   "ke_chuyen"
+  ],
+  "khang_dinh": [
+   "tvc_sang",
+   "soi_dong",
+   "qua_tang"
+  ]
+ },
+ "khoi_toi_da": 8,
+ "moc": {
+  "hook_dap_s": 1.5,
+  "hook_toi_da_s": 3.2,
+  "hook_them_s": 0.3,
+  "khoi_som_s": 1.5,
+  "chot_truoc_cau_cuoi_s": 0.15,
+  "chot_toi_thieu_s": 5,
+  "chot_toi_da_s": 7
+ },
+ "qua": {
+  "mau_cau": [
+   "MUA {c} TẶNG {it}",
+   "TẶNG {it} KHI MUA {c}",
+   "ĐẶT {c} – TẶNG {it}"
+  ],
+  "tieu_de": [
+   "QUÀ TẶNG",
+   "TẶNG KÈM",
+   "QUÀ CHO BÀ CON",
+   "ƯU ĐÃI QUÀ"
+  ],
+  "keu_goi": [
+   "BẤM GIỎ HÀNG",
+   "ĐẶT NGAY TRONG GIỎ",
+   "BẤM GIỎ NHẬN QUÀ"
+  ],
+  "chot_mac_dinh": [
+   "QUÀ TẶNG THEO ĐƠN",
+   "BẤM GIỎ HÀNG"
+  ]
+ },
+ "du_phong": {
+  "lower_third_dong2": "Chính hãng Toàn Cầu",
+  "nhan_dan": "CHÍNH HÃNG"
+ },
+ "da_dang": {
+  "bo_dung_nhieu": 2,
+  "dung_sai": 1,
+  "thu_lai": 12
+ },
+ "atmos_hue": [
+  0,
+  20,
+  40,
+  300,
+  330
+ ]
+}

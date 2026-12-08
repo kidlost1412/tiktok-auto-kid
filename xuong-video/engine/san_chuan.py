@@ -12,4 +12,6 @@ KHOANG = {
     "am.nang_toi_da_1_tren": (2, None),          # nhát nặng tối đa 1/2 số cử chỉ, để lời còn rõ
     # Khung: mặt trong ô ở 30–45% chiều cao (thấp hơn mất đầu / cao hơn hụt cằm); viền, bo góc không âm (mask/pad hỏng)
     "khung.mat_trong_o": (0.30, 0.45), "khung.vien_px": (0, None), "khung.bo_goc_px": (0, None),
+    # Công thức: ít nhất 1 khối; chốt dài 2–15 s (ngắn hơn không kịp đọc thẻ quà)
+    "cong_thuc.khoi_toi_da": (1, None), "cong_thuc.moc.chot_toi_thieu_s": (2, 15), "cong_thuc.moc.chot_toi_da_s": (2, 15),
 }

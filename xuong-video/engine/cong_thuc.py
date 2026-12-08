@@ -1,41 +1,13 @@
 """8 CÔNG THỨC DỰNG (Kid duyệt 10/11/2026) + xếp khối theo câu/vùng + kiểm nội dung khối + chống lặp trong ngày."""
-import random, re, unicodedata
+import copy, random, re, unicodedata
+
+import gu as _gu
 
 FPS = 30
-RECIPES = {
-    "tvc_sang": {"ten": "TVC sang", "mo": ["hook_mat_na", "hook_bang", "hook_go_may"], "giua": ["lower_third", "vong_tron", "da_quang", "nhan_dan"],
-                 "chot": ["the_qua", "nut_gio_hang"], "phu_de": ["mo_sang", "to_dan", "quet_mau", "hop_mo"], "chuyen_canh": ["fade", "smoothleft", "smoothup"],
-                 "chuyen_dong": ["zoom_vao", "zoom_ra"], "mau": ["am", "mat", "tu_nhien"], "nhac": ["tvc-doanh-nghiep", "piano-nhe", "tiktok"],
-                 "sfx": ["gon", "vua"], "atmos": {"leak": 0.7, "vignette": 0.6, "grain": 0.3}, "nhip": "vua"},
-    "soi_dong": {"ten": "Bán hàng sôi động", "mo": ["hook_dap", "hook_tem", "hook_tung_tu"], "giua": ["bong_chu", "dai_chay", "nhan_dan", "mui_ten_chi"],
-                 "chot": ["hop_qua", "nut_gio_hang", "the_qua"], "phu_de": ["o_nhay", "vien_day", "nhich_len"], "chuyen_canh": ["slideleft", "slideup", "zoomin", "hon_hop"],
-                 "chuyen_dong": ["hon_hop"], "mau": ["tuoi", "tuong_phan"], "nhac": ["vui-mua-sam", "tiktok"],
-                 "sfx": ["soi_dong", "mo_dau_am"], "atmos": {"leak": 0.3, "vignette": 0.2, "grain": 0.0}, "nhip": "nhanh"},
-    "danh_sach": {"ten": "Danh sách lý do", "mo": ["hook_bang", "hook_go_may", "hook_mat_na"], "giua": ["checklist"],
-                  "chot": ["bang_qua", "the_qua"], "phu_de": ["to_dan", "gach_chay", "o_nhay"], "chuyen_canh": ["slideleft", "slideup", "smoothleft"],
-                  "chuyen_dong": ["zoom_vao", "lia_trai", "lia_phai"], "mau": ["tuoi", "tu_nhien"], "nhac": ["tvc-doanh-nghiep", "vui-mua-sam", "tiktok"],
-                  "sfx": ["vua"], "atmos": {"leak": 0.3, "vignette": 0.3, "grain": 0.0}, "nhip": "vua"},
-    "con_so": {"ten": "Con số", "mo": ["hook_dap", "hook_tung_tu"], "giua": ["so_dem", "bong_chu", "da_quang"],
-               "chot": ["nut_gio_hang", "the_qua"], "phu_de": ["vien_day", "to_dan", "nhich_len"], "chuyen_canh": ["zoomin", "slideup", "hon_hop"],
-               "chuyen_dong": ["zoom_vao", "hon_hop"], "mau": ["tuong_phan", "tuoi"], "nhac": ["vui-mua-sam", "tvc-doanh-nghiep", "tiktok"],
-               "sfx": ["vua", "soi_dong", "mo_dau_am"], "atmos": {"leak": 0.2, "vignette": 0.4, "grain": 0.0}, "nhip": "nhanh"},
-    "so_sanh": {"ten": "So sánh", "mo": ["hook_hoi", "hook_tem", "hook_dap"], "giua": ["so_sanh", "vong_tron"],
-                "chot": ["the_qua", "hop_qua"], "phu_de": ["o_nhay", "to_dan", "gach_chay"], "chuyen_canh": ["slideleft", "smoothleft", "hon_hop"],
-                "chuyen_dong": ["zoom_vao", "zoom_ra"], "mau": ["tu_nhien", "tuoi"], "nhac": ["tvc-doanh-nghiep", "tiktok"],
-                "sfx": ["vua", "mo_dau_am"], "atmos": {"leak": 0.2, "vignette": 0.3, "grain": 0.0}, "nhip": "vua"},
-    "ke_chuyen": {"ten": "Kể chuyện nhà vườn", "mo": ["hook_go_may", "hook_hoi", "hook_mat_na"], "giua": ["lower_third", "da_quang"],
-                  "chot": ["the_qua", "nut_gio_hang"], "phu_de": ["mo_sang", "hop_mo", "to_dan"], "chuyen_canh": ["fade", "smoothup"],
-                  "chuyen_dong": ["zoom_vao", "lia_trai", "lia_phai"], "mau": ["am", "mat"], "nhac": ["que-acoustic", "tiktok"],
-                  "sfx": ["gon", "vua"], "atmos": {"leak": 0.5, "vignette": 0.5, "grain": 0.4}, "nhip": "vua"},
-    "tin_nhanh": {"ten": "Tin nhanh mùa vụ", "mo": ["hook_tem", "hook_bang"], "giua": ["canh_bao", "dai_chay", "mui_ten_chi"],
-                  "chot": ["nut_gio_hang", "the_qua"], "phu_de": ["vien_day", "o_nhay", "gach_chay"], "chuyen_canh": ["slideleft", "slideup", "hon_hop"],
-                  "chuyen_dong": ["hon_hop"], "mau": ["tuong_phan", "tuoi"], "nhac": ["vui-mua-sam", "tiktok"],
-                  "sfx": ["soi_dong", "mo_dau_am"], "atmos": {"leak": 0.1, "vignette": 0.3, "grain": 0.0}, "nhip": "nhanh"},
-    "qua_tang": {"ten": "Quà tặng là chính", "mo": ["hook_dap", "hook_tem", "hook_bang"], "giua": ["bong_chu", "nhan_dan"],
-                 "chot": ["hop_qua", "bang_qua"], "phu_de": ["o_nhay", "nhich_len", "to_dan"], "chuyen_canh": ["slideup", "zoomin", "hon_hop"],
-                 "chuyen_dong": ["hon_hop", "zoom_vao"], "mau": ["tuoi", "am"], "nhac": ["vui-mua-sam", "tet-le-hoi", "tiktok"],
-                 "sfx": ["soi_dong", "mo_dau_am", "vua"], "atmos": {"leak": 0.4, "vignette": 0.2, "grain": 0.0}, "nhip": "vua"},
-}
+# Gu công thức (gu/_mac_dinh/cong-thuc.json; lịch sử từng số ở git trước 08/12)
+_G = copy.deepcopy(_gu.hien_tai().cong_thuc)
+_MOC, _QUA, _DD = _G["moc"], _G["qua"], _G["da_dang"]
+RECIPES = _G["cong_thuc"]
 KHOI_MO = sorted({k for r in RECIPES.values() for k in r["mo"]})
 KHOI_CHOT = sorted({k for r in RECIPES.values() for k in r["chot"]})
 ZONE = {"lower_third": "LOWER"}           # còn lại đều ở vùng TOP (trừ hook_dap: CENTER, ngắn)
@@ -94,8 +66,8 @@ def _so_ok(v, don_vi, hop):
 
 # ---------------------------------------------------------------- QUÀ CHỐT: mỗi video chốt bằng MỘT mức quà thật trong hồ sơ, chữ/kiểu thẻ đổi theo video
 CHOT_QUA = ("the_qua", "hop_qua", "bang_qua")
-HEADER_QUA = ("QUÀ TẶNG", "TẶNG KÈM", "QUÀ CHO BÀ CON", "ƯU ĐÃI QUÀ")
-CTA_QUA = ("BẤM GIỎ HÀNG", "ĐẶT NGAY TRONG GIỎ", "BẤM GIỎ NHẬN QUÀ")
+HEADER_QUA = tuple(_QUA["tieu_de"])
+CTA_QUA = tuple(_QUA["keu_goi"])
 _SO_CHU = {"mot": "1", "hai": "2", "ba": "3", "bon": "4", "nam": "5", "sau": "6", "bay": "7", "tam": "8", "chin": "9", "muoi": "10"}
 _CHUNG = {"kem", "chai", "goi", "can", "binh", "hop", "tui", "lon", "phan", "cho", "va", "mot", "them"}
 
@@ -153,8 +125,8 @@ def dong_qua(e, rng):
     sl = mua.group(1) if mua else ""
     sl2 = re.match(r"^\d+", sl).group(0) if re.match(r"^\d+", sl) else sl
     if mua:
-        kieu = rng.choice((0, 1, 2))
-        mau = [lambda it, c: f"MUA {c} TẶNG {it}", lambda it, c: f"TẶNG {it} KHI MUA {c}", lambda it, c: f"ĐẶT {c} – TẶNG {it}"][kieu]
+        kieu = rng.choice(tuple(range(len(_QUA["mau_cau"]))))
+        mau = lambda it, c, _m=_QUA["mau_cau"][kieu]: _m.format(it=it, c=c)
         ds = [mau(mon + (" " + gia_s if gia_s else ""), sl), mau(mon, sl), mau(mon1, sl), mau(mon1, sl2), f"MUA {sl2} TẶNG {mon1}"]   # không bao giờ bỏ điều kiện mua (quá dài → cắt bớt đuôi tên quà)
     elif dk:
         ds = [f"{dk} TẶNG {mon}", f"{dk} TẶNG {mon1}"]
@@ -190,7 +162,7 @@ DATA_SPEC = """Nội dung khối (chữ IN HOA ngắn, đúng sự thật sản 
 def fallback(ten):
     """Khối giữa dự phòng CHUNG cho mọi sản phẩm — chỉ dùng tên sản phẩm (lỗi rà soát #5: trước đây cứng chữ Nano Đồng)."""
     ten = (ten or "").upper()[:30]
-    return {"lower_third": {"dong1": ten, "dong2": "Chính hãng Toàn Cầu"}, "nhan_dan": {"text": "CHÍNH HÃNG"},
+    return {"lower_third": {"dong1": ten, "dong2": _G["du_phong"]["lower_third_dong2"]}, "nhan_dan": {"text": _G["du_phong"]["nhan_dan"]},
             "vong_tron": {"nhan": ten[:22]}, "mui_ten_chi": {"text": ten[:22]}, "dai_chay": {"text": ten}}
 
 
@@ -312,7 +284,7 @@ def mo_ta_khoi():
 KHOI_CHU_LON = ["chu_dap", "chu_mat_na", "chu_nghieng", "chu_tang", "chu_so", "chu_gach"]
 KHOI_TAT_CA = sorted(mo_ta_khoi())                   # mọi loại khối Remotion đã đăng ký (REGISTRY trong Blocks.tsx)
 KHOI_NOI_BAT = {"bong_chu", "da_quang", "so_dem", "canh_bao"} | set(KHOI_CHU_LON)   # cộng thêm mọi hook_* và khối chốt
-MAX_KHOI = 8
+MAX_KHOI = _G["khoi_toi_da"]
 VI_TRI_ZONE = {"tren": "TOP", "giua": "MID", "duoi": "LOWER"}
 VI_TRI_TOP = {"tren": 250, "giua": 720, "duoi": 1060}
 
@@ -379,7 +351,7 @@ def xep_khoi(recipe_key, khoi_ai, sents, total, st, rng, ten_thuong_hieu, words=
         if hop:
             loai = rng.choice(hop)
             mids.append(({"loai": loai, "du_lieu": dict(fb[loai]), "cau": rng.choice(range(1, len(sents) - 1)), "tu": None, "den": None, "vi_tri": None, "am": None}, None))
-    som = any(fr and fr[0] < int(1.5 * FPS) for _, fr in mids)         # đạo diễn đã đặt khối ngay đầu bài → không chèn câu mở dự phòng
+    som = any(fr and fr[0] < int(_MOC["khoi_som_s"] * FPS) for _, fr in mids)         # đạo diễn đã đặt khối ngay đầu bài → không chèn câu mở dự phòng
     h_it = h_fr = hook_loai = hook_data = None
     if hook:
         h_it, h_fr = hook
@@ -389,7 +361,7 @@ def xep_khoi(recipe_key, khoi_ai, sents, total, st, rng, ten_thuong_hieu, words=
         hook_data = {"text": _txt(st.get("chu_the_mo") or ten_thuong_hieu, 30), "nhan": 0}
         hook_loai = st.get("ep_mo") or rng.choice(R["mo"])
     ct_qua = chot_qua(st, " ".join(s.get("text") or " ".join(w.get("w", "") for w in s.get("words") or []) for s in sents), rng)   # mọi video chốt bằng một mức quà thật (None: hồ sơ không có quà)
-    d1, d2 = st.get("chu_chot_1") or "QUÀ TẶNG THEO ĐƠN", st.get("chu_chot_2") or "BẤM GIỎ HÀNG"
+    d1, d2 = st.get("chu_chot_1") or _QUA["chot_mac_dinh"][0], st.get("chu_chot_2") or _QUA["chot_mac_dinh"][1]
     if ct_qua:
         d1, d2 = ct_qua["dong1"], st.get("chu_chot_2") or ct_qua["dong2"]
     c_it = cta[0] if cta else {"vi_tri": None, "am": None}
@@ -411,9 +383,9 @@ def xep_khoi(recipe_key, khoi_ai, sents, total, st, rng, ten_thuong_hieu, words=
             data.setdefault("tieu_de", ct_qua["header"])
         if not data["cac_muc"]:
             loai_chot = "hop_qua"
-    cta_f0 = max(int(round((sents[-1]["s"] - 0.15) * FPS)), dur_f - 5 * FPS)
+    cta_f0 = max(int(round((sents[-1]["s"] - _MOC["chot_truoc_cau_cuoi_s"]) * FPS)), dur_f - _MOC["chot_toi_thieu_s"] * FPS)
     if cta and cta[1]:                                  # đạo diễn nêu mốc chốt → tôn trọng, nhưng chốt không dài quá 7 s
-        cta_f0 = max(dur_f - 7 * FPS, cta[1][0])
+        cta_f0 = max(dur_f - _MOC["chot_toi_da_s"] * FPS, cta[1][0])
     blocks = []
 
     def gan(b, it):
@@ -427,7 +399,7 @@ def xep_khoi(recipe_key, khoi_ai, sents, total, st, rng, ten_thuong_hieu, words=
         if h_fr:
             f0, f1 = max(2, h_fr[0]), h_fr[1]
         else:
-            h_end = 1.5 if hook_loai == "hook_dap" else min(S(0)["e"] + 0.3, 3.2)
+            h_end = _MOC["hook_dap_s"] if hook_loai == "hook_dap" else min(S(0)["e"] + _MOC["hook_them_s"], _MOC["hook_toi_da_s"])
             f0, f1 = 2, int(h_end * FPS)
         zone = "CENTER" if hook_loai == "hook_dap" else "TOP"
         blocks.append(gan({"loai": hook_loai, "f0": f0, "f1": f1, "data": hook_data, "zone": zone}, h_it))
@@ -487,7 +459,7 @@ def khung_tron(doan, blocks, nguong=0.4, toi_thieu=1.2):
 def chon_atmos(recipe_key, rng, cuts_f):
     a = RECIPES[recipe_key]["atmos"]
     return {"vignette": rng.random() < a["vignette"], "grain": rng.random() < a["grain"], "leaks": [],
-            "hue": rng.choice([0, 20, 40, 300, 330])}
+            "hue": rng.choice(_G["atmos_hue"])}
 
 
 def chu_ky(info):
@@ -499,17 +471,7 @@ TAT_CA = {"phu_de": ["to_dan", "mo_sang", "o_nhay", "gach_chay", "nhich_len", "h
           "sfx": ["gon", "vua", "soi_dong", "mo_dau_am"]}
 
 
-CT_HOP = {   # dạng bài (THAN trong viet_loi.py) → các công thức hợp (tiện nhất đứng trước); không biết dạng → mọi công thức
-    "van_de_giai_phap": ["tin_nhanh", "ke_chuyen", "soi_dong", "tvc_sang"], "ba_sai_lam": ["danh_sach", "tin_nhanh", "soi_dong"],
-    "so_sanh": ["so_sanh", "con_so", "tvc_sang", "soi_dong"], "go_ngai": ["so_sanh", "ke_chuyen", "tvc_sang"],
-    "phep_tinh": ["con_so", "danh_sach", "so_sanh"], "vi_sao": ["ke_chuyen", "tvc_sang", "so_sanh"],
-    # khoá cũ (kịch bản/thống kê đã lưu trước khi đổi bộ THAN) — giữ để vẫn xếp được công thức
-    "truoc_sau": ["so_sanh", "ke_chuyen", "tvc_sang", "soi_dong"], "chuyen_that_bai": ["ke_chuyen", "tin_nhanh", "soi_dong"],
-    "hoai_nghi": ["so_sanh", "ke_chuyen", "tvc_sang"],
-    "tung_buoc": ["danh_sach", "ke_chuyen", "tvc_sang"], "khach_hoi": ["ke_chuyen", "so_sanh", "tin_nhanh"],
-    "soi_nhan": ["tvc_sang", "danh_sach", "so_sanh", "con_so"], "dau_hieu": ["danh_sach", "tin_nhanh", "ke_chuyen"],
-    "khang_dinh": ["tvc_sang", "soi_dong", "qua_tang"],
-}
+CT_HOP = _G["theo_dang"]
 
 
 def ct_hop(dang=None, goc=None):
@@ -530,7 +492,7 @@ def dem_cong_thuc(used_sigs):
     return counts
 
 
-def ct_cho_dao_dien(used_sigs, bo=2):
+def ct_cho_dao_dien(used_sigs, bo=_DD["bo_dung_nhieu"]):
     """Danh sách công thức đưa đạo diễn chọn: bỏ `bo` công thức DÙNG NHIỀU NHẤT trong ngày (nếu thật sự nhiều hơn công thức ít nhất)."""
     c = dem_cong_thuc(used_sigs); low = min(c.values())
     nhieu = [k for k in sorted(c, key=lambda k: (-c[k], k))[:bo] if c[k] > low]
@@ -552,7 +514,7 @@ def chuan_hoa(st, rng, used_sigs, tu_do=False, dang=None, goc=None):
         key = rng.choice(ap_dung(hop))
     elif tu_do:
         key = key0
-        if counts[key0] > low + 1:
+        if counts[key0] > low + _DD["dung_sai"]:
             thay = ap_dung(hop)
             key = rng.choice(thay) if counts[thay[0]] < counts[key0] else key0
     else:
@@ -578,7 +540,7 @@ def chuan_hoa(st, rng, used_sigs, tu_do=False, dang=None, goc=None):
     ai_chot = [k.get("loai") for k in st.get("khoi", []) if k.get("loai") in KHOI_CHOT]
     st["ep_mo"] = ai_mo[0] if ai_mo else rng.choice(R["mo"])
     st["ep_chot"] = ai_chot[0] if ai_chot else rng.choice(R["chot"])
-    for _ in range(12):                          # đổi dần cho tới khi không trùng video nào trong ngày (luôn chạy, kể cả tu_do)
+    for _ in range(_DD["thu_lai"]):                          # đổi dần cho tới khi không trùng video nào trong ngày (luôn chạy, kể cả tu_do)
         sig = chu_ky({"cong_thuc": key, "hook": st["ep_mo"], "phu_de": st["phu_de"], "chot": st["ep_chot"], "sfx": st["sfx"]})
         if sig not in used_sigs:
             break
