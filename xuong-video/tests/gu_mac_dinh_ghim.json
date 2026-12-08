@@ -712,33 +712,6 @@
 "ting",
 "tick"
 ],
-"am.theo_phong_cach.chuyen_gia_tin_nhanh.ma": "chuyen",
-"am.theo_phong_cach.chuyen_gia_tin_nhanh.mat_do_10s": 10,
-"am.theo_phong_cach.chuyen_gia_tin_nhanh.tranh": [
-"lap_lanh",
-"vo_tay",
-"roi_phep"
-],
-"am.theo_phong_cach.ke_chuyen_nha_vuon.ma": "ke",
-"am.theo_phong_cach.ke_chuyen_nha_vuon.mat_do_10s": 10,
-"am.theo_phong_cach.ke_chuyen_nha_vuon.tranh": [
-"thong_bao",
-"no_lon",
-"vo_tay"
-],
-"am.theo_phong_cach.tvc_cao_cap.ma": "sang",
-"am.theo_phong_cach.tvc_cao_cap.mat_do_10s": 10,
-"am.theo_phong_cach.tvc_cao_cap.tranh": [
-"vo_tay",
-"sai",
-"thong_bao",
-"no_lon"
-],
-"am.theo_phong_cach.viral_soi_dong.ma": "manh",
-"am.theo_phong_cach.viral_soi_dong.mat_do_10s": 10,
-"am.theo_phong_cach.viral_soi_dong.tranh": [
-"nen_vuon"
-],
 "am.toi_da_file": 2,
 "am.toi_da_nhom.bop": 6,
 "am.toi_da_nhom.chup": 2,
@@ -1592,10 +1565,139 @@ null,
 "khung_nho",
 "day_zoom"
 ],
+"dao-dien.phong_cach._mo": true,
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.agy.chuyen_canh": [
+"slideleft",
+"slideup",
+"smoothleft"
+],
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.agy.chuyen_dong": [],
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.am.ma": "chuyen",
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.am.mat_do_10s": 10,
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.am.tranh": [
+"lap_lanh",
+"vo_tay",
+"roi_phep"
+],
 "dao-dien.phong_cach.chuyen_gia_tin_nhanh.mo_ta": "Đạo diễn kiểu chuyên gia/tin nhanh: rõ ràng, nhiều thông tin trực quan (danh sách, số đếm, so sánh), cảnh minh hoạ đúng từng ý.",
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.nhac": [
+"vui-mua-sam",
+"tvc-doanh-nghiep",
+"chill-nen"
+],
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.nhip.chu_theo_loi_toi_da": 4,
+"dao-dien.phong_cach.chuyen_gia_tin_nhanh.nhip.kieu": [
+"flash",
+"glitch",
+"rblur",
+"slices",
+"stripes",
+"vwhip",
+"whip",
+"zoom"
+],
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.agy.chuyen_canh": [
+"fade",
+"smoothup"
+],
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.agy.chuyen_dong": [
+"zoom_vao",
+"lia_trai",
+"lia_phai"
+],
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.am.ma": "ke",
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.am.mat_do_10s": 10,
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.am.tranh": [
+"thong_bao",
+"no_lon",
+"vo_tay"
+],
 "dao-dien.phong_cach.ke_chuyen_nha_vuon.mo_ta": "Đạo diễn kể chuyện nhà vườn: chân thật, gần gũi, cảnh vườn và tay người làm, nhịp vừa, cảm giác người thật việc thật.",
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.nhac": [
+"que-acoustic",
+"piano-nhe",
+"chill-nen"
+],
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.nhip.chu_theo_loi_toi_da": 3,
+"dao-dien.phong_cach.ke_chuyen_nha_vuon.nhip.kieu": [
+"blur",
+"rblur",
+"ripple",
+"slices",
+"whip",
+"zoom"
+],
+"dao-dien.phong_cach.tvc_cao_cap.agy.chuyen_canh": [
+"fade",
+"smoothleft",
+"smoothup"
+],
+"dao-dien.phong_cach.tvc_cao_cap.agy.chuyen_dong": [
+"zoom_vao",
+"zoom_ra"
+],
+"dao-dien.phong_cach.tvc_cao_cap.am.ma": "sang",
+"dao-dien.phong_cach.tvc_cao_cap.am.mat_do_10s": 10,
+"dao-dien.phong_cach.tvc_cao_cap.am.tranh": [
+"vo_tay",
+"sai",
+"thong_bao",
+"no_lon"
+],
 "dao-dien.phong_cach.tvc_cao_cap.mo_ta": "Đạo diễn TVC cao cấp: nhịp chắc, cảnh đẹp nhất, ít mà sang, chữ gọn, màu sạch, chuyển cảnh mượt; khoe sản phẩm như quảng cáo truyền hình.",
+"dao-dien.phong_cach.tvc_cao_cap.nhac": [
+"tvc-doanh-nghiep",
+"piano-nhe",
+"chill-nen"
+],
+"dao-dien.phong_cach.tvc_cao_cap.nhip.chu_theo_loi_toi_da": 3,
+"dao-dien.phong_cach.tvc_cao_cap.nhip.kieu": [
+"bloom",
+"blur",
+"flash",
+"rblur",
+"ripple",
+"slices",
+"whip",
+"zoom"
+],
+"dao-dien.phong_cach.viral_soi_dong.agy.chuyen_canh": [
+"slideleft",
+"slideup",
+"zoomin",
+"hon_hop"
+],
+"dao-dien.phong_cach.viral_soi_dong.agy.chuyen_dong": [
+"hon_hop",
+"zoom_vao"
+],
+"dao-dien.phong_cach.viral_soi_dong.am.ma": "manh",
+"dao-dien.phong_cach.viral_soi_dong.am.mat_do_10s": 10,
+"dao-dien.phong_cach.viral_soi_dong.am.tranh": [
+"nen_vuon"
+],
 "dao-dien.phong_cach.viral_soi_dong.mo_ta": "Đạo diễn viral TikTok: mở đầu giật mắt trong 1 giây, nhịp nhanh, nhiều cú cắt, chia khung, zoom đập vào chữ nhấn, SFX dày, năng lượng cao.",
+"dao-dien.phong_cach.viral_soi_dong.nhac": [
+"vui-mua-sam",
+"tet-le-hoi",
+"que-acoustic"
+],
+"dao-dien.phong_cach.viral_soi_dong.nhip.chu_theo_loi_toi_da": 6,
+"dao-dien.phong_cach.viral_soi_dong.nhip.kieu": [
+"bloom",
+"burst",
+"flash",
+"glitch",
+"rblur",
+"ripple",
+"slices",
+"spin",
+"stripes",
+"vwhip",
+"warp",
+"whip",
+"zoom"
+],
 "dao-dien.thuc_don.mau_nhan": [
 "vang",
 "xanh_la",
@@ -2256,26 +2358,6 @@ null,
 "chill-nen",
 "piano-nhe"
 ],
-"nhac.theo_phong_cach.chuyen_gia_tin_nhanh": [
-"vui-mua-sam",
-"tvc-doanh-nghiep",
-"chill-nen"
-],
-"nhac.theo_phong_cach.ke_chuyen_nha_vuon": [
-"que-acoustic",
-"piano-nhe",
-"chill-nen"
-],
-"nhac.theo_phong_cach.tvc_cao_cap": [
-"tvc-doanh-nghiep",
-"piano-nhe",
-"chill-nen"
-],
-"nhac.theo_phong_cach.viral_soi_dong": [
-"vui-mua-sam",
-"tet-le-hoi",
-"que-acoustic"
-],
 "nhac.tu_loai": [
 "christmas",
 "xmas",
@@ -2454,53 +2536,6 @@ null,
 "nhip.nhip_ai.qua": "qua",
 "nhip.nhip_ai.van_de": "van_de",
 "nhip.phong_cach_mac_dinh": "ke_chuyen_nha_vuon",
-"nhip.theo_phong_cach.chuyen_gia_tin_nhanh.chu_theo_loi_toi_da": 4,
-"nhip.theo_phong_cach.chuyen_gia_tin_nhanh.kieu": [
-"flash",
-"glitch",
-"rblur",
-"slices",
-"stripes",
-"vwhip",
-"whip",
-"zoom"
-],
-"nhip.theo_phong_cach.ke_chuyen_nha_vuon.chu_theo_loi_toi_da": 3,
-"nhip.theo_phong_cach.ke_chuyen_nha_vuon.kieu": [
-"blur",
-"rblur",
-"ripple",
-"slices",
-"whip",
-"zoom"
-],
-"nhip.theo_phong_cach.tvc_cao_cap.chu_theo_loi_toi_da": 3,
-"nhip.theo_phong_cach.tvc_cao_cap.kieu": [
-"bloom",
-"blur",
-"flash",
-"rblur",
-"ripple",
-"slices",
-"whip",
-"zoom"
-],
-"nhip.theo_phong_cach.viral_soi_dong.chu_theo_loi_toi_da": 6,
-"nhip.theo_phong_cach.viral_soi_dong.kieu": [
-"bloom",
-"burst",
-"flash",
-"glitch",
-"rblur",
-"ripple",
-"slices",
-"spin",
-"stripes",
-"vwhip",
-"warp",
-"whip",
-"zoom"
-],
 "nhip.tieng_chuyen.rblur": "zoomin",
 "nhip.tieng_chuyen.slices": "slideleft",
 "nhip.tieng_chuyen.spin": "slideleft",

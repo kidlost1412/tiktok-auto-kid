@@ -1,20 +1,14 @@
 """NÉ NHÃN CHAI: biết chai nằm đâu trên màn hình (AI soát đánh dấu khung quanh chai ở từng cảnh) → dời khối chữ / mũi tên
 giỏ hàng sang chỗ trống. Editor cao cấp: chữ đặt vào khoảng trống, KHÔNG BAO GIỜ che sản phẩm."""
 W, H, FPS = 1080, 1920, 30
-RECT = {"khung_mo": (32, 140, 1016, 1560), "khung_nho": (48, 170, 984, 1500), "chia_doi": (32, 170, 1000, 740),
-        "chia_ngang": (24, 330, 508, 1080), "luoi_4": (36, 170, 490, 720)}
+import bo_cuc as _BC
+RECT = {k: tuple(r[0]) for k, r in _BC.RECTS.items()}     # ô ĐẦU (ô của cảnh chính) từng bố cục
 CAO = {"checklist": 380, "so_sanh": 360, "bang_qua": 430, "so_dem": 200, "hop_qua": 230, "nut_gio_hang": 170, "the_qua": 230,
        "canh_bao": 170, "dai_chay": 130, "hook_tung_tu": 300,
        "chu_dap": 400, "chu_mat_na": 400, "chu_nghieng": 400, "chu_tang": 420, "chu_so": 420, "chu_gach": 400}
 VUNG_PHU_DE = (1380, 1600)
 import gu as _gu
 _N = _gu.hien_tai().nhan_mat
-try:                     # bố cục mới (chia_3, ba_doc…): ô ĐẦU là ô của cảnh chính
-    import bo_cuc as _BC
-    for _k, _r in _BC.RECTS.items():
-        RECT.setdefault(_k, tuple(_r[0]))
-except Exception:
-    pass
 
 
 def hop_man_hinh(d):

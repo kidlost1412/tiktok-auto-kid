@@ -467,8 +467,7 @@ def chu_ky(info):
     return "|".join(str(info.get(k)) for k in ("cong_thuc", "hook", "phu_de", "chot", "sfx"))
 
 
-TAT_CA = {"phu_de": ["to_dan", "mo_sang", "o_nhay", "gach_chay", "nhich_len", "hop_mo", "quet_mau", "vien_day"],
-          "sfx": ["gon", "vua", "soi_dong", "mo_dau_am"]}
+TAT_CA = {"phu_de": list(_gu.hien_tai().dao_dien.thuc_don.phu_de), "sfx": list(_gu.hien_tai().dao_dien.thuc_don.sfx)}   # AI tự do chọn trong đây
 
 
 CT_HOP = _G["theo_dang"]

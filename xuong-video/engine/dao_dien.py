@@ -26,17 +26,6 @@ SO_TAY = lambda: prompt_mau.doc_luat("SO-TAY-EDITOR.md")   # sổ tay editor cao
 _DD = gu.hien_tai().dao_dien      # gu đạo diễn: gu/_mac_dinh/dao-dien.json (lịch sử từng số ở git trước 08/12)
 _UV, _DIEM, _CL = _DD.ung_vien, _DD.diem, _DD.chong_lap
 GU = {k: v.mo_ta for k, v in _DD.phong_cach.items()}   # mỗi đạo diễn một gu → cùng lời ra các video khác hẳn nhau
-BO_CUC_MO_TA = {
-    "day": "toàn màn hình nguyên cảnh (≤2,8 s, quá thì máy đổi sang phóng cắt)",
-    "day_zoom": "phóng cắt 1 vùng của cảnh, toàn màn (đổi khung gốc — chống reup)",
-    "pip_troi": "cảnh chính toàn màn + 1 ô cảnh phụ lớn, đặt GIỮA phía trên (vùng trời) (KHÔNG dùng khi cảnh chính là chai cận)",
-    "pip_giua": "cảnh chính + ô phụ ngang lớn, đặt GIỮA phía trên (KHÔNG dùng khi cảnh chính là chai cận)",
-    "khung_mo": "cảnh thu vào khung bo góc lớn trên nền mờ của chính nó",
-    "khung_nho": "khung bo góc gần kín màn trên nền mờ",
-    "chia_doi": "2 ô trên/dưới (cảnh chính + 1 phụ), ô 2 hiện sau — hợp so sánh trước/sau",
-    "chia_ngang": "2 cột cạnh nhau (cảnh chính + 1 phụ)",
-    "luoi_4": "lưới 2×2 (cảnh chính + 3 phụ) hiện lần lượt — chỉ 1 lần/video, đoạn ≥ 2,2 s",
-}
 
 
 # ---------------------------------------------------------------- mệt cảnh (chống lặp cảnh qua video)

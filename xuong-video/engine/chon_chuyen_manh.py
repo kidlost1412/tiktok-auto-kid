@@ -12,9 +12,10 @@ SFX_TEN = dict(_CL.tieng_chuyen)      # tên chuyển cảnh có chuyển độn
 # Bảng tra hiệu ứng 01/12 (mục 3a): kiểu chọn theo NHỊP của câu/khối tại nhát cắt + phong cách của gu — không theo xác suất.
 # Nhát nào không hợp nhịp nào thì cắt thẳng (Kid: "phải phù hợp video chứ không phải ưng là dùng").
 # Phong cách (gu đạo diễn) → kiểu chuyển cảnh được phép (bảng tra 3a).
-PHONG_CACH = {g: g for g in _N.theo_phong_cach}
-CHO_PHEP = {g: set(v["kieu"]) for g, v in _N.theo_phong_cach.items()}
-TOI_DA_LOI = {g: v["chu_theo_loi_toi_da"] for g, v in _N.theo_phong_cach.items()}   # số nhát ở khung chữ theo lời (v10 cũ: 6, mọi gu)
+_PC = {g: v.nhip for g, v in gu.hien_tai().dao_dien.phong_cach.items()}     # phong cách đạo diễn → phần nhịp (gu/dao-dien.json)
+PHONG_CACH = {g: g for g in _PC}
+CHO_PHEP = {g: set(v["kieu"]) for g, v in _PC.items()}
+TOI_DA_LOI = {g: v["chu_theo_loi_toi_da"] for g, v in _PC.items()}   # số nhát ở khung chữ theo lời (v10 cũ: 6, mọi gu)
 # (nhịp, mẫu lời | None, loại khối | (), kiểu theo thứ tự ưu tiên) — xếp từ mạnh nghĩa nhất
 NHIP = tuple((r["nhip"], re.compile(r["mau"], re.I) if r["mau"] else None, tuple(r["khoi"]), tuple(r["kieu"])) for r in _N.bang_nhip)
 KIEU_THEO_GU = {g: tuple(sorted(v)) for g, v in CHO_PHEP.items()}   # tương thích chỗ cũ đọc bảng

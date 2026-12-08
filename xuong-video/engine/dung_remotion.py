@@ -33,6 +33,7 @@ MENU_CHU = {
 MENU = {**MENU_CHU, "chuyen_canh": MENU_NEN["chuyen_canh"], "chuyen_dong": MENU_NEN["chuyen_dong"],
         "mau": list(MENU_NEN["mau"]), "nhip": MENU_NEN["nhip"]}
 _CHU = _gu.hien_tai().chu
+CHOT_MAC_DINH = _gu.hien_tai().cong_thuc.qua.chot_mac_dinh     # chữ thẻ chốt khi hồ sơ không có quà
 ACCENT = dict(_CHU.mau_nhan)
 CENTER_Y = dict(_CHU.phu_de_y)   # phụ đề đặt thấp, ngay trên vùng chữ TikTok ở đáy (~y 1600+)
 
@@ -53,7 +54,7 @@ def goi_gio_khi_mat_mui_ten(props, blocks, qua):
     """Chai chiếm chỗ nên bỏ mũi tên giỏ → thẻ chốt phải tự kêu bấm giỏ (dòng 1 quà, dòng 2 bấm giỏ)."""
     if props["arrow"].get("top") != -999:
         return
-    goi = (qua or {}).get("dong2") or "BẤM GIỎ HÀNG"
+    goi = (qua or {}).get("dong2") or CHOT_MAC_DINH[1]
     if blocks:
         loai, d = blocks[-1]["loai"], blocks[-1].setdefault("data", {})
         if loai == "nut_gio_hang":
@@ -162,8 +163,8 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
         "dong_chu": dong_chu_video(plan.get("seed", 0)),   # "gsap" = chữ lớn chuyển động GSAP (tắt / mọi video / đan xen)
         "open_card": {"kind": pick("the_mo", st.get("the_mo"), rng), "text": (st.get("chu_the_mo") or plan.get("ten_thuong_hieu", ""))[:26],
                       "f1": min(int(round((sents[0]["e"] + 0.3) * FPS)), 100)},
-        "cta": {"kind": pick("the_chot", st.get("the_chot"), rng), "line1": ((qua or {}).get("dong1") or st.get("chu_chot_1") or "QUÀ TẶNG THEO ĐƠN")[:26],
-                "line2": (st.get("chu_chot_2") or (qua or {}).get("dong2") or "BẤM GIỎ HÀNG")[:24], "f0": cta_f0,
+        "cta": {"kind": pick("the_chot", st.get("the_chot"), rng), "line1": ((qua or {}).get("dong1") or st.get("chu_chot_1") or CHOT_MAC_DINH[0])[:26],
+                "line2": (st.get("chu_chot_2") or (qua or {}).get("dong2") or CHOT_MAC_DINH[1])[:24], "f0": cta_f0,
                 "header": "🎁 " + (qua["header"] if qua else HEADER_QUA[0])},
         "arrow": {"f0": cta_f0 + 10, "label": st.get("nhan_mui_ten") or rng.choice(_CHU.mui_ten_nhan)},
         "progress_bar": st.get("thanh_tien_do") == "co",          # mặc định tắt: chỉ bật khi đạo diễn nêu

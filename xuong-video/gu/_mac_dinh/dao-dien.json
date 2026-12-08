@@ -1,18 +1,171 @@
 {
  "_ghi_chu": "Đạo diễn và chọn cảnh. Số tờ ảnh, cỡ ô, khớp tên cây, định dạng bảng dựng, cách xin thêm cảnh là của máy; ở đây là gu đạo diễn, độ rộng ứng viên, trọng số điểm, chống lặp, các bước sửa sau đạo diễn.",
  "phong_cach": {
-  "_ghi_chu": "Mỗi đạo diễn một câu, chèn vào {{gu}} của đề. Cùng lời đọc → video khác nhau.",
+  "_mo": true,
+  "_ghi_chu": "Mỗi phong cách đạo diễn gom mọi thứ đi theo nó. mo_ta: câu chèn vào {{gu}} của đề. am: mã mật độ, trần cử chỉ/10 s, nhóm tiếng tránh. nhip: kiểu chuyển cảnh được phép, số nhát ở khung chữ theo lời. nhac: thực đơn nhạc (Gemini). agy: thực đơn chuyển cảnh/chuyển động hẹp cho Gemini ([] = dùng mặc định). Gói được thêm phong cách mới, phải đủ các khoá.",
   "tvc_cao_cap": {
-   "mo_ta": "Đạo diễn TVC cao cấp: nhịp chắc, cảnh đẹp nhất, ít mà sang, chữ gọn, màu sạch, chuyển cảnh mượt; khoe sản phẩm như quảng cáo truyền hình."
+   "mo_ta": "Đạo diễn TVC cao cấp: nhịp chắc, cảnh đẹp nhất, ít mà sang, chữ gọn, màu sạch, chuyển cảnh mượt; khoe sản phẩm như quảng cáo truyền hình.",
+   "am": {
+    "ma": "sang",
+    "mat_do_10s": 10,
+    "tranh": [
+     "vo_tay",
+     "sai",
+     "thong_bao",
+     "no_lon"
+    ]
+   },
+   "nhip": {
+    "kieu": [
+     "bloom",
+     "blur",
+     "flash",
+     "rblur",
+     "ripple",
+     "slices",
+     "whip",
+     "zoom"
+    ],
+    "chu_theo_loi_toi_da": 3
+   },
+   "nhac": [
+    "tvc-doanh-nghiep",
+    "piano-nhe",
+    "chill-nen"
+   ],
+   "agy": {
+    "chuyen_canh": [
+     "fade",
+     "smoothleft",
+     "smoothup"
+    ],
+    "chuyen_dong": [
+     "zoom_vao",
+     "zoom_ra"
+    ]
+   }
   },
   "viral_soi_dong": {
-   "mo_ta": "Đạo diễn viral TikTok: mở đầu giật mắt trong 1 giây, nhịp nhanh, nhiều cú cắt, chia khung, zoom đập vào chữ nhấn, SFX dày, năng lượng cao."
+   "mo_ta": "Đạo diễn viral TikTok: mở đầu giật mắt trong 1 giây, nhịp nhanh, nhiều cú cắt, chia khung, zoom đập vào chữ nhấn, SFX dày, năng lượng cao.",
+   "am": {
+    "ma": "manh",
+    "mat_do_10s": 10,
+    "tranh": [
+     "nen_vuon"
+    ]
+   },
+   "nhip": {
+    "kieu": [
+     "bloom",
+     "burst",
+     "flash",
+     "glitch",
+     "rblur",
+     "ripple",
+     "slices",
+     "spin",
+     "stripes",
+     "vwhip",
+     "warp",
+     "whip",
+     "zoom"
+    ],
+    "chu_theo_loi_toi_da": 6
+   },
+   "nhac": [
+    "vui-mua-sam",
+    "tet-le-hoi",
+    "que-acoustic"
+   ],
+   "agy": {
+    "chuyen_canh": [
+     "slideleft",
+     "slideup",
+     "zoomin",
+     "hon_hop"
+    ],
+    "chuyen_dong": [
+     "hon_hop",
+     "zoom_vao"
+    ]
+   }
   },
   "ke_chuyen_nha_vuon": {
-   "mo_ta": "Đạo diễn kể chuyện nhà vườn: chân thật, gần gũi, cảnh vườn và tay người làm, nhịp vừa, cảm giác người thật việc thật."
+   "mo_ta": "Đạo diễn kể chuyện nhà vườn: chân thật, gần gũi, cảnh vườn và tay người làm, nhịp vừa, cảm giác người thật việc thật.",
+   "am": {
+    "ma": "ke",
+    "mat_do_10s": 10,
+    "tranh": [
+     "thong_bao",
+     "no_lon",
+     "vo_tay"
+    ]
+   },
+   "nhip": {
+    "kieu": [
+     "blur",
+     "rblur",
+     "ripple",
+     "slices",
+     "whip",
+     "zoom"
+    ],
+    "chu_theo_loi_toi_da": 3
+   },
+   "nhac": [
+    "que-acoustic",
+    "piano-nhe",
+    "chill-nen"
+   ],
+   "agy": {
+    "chuyen_canh": [
+     "fade",
+     "smoothup"
+    ],
+    "chuyen_dong": [
+     "zoom_vao",
+     "lia_trai",
+     "lia_phai"
+    ]
+   }
   },
   "chuyen_gia_tin_nhanh": {
-   "mo_ta": "Đạo diễn kiểu chuyên gia/tin nhanh: rõ ràng, nhiều thông tin trực quan (danh sách, số đếm, so sánh), cảnh minh hoạ đúng từng ý."
+   "mo_ta": "Đạo diễn kiểu chuyên gia/tin nhanh: rõ ràng, nhiều thông tin trực quan (danh sách, số đếm, so sánh), cảnh minh hoạ đúng từng ý.",
+   "am": {
+    "ma": "chuyen",
+    "mat_do_10s": 10,
+    "tranh": [
+     "lap_lanh",
+     "vo_tay",
+     "roi_phep"
+    ]
+   },
+   "nhip": {
+    "kieu": [
+     "flash",
+     "glitch",
+     "rblur",
+     "slices",
+     "stripes",
+     "vwhip",
+     "whip",
+     "zoom"
+    ],
+    "chu_theo_loi_toi_da": 4
+   },
+   "nhac": [
+    "vui-mua-sam",
+    "tvc-doanh-nghiep",
+    "chill-nen"
+   ],
+   "agy": {
+    "chuyen_canh": [
+     "slideleft",
+     "slideup",
+     "smoothleft"
+    ],
+    "chuyen_dong": []
+   }
   }
  },
  "ung_vien": {

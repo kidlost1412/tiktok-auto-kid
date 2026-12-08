@@ -8,19 +8,18 @@ from pathlib import Path
 
 import gu
 
-NHAC_GU = {k: list(v) for k, v in gu.hien_tai().nhac.theo_phong_cach.items()}
-MAU_NHAN = ["vang", "xanh_la", "cam", "do", "xanh_duong"]
-CHUYEN_MEM = {"tvc_cao_cap": ["fade", "smoothleft", "smoothup"], "ke_chuyen_nha_vuon": ["fade", "smoothup"],
-              "chuyen_gia_tin_nhanh": ["slideleft", "slideup", "smoothleft"], "viral_soi_dong": ["slideleft", "slideup", "zoomin", "hon_hop"]}
-CHUYEN_DONG = {"tvc_cao_cap": ["zoom_vao", "zoom_ra"], "ke_chuyen_nha_vuon": ["zoom_vao", "lia_trai", "lia_phai"],
-               "viral_soi_dong": ["hon_hop", "zoom_vao"]}
+_PC = gu.hien_tai().dao_dien.phong_cach      # thực đơn hẹp theo phong cách (gu/dao-dien.json)
+NHAC_GU = {k: list(v.nhac) for k, v in _PC.items()}
+MAU_NHAN = list(gu.hien_tai().dao_dien.thuc_don.mau_nhan)
+CHUYEN_MEM = {k: list(v.agy.chuyen_canh) for k, v in _PC.items() if v.agy.chuyen_canh}
+CHUYEN_DONG = {k: list(v.agy.chuyen_dong) for k, v in _PC.items() if v.agy.chuyen_dong}
 LUAT_CAT = ('- "chuyen_canh": chọn "cat" (cắt thẳng) cho ~80% video; nếu bài có nhiều đoạn khung viền (khung_mo, chia_ngang, chia_3…) thì BẮT BUỘC "cat" '
             '(chuyển mờ làm viền hai đoạn chồng bóng ma). Máy đã tự thêm tiếng vút ở nhát cắt đổi ý; cắt thẳng trong cùng ý thì im — đó là cách editor thật làm.')
 LUAT_MEM = ('- "chuyen_canh": chọn MỘT kiểu trong danh sách MENU (đã lọc theo gu của bạn). Máy chỉ áp chuyển cảnh ở nhát cắt ĐỔI CÂU khi cả hai đoạn ≥ 0,84 s; '
             'nhát cắt trong cùng câu vẫn cắt thẳng. Không chọn "cat" cho cả bài.')
 LUAT_LOI = '- Video này khung "chữ theo lời": máy tự làm chuyển cảnh mạnh ở nhát cắt đổi ý; "chuyen_canh" bạn ghi sẽ bị bỏ qua — ghi "cat".'
 O_GIU_VI_TRI = {"pip_troi": "duoi", "pip_giua": "duoi"}
-KHOI_NHIEU_NHIP = ("checklist", "so_dem", "so_sanh", "hook_go_may")
+from sfx import KHOI_NHIEU_NHIP
 AM_TOI_DA = 2
 
 _KHOA = threading.Lock()

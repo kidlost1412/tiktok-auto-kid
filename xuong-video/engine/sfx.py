@@ -235,11 +235,12 @@ def mo_ta_am():
 MUC = {k: tuple(v) for k, v in _AM.muc.items()}     # 23/11 Kid "ép dày gần v10" (v10: 20 tiếng / 21 s) → vua 10
 # Bảng tra hiệu ứng 01/12 (danh-gia-agy/bang-tra, mục 4a, 4d): gu → phong cách → trần cử chỉ/10 s + nhóm tiếng tránh.
 # Số là "(tạm)": Kid nghe thử rồi chỉnh. Gu lạ/không có → giữ trần MUC cũ.
-PHONG_CACH = {k: v["ma"] for k, v in _AM.theo_phong_cach.items()}
-MAT_DO_PC = {v["ma"]: v["mat_do_10s"] for v in _AM.theo_phong_cach.values()}   # Kid 01/12 tối: "cho phép nâng lên 20 hiệu ứng" (/video ~21 s)
+_PC = {k: v.am for k, v in _gu.hien_tai().dao_dien.phong_cach.items()}     # phong cách đạo diễn → phần âm (gu/dao-dien.json)
+PHONG_CACH = {k: v["ma"] for k, v in _PC.items()}
+MAT_DO_PC = {v["ma"]: v["mat_do_10s"] for v in _PC.values()}   # Kid 01/12 tối: "cho phép nâng lên 20 hiệu ứng" (/video ~21 s)
 TOI_DA_VIDEO = _AM.toi_da_video     # trần cử chỉ cả video    # Kid 01/12: 2 → "kém cực kì", 4 → "thưa âm rất nhiều" → về gần mức dày Kid duyệt 23/11 (10)
 MUC_BU = dict(_AM.muc_bu)
-TRANH_PC = {v["ma"]: tuple(v["tranh"]) for v in _AM.theo_phong_cach.values()}
+TRANH_PC = {v["ma"]: tuple(v["tranh"]) for v in _PC.values()}
 # bảng tra 4b "Tối đa / video" (đếm theo cử chỉ: cụm gõ/lật = 1). Kid 01/12: "đùng đùng spam" (7 nhát trầm/21 s ở khung chữ theo lời)
 TOI_DA_NHOM = dict(_AM.toi_da_nhom)
 CACH_FILE_S = _AM.cach_file_s   # một file không lặp lại trong 8 s (trừ cụm gõ/lật cùng lúc)
@@ -550,7 +551,6 @@ def _chon_file(nhoms, used, rng, lap=False, ngan=False, tranh=None, giu=None, di
 SO_DOC = re.compile(r"\d|^(hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|trăm|nghìn|ngàn|triệu)$", re.I)
 
 
-VUT_TOI_DA = 3
 
 
 def _lap_cho(nhan, cau, cuts, total, ctx, dong=None, moc=None):

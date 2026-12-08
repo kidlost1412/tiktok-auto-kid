@@ -88,43 +88,6 @@
   "soi_dong": 1,
   "mo_dau_am": 0
  },
- "theo_phong_cach": {
-  "tvc_cao_cap": {
-   "ma": "sang",
-   "mat_do_10s": 10,
-   "tranh": [
-    "vo_tay",
-    "sai",
-    "thong_bao",
-    "no_lon"
-   ]
-  },
-  "ke_chuyen_nha_vuon": {
-   "ma": "ke",
-   "mat_do_10s": 10,
-   "tranh": [
-    "thong_bao",
-    "no_lon",
-    "vo_tay"
-   ]
-  },
-  "chuyen_gia_tin_nhanh": {
-   "ma": "chuyen",
-   "mat_do_10s": 10,
-   "tranh": [
-    "lap_lanh",
-    "vo_tay",
-    "roi_phep"
-   ]
-  },
-  "viral_soi_dong": {
-   "ma": "manh",
-   "mat_do_10s": 10,
-   "tranh": [
-    "nen_vuon"
-   ]
-  }
- },
  "toi_da_video": 20,
  "toi_da_nhom": {
   "vut_nhe": 4,
