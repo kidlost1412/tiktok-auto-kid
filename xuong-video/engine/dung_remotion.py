@@ -245,10 +245,10 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
             "punch": info["punch"]}, info
 
 
-TU_CHOT = re.compile(r"^(giỏ|chốt|đặt|mua|đơn)$", re.I)
+TU_CHOT = re.compile(SFX._AM.xeng.tu, re.I)
 
 
-def gio_xeng(words, chot, rng, p=0.65):
+def gio_xeng(words, chot, rng, p=SFX._AM.xeng.p):
     """23/11 Kid: tiếng xèng/tính tiền khi lời nói đúng từ chốt đơn (giỏ/chốt/đặt/mua/đơn) trong khối chốt — có lúc có, không video nào cũng xèng.
     → giây của từ chốt đầu tiên từ lúc khối chốt hiện, hoặc None. Khối nut_gio_hang đã có tiếng tính tiền riêng."""
     if chot.get("loai") == "nut_gio_hang" or rng.random() > p:

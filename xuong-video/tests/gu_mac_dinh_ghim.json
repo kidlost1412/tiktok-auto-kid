@@ -1,1 +1,768 @@
-{}
+{
+"am.cach_file_s": 8.0,
+"am.cam": [
+"anvil",
+"transition-windy",
+"meme/",
+"vine-boom",
+"capcut-explosion",
+"metal-explosion"
+],
+"am.dem_so.db_buoc": 0.4,
+"am.dem_so.db_dau": -5.0,
+"am.gioi_han.ding_toi_da": 2,
+"am.gioi_han.sai_toi_da": 1,
+"am.ho_ui": [
+"tick",
+"bop"
+],
+"am.khoang_toi_thieu_s": 0.3,
+"am.kiem.cu_chi_toi_da_10s": 8.0,
+"am.kiem.cu_chi_toi_thieu_10s": 1.5,
+"am.lap_nghia.cach_s": 3.0,
+"am.lap_nghia.nhom": [
+"tien",
+"sai",
+"rit_dia",
+"con_dau",
+"dap"
+],
+"am.luat_khoi.anh_chup.chinh": true,
+"am.luat_khoi.anh_chup.dai_max": null,
+"am.luat_khoi.anh_chup.ddb": 0.0,
+"am.luat_khoi.anh_chup.dt": 0.05,
+"am.luat_khoi.anh_chup.dt_khung": null,
+"am.luat_khoi.anh_chup.ly": "ảnh chụp / trước-sau lật ra → flash máy ảnh",
+"am.luat_khoi.anh_chup.neo": "bat",
+"am.luat_khoi.anh_chup.nhom": [
+"chup"
+],
+"am.luat_khoi.anh_chup.uu": 1,
+"am.luat_khoi.bang_qua.chinh": true,
+"am.luat_khoi.bang_qua.dai_max": null,
+"am.luat_khoi.bang_qua.ddb": 0.0,
+"am.luat_khoi.bang_qua.dt": 0.1,
+"am.luat_khoi.bang_qua.dt_khung": null,
+"am.luat_khoi.bang_qua.ly": "bảng quà trượt xuống → lướt nhẹ",
+"am.luat_khoi.bang_qua.neo": null,
+"am.luat_khoi.bang_qua.nhom": [
+"vut_nhe"
+],
+"am.luat_khoi.bang_qua.uu": 2,
+"am.luat_khoi.bong_chu.chinh": true,
+"am.luat_khoi.bong_chu.dai_max": null,
+"am.luat_khoi.bong_chu.ddb": 0.0,
+"am.luat_khoi.bong_chu.dt": 0.1,
+"am.luat_khoi.bong_chu.dt_khung": null,
+"am.luat_khoi.bong_chu.ly": "chữ nổ kèm sao → một tiếng lấp lánh",
+"am.luat_khoi.bong_chu.neo": null,
+"am.luat_khoi.bong_chu.nhom": [
+"lap_lanh"
+],
+"am.luat_khoi.bong_chu.uu": 2,
+"am.luat_khoi.canh_bao.chinh": true,
+"am.luat_khoi.canh_bao.dai_max": 0.5,
+"am.luat_khoi.canh_bao.ddb": -3,
+"am.luat_khoi.canh_bao.dt": 0.05,
+"am.luat_khoi.canh_bao.dt_khung": null,
+"am.luat_khoi.canh_bao.ly": "băng cảnh báo → nhát trầm nhẹ (không còi sai, không chuông thanh toán)",
+"am.luat_khoi.canh_bao.neo": null,
+"am.luat_khoi.canh_bao.nhom": [
+"dap",
+"thong_bao"
+],
+"am.luat_khoi.canh_bao.uu": 1,
+"am.luat_khoi.canh_bao_sai.chinh": true,
+"am.luat_khoi.canh_bao_sai.dai_max": 0.7,
+"am.luat_khoi.canh_bao_sai.ddb": 0.0,
+"am.luat_khoi.canh_bao_sai.dt": 0.05,
+"am.luat_khoi.canh_bao_sai.dt_khung": null,
+"am.luat_khoi.canh_bao_sai.ly": "băng cảnh báo nêu cái sai → còi sai (1 lần/video)",
+"am.luat_khoi.canh_bao_sai.neo": null,
+"am.luat_khoi.canh_bao_sai.nhom": [
+"sai"
+],
+"am.luat_khoi.canh_bao_sai.uu": 1,
+"am.luat_khoi.checklist.chinh": false,
+"am.luat_khoi.checklist.dai_max": null,
+"am.luat_khoi.checklist.ddb": 0.0,
+"am.luat_khoi.checklist.dt": null,
+"am.luat_khoi.checklist.dt_khung": 4,
+"am.luat_khoi.checklist.ly": "mỗi dòng danh sách hiện → cùng một tiếng tách",
+"am.luat_khoi.checklist.neo": null,
+"am.luat_khoi.checklist.nhom": [
+"@ui"
+],
+"am.luat_khoi.checklist.uu": 2,
+"am.luat_khoi.chu_dap.chinh": true,
+"am.luat_khoi.chu_dap.dai_max": 0.5,
+"am.luat_khoi.chu_dap.ddb": -3,
+"am.luat_khoi.chu_dap.dt": 0.08,
+"am.luat_khoi.chu_dap.dt_khung": null,
+"am.luat_khoi.chu_dap.ly": "chữ lớn đập vào màn → nhát trầm nhẹ, ngắn đúng lúc chạm",
+"am.luat_khoi.chu_dap.neo": "bat",
+"am.luat_khoi.chu_dap.nhom": [
+"dap",
+"bop"
+],
+"am.luat_khoi.chu_dap.uu": 1,
+"am.luat_khoi.chu_gach.chinh": true,
+"am.luat_khoi.chu_gach.dai_max": null,
+"am.luat_khoi.chu_gach.ddb": -3,
+"am.luat_khoi.chu_gach.dt": 0.55,
+"am.luat_khoi.chu_gach.dt_khung": null,
+"am.luat_khoi.chu_gach.ly": "gạch chân vẽ xong → một tiếng ting nhẹ đúng lúc nét dừng",
+"am.luat_khoi.chu_gach.neo": "bat",
+"am.luat_khoi.chu_gach.nhom": [
+"ting"
+],
+"am.luat_khoi.chu_gach.uu": 2,
+"am.luat_khoi.chu_nghieng.chinh": true,
+"am.luat_khoi.chu_nghieng.dai_max": null,
+"am.luat_khoi.chu_nghieng.ddb": 0.0,
+"am.luat_khoi.chu_nghieng.dt": 0.05,
+"am.luat_khoi.chu_nghieng.dt_khung": null,
+"am.luat_khoi.chu_nghieng.ly": "cụm chữ nghiêng bật vào → một tiếng bật nhẹ",
+"am.luat_khoi.chu_nghieng.neo": null,
+"am.luat_khoi.chu_nghieng.nhom": [
+"@ui"
+],
+"am.luat_khoi.chu_nghieng.uu": 2,
+"am.luat_khoi.chu_so.chinh": true,
+"am.luat_khoi.chu_so.dai_max": null,
+"am.luat_khoi.chu_so.ddb": 0.0,
+"am.luat_khoi.chu_so.dt": 0.1,
+"am.luat_khoi.chu_so.dt_khung": null,
+"am.luat_khoi.chu_so.ly": "con số dừng hẳn → một tiếng ting (GSAP: đếm xong ~0,95 s)",
+"am.luat_khoi.chu_so.neo": "bat",
+"am.luat_khoi.chu_so.nhom": [
+"ting",
+"@ui_tick"
+],
+"am.luat_khoi.chu_so.uu": 1,
+"am.luat_khoi.chu_so_gsap.chinh": true,
+"am.luat_khoi.chu_so_gsap.dai_max": null,
+"am.luat_khoi.chu_so_gsap.ddb": 0.0,
+"am.luat_khoi.chu_so_gsap.dt": 0.95,
+"am.luat_khoi.chu_so_gsap.dt_khung": null,
+"am.luat_khoi.chu_so_gsap.ly": "con số dừng hẳn → một tiếng ting (GSAP: đếm xong ~0,95 s)",
+"am.luat_khoi.chu_so_gsap.neo": "bat",
+"am.luat_khoi.chu_so_gsap.nhom": [
+"ting",
+"@ui_tick"
+],
+"am.luat_khoi.chu_so_gsap.uu": 1,
+"am.luat_khoi.chu_tang.chinh": true,
+"am.luat_khoi.chu_tang.dai_max": null,
+"am.luat_khoi.chu_tang.ddb": 0.0,
+"am.luat_khoi.chu_tang.dt": 0.12,
+"am.luat_khoi.chu_tang.dt_khung": null,
+"am.luat_khoi.chu_tang.ly": "chữ quét/trượt vào → lướt nhẹ, đỉnh lúc chữ lộ",
+"am.luat_khoi.chu_tang.neo": null,
+"am.luat_khoi.chu_tang.nhom": [
+"vut_nhe"
+],
+"am.luat_khoi.chu_tang.uu": 2,
+"am.luat_khoi.chu_tang_gsap.chinh": true,
+"am.luat_khoi.chu_tang_gsap.dai_max": null,
+"am.luat_khoi.chu_tang_gsap.ddb": -1.0,
+"am.luat_khoi.chu_tang_gsap.dt": 0.14,
+"am.luat_khoi.chu_tang_gsap.dt_khung": null,
+"am.luat_khoi.chu_tang_gsap.ly": "chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng",
+"am.luat_khoi.chu_tang_gsap.neo": "bat",
+"am.luat_khoi.chu_tang_gsap.nhom": [
+"@ui_tick",
+"bop"
+],
+"am.luat_khoi.chu_tang_gsap.uu": 2,
+"am.luat_khoi.da_quang.chinh": true,
+"am.luat_khoi.da_quang.dai_max": null,
+"am.luat_khoi.da_quang.ddb": -3,
+"am.luat_khoi.da_quang.dt": 0.45,
+"am.luat_khoi.da_quang.dt_khung": null,
+"am.luat_khoi.da_quang.ly": "dạ quang quét xong chữ → một tiếng ting nhẹ",
+"am.luat_khoi.da_quang.neo": "bat",
+"am.luat_khoi.da_quang.nhom": [
+"ting"
+],
+"am.luat_khoi.da_quang.uu": 2,
+"am.luat_khoi.hook_bang.chinh": true,
+"am.luat_khoi.hook_bang.dai_max": null,
+"am.luat_khoi.hook_bang.ddb": 0.0,
+"am.luat_khoi.hook_bang.dt": 0.15,
+"am.luat_khoi.hook_bang.dt_khung": null,
+"am.luat_khoi.hook_bang.ly": "thẻ/băng trượt vào → lướt nhẹ, đỉnh lúc tới nơi",
+"am.luat_khoi.hook_bang.neo": null,
+"am.luat_khoi.hook_bang.nhom": [
+"vut_nhe"
+],
+"am.luat_khoi.hook_bang.uu": 2,
+"am.luat_khoi.hook_dap.chinh": true,
+"am.luat_khoi.hook_dap.dai_max": 0.5,
+"am.luat_khoi.hook_dap.ddb": -3,
+"am.luat_khoi.hook_dap.dt": 0.08,
+"am.luat_khoi.hook_dap.dt_khung": null,
+"am.luat_khoi.hook_dap.ly": "chữ to đập vào màn hình → một nhát trầm nhẹ, ngắn đúng lúc chạm",
+"am.luat_khoi.hook_dap.neo": "bat",
+"am.luat_khoi.hook_dap.nhom": [
+"dap",
+"bop"
+],
+"am.luat_khoi.hook_dap.uu": 1,
+"am.luat_khoi.hook_hoi.chinh": true,
+"am.luat_khoi.hook_hoi.dai_max": null,
+"am.luat_khoi.hook_hoi.ddb": 0.0,
+"am.luat_khoi.hook_hoi.dt": 0.05,
+"am.luat_khoi.hook_hoi.dt_khung": null,
+"am.luat_khoi.hook_hoi.ly": "bong bóng câu hỏi hiện → một tiếng bật nhẹ",
+"am.luat_khoi.hook_hoi.neo": null,
+"am.luat_khoi.hook_hoi.nhom": [
+"@ui"
+],
+"am.luat_khoi.hook_hoi.uu": 2,
+"am.luat_khoi.hook_mat_na.chinh": true,
+"am.luat_khoi.hook_mat_na.dai_max": null,
+"am.luat_khoi.hook_mat_na.ddb": 0.0,
+"am.luat_khoi.hook_mat_na.dt": 0.15,
+"am.luat_khoi.hook_mat_na.dt_khung": null,
+"am.luat_khoi.hook_mat_na.ly": "thanh màu quét lộ chữ → lướt nhẹ, đỉnh lúc chữ lộ",
+"am.luat_khoi.hook_mat_na.neo": null,
+"am.luat_khoi.hook_mat_na.nhom": [
+"vut_nhe"
+],
+"am.luat_khoi.hook_mat_na.uu": 2,
+"am.luat_khoi.hook_mat_na_gsap.chinh": true,
+"am.luat_khoi.hook_mat_na_gsap.dai_max": null,
+"am.luat_khoi.hook_mat_na_gsap.ddb": -1.0,
+"am.luat_khoi.hook_mat_na_gsap.dt": 0.14,
+"am.luat_khoi.hook_mat_na_gsap.dt_khung": null,
+"am.luat_khoi.hook_mat_na_gsap.ly": "chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng",
+"am.luat_khoi.hook_mat_na_gsap.neo": "bat",
+"am.luat_khoi.hook_mat_na_gsap.nhom": [
+"@ui_tick",
+"bop"
+],
+"am.luat_khoi.hook_mat_na_gsap.uu": 2,
+"am.luat_khoi.hook_tem.chinh": true,
+"am.luat_khoi.hook_tem.dai_max": null,
+"am.luat_khoi.hook_tem.ddb": 0.0,
+"am.luat_khoi.hook_tem.dt": 0.12,
+"am.luat_khoi.hook_tem.dt_khung": null,
+"am.luat_khoi.hook_tem.ly": "tem đóng xuống → tiếng đóng dấu/thịch, không phải màn trập",
+"am.luat_khoi.hook_tem.neo": "dinh",
+"am.luat_khoi.hook_tem.nhom": [
+"con_dau",
+"dap"
+],
+"am.luat_khoi.hook_tem.uu": 1,
+"am.luat_khoi.hook_tung_tu.chinh": true,
+"am.luat_khoi.hook_tung_tu.dai_max": null,
+"am.luat_khoi.hook_tung_tu.ddb": 0.0,
+"am.luat_khoi.hook_tung_tu.dt": 0.12,
+"am.luat_khoi.hook_tung_tu.dt_khung": null,
+"am.luat_khoi.hook_tung_tu.ly": "từng chữ trượt vào → một tiếng lướt nhẹ",
+"am.luat_khoi.hook_tung_tu.neo": null,
+"am.luat_khoi.hook_tung_tu.nhom": [
+"vut_nhe"
+],
+"am.luat_khoi.hook_tung_tu.uu": 2,
+"am.luat_khoi.hook_tung_tu_gsap.chinh": true,
+"am.luat_khoi.hook_tung_tu_gsap.dai_max": null,
+"am.luat_khoi.hook_tung_tu_gsap.ddb": -1.0,
+"am.luat_khoi.hook_tung_tu_gsap.dt": 0.14,
+"am.luat_khoi.hook_tung_tu_gsap.dt_khung": null,
+"am.luat_khoi.hook_tung_tu_gsap.ly": "chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng",
+"am.luat_khoi.hook_tung_tu_gsap.neo": "bat",
+"am.luat_khoi.hook_tung_tu_gsap.nhom": [
+"@ui_tick",
+"bop"
+],
+"am.luat_khoi.hook_tung_tu_gsap.uu": 2,
+"am.luat_khoi.hop_qua.chinh": true,
+"am.luat_khoi.hop_qua.dai_max": null,
+"am.luat_khoi.hop_qua.ddb": 0.0,
+"am.luat_khoi.hop_qua.dt": 0.2,
+"am.luat_khoi.hop_qua.dt_khung": null,
+"am.luat_khoi.hop_qua.ly": "hộp quà bật nắp → MỘT tiếng lấp lánh",
+"am.luat_khoi.hop_qua.neo": null,
+"am.luat_khoi.hop_qua.nhom": [
+"lap_lanh"
+],
+"am.luat_khoi.hop_qua.uu": 1,
+"am.luat_khoi.la.chinh": true,
+"am.luat_khoi.la.dai_max": null,
+"am.luat_khoi.la.ddb": -2.0,
+"am.luat_khoi.la.dt": 0.05,
+"am.luat_khoi.la.dt_khung": null,
+"am.luat_khoi.la.ly": "khối «{loai}» chưa có ánh xạ riêng → tiếng bật rất nhẹ",
+"am.luat_khoi.la.neo": null,
+"am.luat_khoi.la.nhom": [
+"@ui"
+],
+"am.luat_khoi.la.uu": 4,
+"am.luat_khoi.loi_brand.chinh": true,
+"am.luat_khoi.loi_brand.dai_max": null,
+"am.luat_khoi.loi_brand.ddb": 0.0,
+"am.luat_khoi.loi_brand.dt": 0.0,
+"am.luat_khoi.loi_brand.dt_khung": null,
+"am.luat_khoi.loi_brand.ly": "tên hàng hiện → vút phép dâng (chỉ ở tên hàng)",
+"am.luat_khoi.loi_brand.neo": null,
+"am.luat_khoi.loi_brand.nhom": [
+"roi_phep"
+],
+"am.luat_khoi.loi_brand.uu": 1,
+"am.luat_khoi.loi_dap.chinh": true,
+"am.luat_khoi.loi_dap.dai_max": null,
+"am.luat_khoi.loi_dap.ddb": -1,
+"am.luat_khoi.loi_dap.dt": 0.04,
+"am.luat_khoi.loi_dap.dt_khung": null,
+"am.luat_khoi.loi_dap.ly": "từ chính đập vào → một tiếng tách nhẹ (ưu tiên thấp)",
+"am.luat_khoi.loi_dap.neo": "bat",
+"am.luat_khoi.loi_dap.nhom": [
+"@ui_tick",
+"bop"
+],
+"am.luat_khoi.loi_dap.uu": 2,
+"am.luat_khoi.loi_dap_dung.chinh": true,
+"am.luat_khoi.loi_dap_dung.dai_max": null,
+"am.luat_khoi.loi_dap_dung.ddb": 0.0,
+"am.luat_khoi.loi_dap_dung.dt": 0.04,
+"am.luat_khoi.loi_dap_dung.dt_khung": null,
+"am.luat_khoi.loi_dap_dung.ly": "kết quả tốt đập vào → ding báo đúng",
+"am.luat_khoi.loi_dap_dung.neo": "bat",
+"am.luat_khoi.loi_dap_dung.nhom": [
+"dung",
+"ting"
+],
+"am.luat_khoi.loi_dap_dung.uu": 1,
+"am.luat_khoi.loi_dap_nang.chinh": true,
+"am.luat_khoi.loi_dap_nang.dai_max": 0.5,
+"am.luat_khoi.loi_dap_nang.ddb": -3,
+"am.luat_khoi.loi_dap_nang.dt": 0.04,
+"am.luat_khoi.loi_dap_nang.dt_khung": null,
+"am.luat_khoi.loi_dap_nang.ly": "con số / cái xấu đập vào → nhát trầm nhẹ đúng lúc chạm",
+"am.luat_khoi.loi_dap_nang.neo": "bat",
+"am.luat_khoi.loi_dap_nang.nhom": [
+"dap",
+"@ui_tick"
+],
+"am.luat_khoi.loi_dap_nang.uu": 1,
+"am.luat_khoi.loi_dap_sai.chinh": true,
+"am.luat_khoi.loi_dap_sai.dai_max": 0.7,
+"am.luat_khoi.loi_dap_sai.ddb": 0.0,
+"am.luat_khoi.loi_dap_sai.dt": 0.04,
+"am.luat_khoi.loi_dap_sai.dt_khung": null,
+"am.luat_khoi.loi_dap_sai.ly": "chữ cảnh báo nêu cái sai / cách làm sai đập vào → còi sai (1 lần/video)",
+"am.luat_khoi.loi_dap_sai.neo": "bat",
+"am.luat_khoi.loi_dap_sai.nhom": [
+"sai"
+],
+"am.luat_khoi.loi_dap_sai.uu": 1,
+"am.luat_khoi.loi_gach_dung.chinh": true,
+"am.luat_khoi.loi_gach_dung.dai_max": null,
+"am.luat_khoi.loi_gach_dung.ddb": 0.0,
+"am.luat_khoi.loi_gach_dung.dt": 0.22,
+"am.luat_khoi.loi_gach_dung.dt_khung": null,
+"am.luat_khoi.loi_gach_dung.ly": "gạch chân giá trị vẽ xong → ding báo đúng",
+"am.luat_khoi.loi_gach_dung.neo": "bat",
+"am.luat_khoi.loi_gach_dung.nhom": [
+"dung",
+"ting"
+],
+"am.luat_khoi.loi_gach_dung.uu": 1,
+"am.luat_khoi.loi_hook.chinh": true,
+"am.luat_khoi.loi_hook.dai_max": 0.5,
+"am.luat_khoi.loi_hook.ddb": -3,
+"am.luat_khoi.loi_hook.dt": 0.07,
+"am.luat_khoi.loi_hook.dt_khung": null,
+"am.luat_khoi.loi_hook.ly": "chữ khổng lồ hook bật ra → một tiếng đúng lúc chữ chạm",
+"am.luat_khoi.loi_hook.neo": "bat",
+"am.luat_khoi.loi_hook.nhom": [
+"dap",
+"con_dau"
+],
+"am.luat_khoi.loi_hook.uu": 0,
+"am.luat_khoi.loi_hook_flash.chinh": true,
+"am.luat_khoi.loi_hook_flash.dai_max": null,
+"am.luat_khoi.loi_hook_flash.ddb": 0.0,
+"am.luat_khoi.loi_hook_flash.dt": 0.07,
+"am.luat_khoi.loi_hook_flash.dt_khung": null,
+"am.luat_khoi.loi_hook_flash.ly": "chữ hook bật kèm nháy trắng → flash máy ảnh đúng lúc chớp",
+"am.luat_khoi.loi_hook_flash.neo": "bat",
+"am.luat_khoi.loi_hook_flash.nhom": [
+"chup",
+"lap_lanh",
+"ting"
+],
+"am.luat_khoi.loi_hook_flash.uu": 0,
+"am.luat_khoi.loi_hook_flicker.chinh": true,
+"am.luat_khoi.loi_hook_flicker.dai_max": 0.5,
+"am.luat_khoi.loi_hook_flicker.ddb": -3,
+"am.luat_khoi.loi_hook_flicker.dt": 0.3,
+"am.luat_khoi.loi_hook_flicker.dt_khung": null,
+"am.luat_khoi.loi_hook_flicker.ly": "chữ khổng lồ chớp xong, đứng hẳn → nhát trầm nhẹ",
+"am.luat_khoi.loi_hook_flicker.neo": "bat",
+"am.luat_khoi.loi_hook_flicker.nhom": [
+"dap",
+"lap_lanh"
+],
+"am.luat_khoi.loi_hook_flicker.uu": 0,
+"am.luat_khoi.loi_khep.chinh": true,
+"am.luat_khoi.loi_khep.dai_max": null,
+"am.luat_khoi.loi_khep.ddb": 0.0,
+"am.luat_khoi.loi_khep.dt": 0.05,
+"am.luat_khoi.loi_khep.dt_khung": null,
+"am.luat_khoi.loi_khep.ly": "hết lời → chuông khép video",
+"am.luat_khoi.loi_khep.neo": "bat",
+"am.luat_khoi.loi_khep.nhom": [
+"ting",
+"lap_lanh"
+],
+"am.luat_khoi.loi_khep.uu": 2,
+"am.luat_khoi.loi_lac.chinh": true,
+"am.luat_khoi.loi_lac.dai_max": 0.5,
+"am.luat_khoi.loi_lac.ddb": -3,
+"am.luat_khoi.loi_lac.dt": 0.25,
+"am.luat_khoi.loi_lac.dt_khung": null,
+"am.luat_khoi.loi_lac.ly": "cái xấu lắc chữ → nhát trầm nhẹ (không còi sai)",
+"am.luat_khoi.loi_lac.neo": null,
+"am.luat_khoi.loi_lac.nhom": [
+"dap"
+],
+"am.luat_khoi.loi_lac.uu": 1,
+"am.luat_khoi.loi_lac_sai.chinh": true,
+"am.luat_khoi.loi_lac_sai.dai_max": 0.7,
+"am.luat_khoi.loi_lac_sai.ddb": 0.0,
+"am.luat_khoi.loi_lac_sai.dt": 0.25,
+"am.luat_khoi.loi_lac_sai.dt_khung": null,
+"am.luat_khoi.loi_lac_sai.ly": "chữ nêu cái sai lắc → còi sai (1 lần/video)",
+"am.luat_khoi.loi_lac_sai.neo": null,
+"am.luat_khoi.loi_lac_sai.nhom": [
+"sai"
+],
+"am.luat_khoi.loi_lac_sai.uu": 1,
+"am.luat_khoi.loi_quet.chinh": true,
+"am.luat_khoi.loi_quet.dai_max": null,
+"am.luat_khoi.loi_quet.ddb": -2,
+"am.luat_khoi.loi_quet.dt": 0.0,
+"am.luat_khoi.loi_quet.dt_khung": null,
+"am.luat_khoi.loi_quet.ly": "chữ quét mở trái → phải → lướt nhẹ (ưu tiên thấp)",
+"am.luat_khoi.loi_quet.neo": null,
+"am.luat_khoi.loi_quet.nhom": [
+"vut_nhe"
+],
+"am.luat_khoi.loi_quet.uu": 3,
+"am.luat_khoi.loi_quet_gsap.chinh": true,
+"am.luat_khoi.loi_quet_gsap.dai_max": null,
+"am.luat_khoi.loi_quet_gsap.ddb": -2,
+"am.luat_khoi.loi_quet_gsap.dt": 0.25,
+"am.luat_khoi.loi_quet_gsap.dt_khung": null,
+"am.luat_khoi.loi_quet_gsap.ly": "chữ nhòe → nét kèm vệt sáng → một tiếng sáng nhẹ lúc chữ nét",
+"am.luat_khoi.loi_quet_gsap.neo": "bat",
+"am.luat_khoi.loi_quet_gsap.nhom": [
+"@ui_tick",
+"bop"
+],
+"am.luat_khoi.loi_quet_gsap.uu": 2,
+"am.luat_khoi.loi_quet_gsap_res.chinh": true,
+"am.luat_khoi.loi_quet_gsap_res.dai_max": null,
+"am.luat_khoi.loi_quet_gsap_res.ddb": -2,
+"am.luat_khoi.loi_quet_gsap_res.dt": 0.25,
+"am.luat_khoi.loi_quet_gsap_res.dt_khung": null,
+"am.luat_khoi.loi_quet_gsap_res.ly": "chữ nhòe → nét kèm vệt sáng → một tiếng sáng nhẹ lúc chữ nét",
+"am.luat_khoi.loi_quet_gsap_res.neo": "bat",
+"am.luat_khoi.loi_quet_gsap_res.nhom": [
+"lap_lanh"
+],
+"am.luat_khoi.loi_quet_gsap_res.uu": 2,
+"am.luat_khoi.loi_troi_gsap.chinh": true,
+"am.luat_khoi.loi_troi_gsap.dai_max": null,
+"am.luat_khoi.loi_troi_gsap.ddb": -1,
+"am.luat_khoi.loi_troi_gsap.dt": 0.06,
+"am.luat_khoi.loi_troi_gsap.dt_khung": null,
+"am.luat_khoi.loi_troi_gsap.ly": "từ chính trồi lên → một tiếng tách giòn",
+"am.luat_khoi.loi_troi_gsap.neo": "bat",
+"am.luat_khoi.loi_troi_gsap.nhom": [
+"@ui_tick",
+"bop"
+],
+"am.luat_khoi.loi_troi_gsap.uu": 2,
+"am.luat_khoi.nhan_dan.chinh": true,
+"am.luat_khoi.nhan_dan.dai_max": null,
+"am.luat_khoi.nhan_dan.ddb": 0.0,
+"am.luat_khoi.nhan_dan.dt": 0.05,
+"am.luat_khoi.nhan_dan.dt_khung": null,
+"am.luat_khoi.nhan_dan.ly": "nhãn dán bật ra → một tiếng bật nhẹ",
+"am.luat_khoi.nhan_dan.neo": null,
+"am.luat_khoi.nhan_dan.nhom": [
+"@ui"
+],
+"am.luat_khoi.nhan_dan.uu": 2,
+"am.luat_khoi.nut_gio_hang.chinh": true,
+"am.luat_khoi.nut_gio_hang.dai_max": null,
+"am.luat_khoi.nut_gio_hang.ddb": 1.0,
+"am.luat_khoi.nut_gio_hang.dt": 0.02,
+"am.luat_khoi.nut_gio_hang.dt_khung": null,
+"am.luat_khoi.nut_gio_hang.ly": "nút giỏ hàng → tiếng tính tiền đúng lúc nói từ chốt",
+"am.luat_khoi.nut_gio_hang.neo": "bat",
+"am.luat_khoi.nut_gio_hang.nhom": [
+"tien"
+],
+"am.luat_khoi.nut_gio_hang.uu": 1,
+"am.luat_khoi.qua_keo_len.chinh": true,
+"am.luat_khoi.qua_keo_len.dai_max": null,
+"am.luat_khoi.qua_keo_len.ddb": 0.0,
+"am.luat_khoi.qua_keo_len.dt": 0.05,
+"am.luat_khoi.qua_keo_len.dt_khung": null,
+"am.luat_khoi.qua_keo_len.ly": "dâng dần → bung đúng lúc quà lộ",
+"am.luat_khoi.qua_keo_len.neo": null,
+"am.luat_khoi.qua_keo_len.nhom": [
+"keo_len"
+],
+"am.luat_khoi.qua_keo_len.uu": 1,
+"am.luat_khoi.so_dem.chinh": true,
+"am.luat_khoi.so_dem.dai_max": null,
+"am.luat_khoi.so_dem.ddb": 0.0,
+"am.luat_khoi.so_dem.dt": null,
+"am.luat_khoi.so_dem.dt_khung": 26,
+"am.luat_khoi.so_dem.ly": "số đếm dừng → một tiếng ting",
+"am.luat_khoi.so_dem.neo": "bat",
+"am.luat_khoi.so_dem.nhom": [
+"ting"
+],
+"am.luat_khoi.so_dem.uu": 1,
+"am.luat_khoi.so_dem_ui.chinh": false,
+"am.luat_khoi.so_dem_ui.dai_max": null,
+"am.luat_khoi.so_dem_ui.ddb": 0.0,
+"am.luat_khoi.so_dem_ui.dt": null,
+"am.luat_khoi.so_dem_ui.dt_khung": 4,
+"am.luat_khoi.so_dem_ui.ly": "số bắt đầu đếm → một tiếng tách",
+"am.luat_khoi.so_dem_ui.neo": null,
+"am.luat_khoi.so_dem_ui.nhom": [
+"@ui"
+],
+"am.luat_khoi.so_dem_ui.uu": 2,
+"am.luat_khoi.so_sanh.chinh": true,
+"am.luat_khoi.so_sanh.dai_max": null,
+"am.luat_khoi.so_sanh.ddb": 0.0,
+"am.luat_khoi.so_sanh.dt": 0.4,
+"am.luat_khoi.so_sanh.dt_khung": null,
+"am.luat_khoi.so_sanh.ly": "cột ✓ hiện → chuông lên nhẹ",
+"am.luat_khoi.so_sanh.neo": null,
+"am.luat_khoi.so_sanh.nhom": [
+"dung"
+],
+"am.luat_khoi.so_sanh.uu": 1,
+"am.luat_khoi.so_sanh_ui.chinh": false,
+"am.luat_khoi.so_sanh_ui.dai_max": null,
+"am.luat_khoi.so_sanh_ui.ddb": 0.0,
+"am.luat_khoi.so_sanh_ui.dt": 0.06,
+"am.luat_khoi.so_sanh_ui.dt_khung": null,
+"am.luat_khoi.so_sanh_ui.ly": "cột ✗ hiện → một tiếng tách",
+"am.luat_khoi.so_sanh_ui.neo": null,
+"am.luat_khoi.so_sanh_ui.nhom": [
+"@ui"
+],
+"am.luat_khoi.so_sanh_ui.uu": 2,
+"am.luat_khoi.the_qua.chinh": true,
+"am.luat_khoi.the_qua.dai_max": null,
+"am.luat_khoi.the_qua.ddb": 0.0,
+"am.luat_khoi.the_qua.dt": 0.05,
+"am.luat_khoi.the_qua.dt_khung": null,
+"am.luat_khoi.the_qua.ly": "thẻ quà hiện → MỘT tiếng ting",
+"am.luat_khoi.the_qua.neo": "bat",
+"am.luat_khoi.the_qua.nhom": [
+"ting"
+],
+"am.luat_khoi.the_qua.uu": 1,
+"am.luat_khoi.vong_tron.chinh": true,
+"am.luat_khoi.vong_tron.dai_max": null,
+"am.luat_khoi.vong_tron.ddb": -3,
+"am.luat_khoi.vong_tron.dt": 0.55,
+"am.luat_khoi.vong_tron.dt_khung": null,
+"am.luat_khoi.vong_tron.ly": "vòng khoanh vẽ xong quanh sản phẩm → một tiếng ting nhẹ đúng lúc khép vòng",
+"am.luat_khoi.vong_tron.neo": "bat",
+"am.luat_khoi.vong_tron.nhom": [
+"ting"
+],
+"am.luat_khoi.vong_tron.uu": 2,
+"am.mo_dau.cach._mo": true,
+"am.mo_dau.cach.dap.ddb": -5.0,
+"am.mo_dau.cach.dap.dinh_max": 0.2,
+"am.mo_dau.cach.dap.t": 0.05,
+"am.mo_dau.cach.khac.ddb": 0.0,
+"am.mo_dau.cach.khac.dinh_max": null,
+"am.mo_dau.cach.khac.t": 0.05,
+"am.mo_dau.cach.vut_nhe.ddb": 0.0,
+"am.mo_dau.cach.vut_nhe.dinh_max": null,
+"am.mo_dau.cach.vut_nhe.t": 0.3,
+"am.mo_dau.co_so": [
+[
+"ting",
+3
+],
+[
+"dap",
+2
+],
+[
+"khong",
+1
+]
+],
+"am.mo_dau.khac": [
+[
+"dap",
+3
+],
+[
+"vut_nhe",
+2
+],
+[
+"khong",
+2
+]
+],
+"am.mo_dau.tuong_phan": [
+[
+"dap",
+3
+],
+[
+"vut_nhe",
+1
+],
+[
+"khong",
+1
+]
+],
+"am.mo_ta_nhom.bop": "Tiếng bật/bấm nhẹ như bong bóng hoặc nút bấm; hợp ô hình hiện ra, bong bóng câu hỏi, nhãn dán.",
+"am.mo_ta_nhom.but_viet": "Tiếng bút viết nguệch ngoạc ngắn; hợp vòng khoanh, gạch chân, bút dạ quang vẽ trên hình.",
+"am.mo_ta_nhom.chup": "Flash / màn trập máy ảnh; CHỈ khi hình thật sự lóe trắng, chụp ảnh, ảnh lật ra (hook flash, trước/sau).",
+"am.mo_ta_nhom.con_dau": "Tiếng đóng dấu cao su gọn, chắc; hợp tem/dấu xác nhận hiện ra.",
+"am.mo_ta_nhom.dap": "Nhát trầm như vật nặng đặt xuống; RẤT ít, chỉ ở khoảng lặng không có lời (trầm đè lên lời thì nghe không rõ thoại).",
+"am.mo_ta_nhom.dung": "Chuông lên dần cao độ báo 'đúng/được'; hợp cột ✓ hiện ra, bước hoàn thành.",
+"am.mo_ta_nhom.go_phim": "Tiếng gõ phím (phím cơ, máy đánh chữ — nhiều chất); hợp chữ gõ máy hiện dần (rải đều suốt lúc gõ).",
+"am.mo_ta_nhom.keo_len": "Tiếng gió dâng dần tới đỉnh rồi dứt; hợp dồn vào khoảnh khắc chốt (đỉnh rơi đúng lúc hiện chữ).",
+"am.mo_ta_nhom.lap_lanh": "Tiếng lấp lánh; hợp hé lộ sản phẩm, quà tặng, chữ nổ kèm sao.",
+"am.mo_ta_nhom.nen_vuon": "Tiếng nền vườn, chim, gió; chỉ làm nền êm, không làm điểm nhấn.",
+"am.mo_ta_nhom.no_lon": "Tiếng nổ/boom điện ảnh rất nặng; gần như không dùng, chỉ khi hình thật sự bùng nổ.",
+"am.mo_ta_nhom.nuoc": "Giọt nước nhỏ; hợp cảnh giọt nước, tưới, nhỏ thuốc.",
+"am.mo_ta_nhom.phun_suong": "Tiếng xì phun sương; hợp cảnh phun thuốc/nước lên cây, tay đang xịt.",
+"am.mo_ta_nhom.roi_phep": "Tiếng vút ma thuật dâng lên; hợp hé lộ điều bất ngờ.",
+"am.mo_ta_nhom.sai": "Còi báo sai; CHỈ khi lời nêu rõ cái sai / cách làm sai ('sai', 'lỗi', 'đừng', 'nhầm', 'phí'), tối đa 1 lần mỗi video.",
+"am.mo_ta_nhom.thong_bao": "Tiếng báo tin nhắn ứng dụng; hợp câu mở kiểu 'có tin mới', bình luận, thông báo đơn.",
+"am.mo_ta_nhom.tick": "Tiếng tách giao diện rất ngắn, sạch; hợp từng dòng danh sách, số bắt đầu đếm, ô hiện ra.",
+"am.mo_ta_nhom.tien": "Tiếng tính tiền / đồng xu leng keng; hợp nút giỏ hàng, bảng quà, giá — đúng lúc nói từ chốt.",
+"am.mo_ta_nhom.ting": "Tiếng chuông 'ting' sáng, ngắn; hợp số vừa dừng, ý chính vừa hiện, điểm nhấn tích cực.",
+"am.mo_ta_nhom.tui_qua": "Tiếng túi tiền rơi; hợp khoảnh khắc nhận quà, giảm giá lớn.",
+"am.mo_ta_nhom.vo_tay": "Tiếng vỗ tay nhỏ; hợp chốt thắng lợi, dùng rất ít.",
+"am.mo_ta_nhom.vut_manh": "Tiếng vút nhanh, mạnh hơn; hợp chữ quét ra dứt khoát hoặc chuyển cảnh zoom/trượt nhanh.",
+"am.mo_ta_nhom.vut_nhe": "Tiếng lướt gió ngắn, nhẹ; hợp thẻ/băng chữ trượt vào hoặc chuyển cảnh trượt.",
+"am.muc.gon": [
+-2.0,
+6
+],
+"am.muc.mo_dau_am": [
+1.0,
+10
+],
+"am.muc.soi_dong": [
+1.5,
+12
+],
+"am.muc.vua": [
+0.0,
+10
+],
+"am.muc_bu.gon": -1,
+"am.muc_bu.mo_dau_am": 0,
+"am.muc_bu.soi_dong": 1,
+"am.muc_bu.vua": 0,
+"am.muc_theo_vai.alert": -10.0,
+"am.muc_theo_vai.ambience": -24.0,
+"am.muc_theo_vai.bell": -10.0,
+"am.muc_theo_vai.crowd": -16.0,
+"am.muc_theo_vai.foley": -8.0,
+"am.muc_theo_vai.hit": -6.0,
+"am.muc_theo_vai.magic": -10.0,
+"am.muc_theo_vai.money": -7.0,
+"am.muc_theo_vai.riser": -11.0,
+"am.muc_theo_vai.scratch": -6.0,
+"am.muc_theo_vai.typing": -13.0,
+"am.muc_theo_vai.ui": -11.0,
+"am.muc_theo_vai.whoosh": -9.0,
+"am.nang_toi_da_1_tren": 3,
+"am.nhom_bo": [
+"rit_dia",
+"but_viet"
+],
+"am.nhom_giau": [
+"no_lon",
+"vo_tay"
+],
+"am.nhom_thay.no_lon": "dap",
+"am.nhom_thay.vo_tay": "",
+"am.rai.chu_ddb": -3.0,
+"am.rai.dong_ddb": -4.0,
+"am.rai.so_ddb": -2.0,
+"am.rai.so_nhom": [
+"ting",
+"tick"
+],
+"am.theo_phong_cach.chuyen_gia_tin_nhanh.ma": "chuyen",
+"am.theo_phong_cach.chuyen_gia_tin_nhanh.mat_do_10s": 10,
+"am.theo_phong_cach.chuyen_gia_tin_nhanh.tranh": [
+"lap_lanh",
+"vo_tay",
+"roi_phep"
+],
+"am.theo_phong_cach.ke_chuyen_nha_vuon.ma": "ke",
+"am.theo_phong_cach.ke_chuyen_nha_vuon.mat_do_10s": 10,
+"am.theo_phong_cach.ke_chuyen_nha_vuon.tranh": [
+"thong_bao",
+"no_lon",
+"vo_tay"
+],
+"am.theo_phong_cach.tvc_cao_cap.ma": "sang",
+"am.theo_phong_cach.tvc_cao_cap.mat_do_10s": 10,
+"am.theo_phong_cach.tvc_cao_cap.tranh": [
+"vo_tay",
+"sai",
+"thong_bao",
+"no_lon"
+],
+"am.theo_phong_cach.viral_soi_dong.ma": "manh",
+"am.theo_phong_cach.viral_soi_dong.mat_do_10s": 10,
+"am.theo_phong_cach.viral_soi_dong.tranh": [
+"nen_vuon"
+],
+"am.toi_da_file": 2,
+"am.toi_da_nhom.bop": 6,
+"am.toi_da_nhom.chup": 2,
+"am.toi_da_nhom.con_dau": 2,
+"am.toi_da_nhom.dap": 3,
+"am.toi_da_nhom.dung": 2,
+"am.toi_da_nhom.keo_len": 1,
+"am.toi_da_nhom.lap_lanh": 2,
+"am.toi_da_nhom.no_lon": 1,
+"am.toi_da_nhom.nuoc": 2,
+"am.toi_da_nhom.phun_suong": 2,
+"am.toi_da_nhom.roi_phep": 1,
+"am.toi_da_nhom.sai": 1,
+"am.toi_da_nhom.thong_bao": 2,
+"am.toi_da_nhom.tien": 2,
+"am.toi_da_nhom.ting": 3,
+"am.toi_da_nhom.tui_qua": 1,
+"am.toi_da_nhom.vo_tay": 1,
+"am.toi_da_nhom.vut_manh": 2,
+"am.toi_da_nhom.vut_nhe": 4,
+"am.toi_da_video": 20,
+"am.tu_khoa.co_so": "\\d|(?<!\\w)(nghìn|ngàn|triệu|giá|đồng)(?!\\w)",
+"am.tu_khoa.sai_loi": "(?<!\\w)(sai|lỗi|đừng|không nên|nhầm|phí|tốn)(?!\\w)",
+"am.tu_khoa.tuong_phan": "(?<!\\w)(cùng là|tưởng|ai ngờ|vậy mà|thế mà|hóa ra|không ngờ)(?!\\w)|\\?",
+"am.xeng.p": 0.65,
+"am.xeng.tu": "^(giỏ|chốt|đặt|mua|đơn)$"
+}

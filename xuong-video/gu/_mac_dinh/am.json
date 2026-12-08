@@ -1,0 +1,916 @@
+{
+ "_ghi_chu": "Âm thanh hiệu ứng (SFX). Mức dB là đỉnh trước khi trộn; máy luôn giữ trộn/ducking/limiter/lệch kênh.",
+ "muc_theo_vai": {
+  "hit": -6.0,
+  "whoosh": -9.0,
+  "foley": -8.0,
+  "riser": -11.0,
+  "bell": -10.0,
+  "magic": -10.0,
+  "ui": -11.0,
+  "typing": -13.0,
+  "money": -7.0,
+  "alert": -10.0,
+  "crowd": -16.0,
+  "ambience": -24.0,
+  "scratch": -6.0
+ },
+ "ho_ui": [
+  "tick",
+  "bop"
+ ],
+ "mo_ta_nhom": {
+  "dap": "Nhát trầm như vật nặng đặt xuống; RẤT ít, chỉ ở khoảng lặng không có lời (trầm đè lên lời thì nghe không rõ thoại).",
+  "no_lon": "Tiếng nổ/boom điện ảnh rất nặng; gần như không dùng, chỉ khi hình thật sự bùng nổ.",
+  "vut_nhe": "Tiếng lướt gió ngắn, nhẹ; hợp thẻ/băng chữ trượt vào hoặc chuyển cảnh trượt.",
+  "vut_manh": "Tiếng vút nhanh, mạnh hơn; hợp chữ quét ra dứt khoát hoặc chuyển cảnh zoom/trượt nhanh.",
+  "roi_phep": "Tiếng vút ma thuật dâng lên; hợp hé lộ điều bất ngờ.",
+  "keo_len": "Tiếng gió dâng dần tới đỉnh rồi dứt; hợp dồn vào khoảnh khắc chốt (đỉnh rơi đúng lúc hiện chữ).",
+  "bop": "Tiếng bật/bấm nhẹ như bong bóng hoặc nút bấm; hợp ô hình hiện ra, bong bóng câu hỏi, nhãn dán.",
+  "tick": "Tiếng tách giao diện rất ngắn, sạch; hợp từng dòng danh sách, số bắt đầu đếm, ô hiện ra.",
+  "thong_bao": "Tiếng báo tin nhắn ứng dụng; hợp câu mở kiểu 'có tin mới', bình luận, thông báo đơn.",
+  "go_phim": "Tiếng gõ phím (phím cơ, máy đánh chữ — nhiều chất); hợp chữ gõ máy hiện dần (rải đều suốt lúc gõ).",
+  "chup": "Flash / màn trập máy ảnh; CHỈ khi hình thật sự lóe trắng, chụp ảnh, ảnh lật ra (hook flash, trước/sau).",
+  "ting": "Tiếng chuông 'ting' sáng, ngắn; hợp số vừa dừng, ý chính vừa hiện, điểm nhấn tích cực.",
+  "lap_lanh": "Tiếng lấp lánh; hợp hé lộ sản phẩm, quà tặng, chữ nổ kèm sao.",
+  "dung": "Chuông lên dần cao độ báo 'đúng/được'; hợp cột ✓ hiện ra, bước hoàn thành.",
+  "sai": "Còi báo sai; CHỈ khi lời nêu rõ cái sai / cách làm sai ('sai', 'lỗi', 'đừng', 'nhầm', 'phí'), tối đa 1 lần mỗi video.",
+  "tien": "Tiếng tính tiền / đồng xu leng keng; hợp nút giỏ hàng, bảng quà, giá — đúng lúc nói từ chốt.",
+  "tui_qua": "Tiếng túi tiền rơi; hợp khoảnh khắc nhận quà, giảm giá lớn.",
+  "vo_tay": "Tiếng vỗ tay nhỏ; hợp chốt thắng lợi, dùng rất ít.",
+  "nen_vuon": "Tiếng nền vườn, chim, gió; chỉ làm nền êm, không làm điểm nhấn.",
+  "con_dau": "Tiếng đóng dấu cao su gọn, chắc; hợp tem/dấu xác nhận hiện ra.",
+  "but_viet": "Tiếng bút viết nguệch ngoạc ngắn; hợp vòng khoanh, gạch chân, bút dạ quang vẽ trên hình.",
+  "phun_suong": "Tiếng xì phun sương; hợp cảnh phun thuốc/nước lên cây, tay đang xịt.",
+  "nuoc": "Giọt nước nhỏ; hợp cảnh giọt nước, tưới, nhỏ thuốc."
+ },
+ "nhom_bo": [
+  "rit_dia",
+  "but_viet"
+ ],
+ "nhom_thay": {
+  "no_lon": "dap",
+  "vo_tay": ""
+ },
+ "nhom_giau": [
+  "no_lon",
+  "vo_tay"
+ ],
+ "cam": [
+  "anvil",
+  "transition-windy",
+  "meme/",
+  "vine-boom",
+  "capcut-explosion",
+  "metal-explosion"
+ ],
+ "muc": {
+  "gon": [
+   -2.0,
+   6
+  ],
+  "vua": [
+   0.0,
+   10
+  ],
+  "soi_dong": [
+   1.5,
+   12
+  ],
+  "mo_dau_am": [
+   1.0,
+   10
+  ]
+ },
+ "muc_bu": {
+  "gon": -1,
+  "vua": 0,
+  "soi_dong": 1,
+  "mo_dau_am": 0
+ },
+ "theo_phong_cach": {
+  "tvc_cao_cap": {
+   "ma": "sang",
+   "mat_do_10s": 10,
+   "tranh": [
+    "vo_tay",
+    "sai",
+    "thong_bao",
+    "no_lon"
+   ]
+  },
+  "ke_chuyen_nha_vuon": {
+   "ma": "ke",
+   "mat_do_10s": 10,
+   "tranh": [
+    "thong_bao",
+    "no_lon",
+    "vo_tay"
+   ]
+  },
+  "chuyen_gia_tin_nhanh": {
+   "ma": "chuyen",
+   "mat_do_10s": 10,
+   "tranh": [
+    "lap_lanh",
+    "vo_tay",
+    "roi_phep"
+   ]
+  },
+  "viral_soi_dong": {
+   "ma": "manh",
+   "mat_do_10s": 10,
+   "tranh": [
+    "nen_vuon"
+   ]
+  }
+ },
+ "toi_da_video": 20,
+ "toi_da_nhom": {
+  "vut_nhe": 4,
+  "vut_manh": 2,
+  "roi_phep": 1,
+  "dap": 3,
+  "no_lon": 1,
+  "keo_len": 1,
+  "bop": 6,
+  "thong_bao": 2,
+  "chup": 2,
+  "ting": 3,
+  "lap_lanh": 2,
+  "dung": 2,
+  "sai": 1,
+  "tien": 2,
+  "tui_qua": 1,
+  "vo_tay": 1,
+  "con_dau": 2,
+  "phun_suong": 2,
+  "nuoc": 2
+ },
+ "cach_file_s": 8.0,
+ "toi_da_file": 2,
+ "khoang_toi_thieu_s": 0.3,
+ "nang_toi_da_1_tren": 3,
+ "lap_nghia": {
+  "nhom": [
+   "tien",
+   "sai",
+   "rit_dia",
+   "con_dau",
+   "dap"
+  ],
+  "cach_s": 3.0
+ },
+ "tu_khoa": {
+  "sai_loi": "(?<!\\w)(sai|lỗi|đừng|không nên|nhầm|phí|tốn)(?!\\w)",
+  "tuong_phan": "(?<!\\w)(cùng là|tưởng|ai ngờ|vậy mà|thế mà|hóa ra|không ngờ)(?!\\w)|\\?",
+  "co_so": "\\d|(?<!\\w)(nghìn|ngàn|triệu|giá|đồng)(?!\\w)"
+ },
+ "gioi_han": {
+  "sai_toi_da": 1,
+  "ding_toi_da": 2
+ },
+ "mo_dau": {
+  "tuong_phan": [
+   [
+    "dap",
+    3
+   ],
+   [
+    "vut_nhe",
+    1
+   ],
+   [
+    "khong",
+    1
+   ]
+  ],
+  "co_so": [
+   [
+    "ting",
+    3
+   ],
+   [
+    "dap",
+    2
+   ],
+   [
+    "khong",
+    1
+   ]
+  ],
+  "khac": [
+   [
+    "dap",
+    3
+   ],
+   [
+    "vut_nhe",
+    2
+   ],
+   [
+    "khong",
+    2
+   ]
+  ],
+  "cach": {
+   "_mo": true,
+   "dap": {
+    "t": 0.05,
+    "ddb": -5.0,
+    "dinh_max": 0.2
+   },
+   "vut_nhe": {
+    "t": 0.3,
+    "ddb": 0.0,
+    "dinh_max": null
+   },
+   "khac": {
+    "t": 0.05,
+    "ddb": 0.0,
+    "dinh_max": null
+   }
+  }
+ },
+ "dem_so": {
+  "db_dau": -5.0,
+  "db_buoc": 0.4
+ },
+ "rai": {
+  "so_nhom": [
+   "ting",
+   "tick"
+  ],
+  "so_ddb": -2.0,
+  "chu_ddb": -3.0,
+  "dong_ddb": -4.0
+ },
+ "xeng": {
+  "p": 0.65,
+  "tu": "^(giỏ|chốt|đặt|mua|đơn)$"
+ },
+ "kiem": {
+  "cu_chi_toi_da_10s": 8.0,
+  "cu_chi_toi_thieu_10s": 1.5
+ },
+ "luat_khoi": {
+  "_ghi_chu": "Khối chữ → tiếng. nhom: thử lần lượt (@ui = họ UI của video, @ui_tick = họ UI hoặc tick); dt: giây sau lúc khối hiện (dt_khung: số khung 30 fps); uu: ưu tiên (số nhỏ giữ trước); ddb: chỉnh dB; neo: bat|dinh; dai_max: cắt dài tối đa (s). Khi nào dùng dòng nào là việc của máy (theo loại khối, GSAP, vai chữ).",
+  "qua_keo_len": {
+   "nhom": [
+    "keo_len"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "dâng dần → bung đúng lúc quà lộ"
+  },
+  "hook_dap": {
+   "nhom": [
+    "dap",
+    "bop"
+   ],
+   "dt": 0.08,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": -3,
+   "neo": "bat",
+   "dai_max": 0.5,
+   "chinh": true,
+   "ly": "chữ to đập vào màn hình → một nhát trầm nhẹ, ngắn đúng lúc chạm"
+  },
+  "hook_tung_tu_gsap": {
+   "nhom": [
+    "@ui_tick",
+    "bop"
+   ],
+   "dt": 0.14,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -1.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng"
+  },
+  "hook_tung_tu": {
+   "nhom": [
+    "vut_nhe"
+   ],
+   "dt": 0.12,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "từng chữ trượt vào → một tiếng lướt nhẹ"
+  },
+  "hook_mat_na_gsap": {
+   "nhom": [
+    "@ui_tick",
+    "bop"
+   ],
+   "dt": 0.14,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -1.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng"
+  },
+  "hook_mat_na": {
+   "nhom": [
+    "vut_nhe"
+   ],
+   "dt": 0.15,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "thanh màu quét lộ chữ → lướt nhẹ, đỉnh lúc chữ lộ"
+  },
+  "hook_bang": {
+   "nhom": [
+    "vut_nhe"
+   ],
+   "dt": 0.15,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "thẻ/băng trượt vào → lướt nhẹ, đỉnh lúc tới nơi"
+  },
+  "anh_chup": {
+   "nhom": [
+    "chup"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "ảnh chụp / trước-sau lật ra → flash máy ảnh"
+  },
+  "hook_tem": {
+   "nhom": [
+    "con_dau",
+    "dap"
+   ],
+   "dt": 0.12,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "dinh",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "tem đóng xuống → tiếng đóng dấu/thịch, không phải màn trập"
+  },
+  "hook_hoi": {
+   "nhom": [
+    "@ui"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "bong bóng câu hỏi hiện → một tiếng bật nhẹ"
+  },
+  "checklist": {
+   "nhom": [
+    "@ui"
+   ],
+   "dt": null,
+   "dt_khung": 4,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": false,
+   "ly": "mỗi dòng danh sách hiện → cùng một tiếng tách"
+  },
+  "so_dem_ui": {
+   "nhom": [
+    "@ui"
+   ],
+   "dt": null,
+   "dt_khung": 4,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": false,
+   "ly": "số bắt đầu đếm → một tiếng tách"
+  },
+  "so_dem": {
+   "nhom": [
+    "ting"
+   ],
+   "dt": null,
+   "dt_khung": 26,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "số đếm dừng → một tiếng ting"
+  },
+  "so_sanh_ui": {
+   "nhom": [
+    "@ui"
+   ],
+   "dt": 0.06,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": false,
+   "ly": "cột ✗ hiện → một tiếng tách"
+  },
+  "so_sanh": {
+   "nhom": [
+    "dung"
+   ],
+   "dt": 0.4,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "cột ✓ hiện → chuông lên nhẹ"
+  },
+  "vong_tron": {
+   "nhom": [
+    "ting"
+   ],
+   "dt": 0.55,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -3,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "vòng khoanh vẽ xong quanh sản phẩm → một tiếng ting nhẹ đúng lúc khép vòng"
+  },
+  "da_quang": {
+   "nhom": [
+    "ting"
+   ],
+   "dt": 0.45,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -3,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "dạ quang quét xong chữ → một tiếng ting nhẹ"
+  },
+  "nhan_dan": {
+   "nhom": [
+    "@ui"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "nhãn dán bật ra → một tiếng bật nhẹ"
+  },
+  "bong_chu": {
+   "nhom": [
+    "lap_lanh"
+   ],
+   "dt": 0.1,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ nổ kèm sao → một tiếng lấp lánh"
+  },
+  "canh_bao_sai": {
+   "nhom": [
+    "sai"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": 0.7,
+   "chinh": true,
+   "ly": "băng cảnh báo nêu cái sai → còi sai (1 lần/video)"
+  },
+  "canh_bao": {
+   "nhom": [
+    "dap",
+    "thong_bao"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": -3,
+   "neo": null,
+   "dai_max": 0.5,
+   "chinh": true,
+   "ly": "băng cảnh báo → nhát trầm nhẹ (không còi sai, không chuông thanh toán)"
+  },
+  "hop_qua": {
+   "nhom": [
+    "lap_lanh"
+   ],
+   "dt": 0.2,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "hộp quà bật nắp → MỘT tiếng lấp lánh"
+  },
+  "bang_qua": {
+   "nhom": [
+    "vut_nhe"
+   ],
+   "dt": 0.1,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "bảng quà trượt xuống → lướt nhẹ"
+  },
+  "the_qua": {
+   "nhom": [
+    "ting"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "thẻ quà hiện → MỘT tiếng ting"
+  },
+  "chu_dap": {
+   "nhom": [
+    "dap",
+    "bop"
+   ],
+   "dt": 0.08,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": -3,
+   "neo": "bat",
+   "dai_max": 0.5,
+   "chinh": true,
+   "ly": "chữ lớn đập vào màn → nhát trầm nhẹ, ngắn đúng lúc chạm"
+  },
+  "chu_so_gsap": {
+   "nhom": [
+    "ting",
+    "@ui_tick"
+   ],
+   "dt": 0.95,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "con số dừng hẳn → một tiếng ting (GSAP: đếm xong ~0,95 s)"
+  },
+  "chu_so": {
+   "nhom": [
+    "ting",
+    "@ui_tick"
+   ],
+   "dt": 0.1,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "con số dừng hẳn → một tiếng ting (GSAP: đếm xong ~0,95 s)"
+  },
+  "chu_tang_gsap": {
+   "nhom": [
+    "@ui_tick",
+    "bop"
+   ],
+   "dt": 0.14,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -1.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng"
+  },
+  "chu_tang": {
+   "nhom": [
+    "vut_nhe"
+   ],
+   "dt": 0.12,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ quét/trượt vào → lướt nhẹ, đỉnh lúc chữ lộ"
+  },
+  "chu_gach": {
+   "nhom": [
+    "ting"
+   ],
+   "dt": 0.55,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -3,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "gạch chân vẽ xong → một tiếng ting nhẹ đúng lúc nét dừng"
+  },
+  "chu_nghieng": {
+   "nhom": [
+    "@ui"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "cụm chữ nghiêng bật vào → một tiếng bật nhẹ"
+  },
+  "nut_gio_hang": {
+   "nhom": [
+    "tien"
+   ],
+   "dt": 0.02,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 1.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "nút giỏ hàng → tiếng tính tiền đúng lúc nói từ chốt"
+  },
+  "loi_quet_gsap_res": {
+   "nhom": [
+    "lap_lanh"
+   ],
+   "dt": 0.25,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -2,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ nhòe → nét kèm vệt sáng → một tiếng sáng nhẹ lúc chữ nét"
+  },
+  "loi_quet_gsap": {
+   "nhom": [
+    "@ui_tick",
+    "bop"
+   ],
+   "dt": 0.25,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -2,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ nhòe → nét kèm vệt sáng → một tiếng sáng nhẹ lúc chữ nét"
+  },
+  "loi_troi_gsap": {
+   "nhom": [
+    "@ui_tick",
+    "bop"
+   ],
+   "dt": 0.06,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -1,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "từ chính trồi lên → một tiếng tách giòn"
+  },
+  "loi_quet": {
+   "nhom": [
+    "vut_nhe"
+   ],
+   "dt": 0.0,
+   "dt_khung": null,
+   "uu": 3,
+   "ddb": -2,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ quét mở trái → phải → lướt nhẹ (ưu tiên thấp)"
+  },
+  "loi_hook_flicker": {
+   "nhom": [
+    "dap",
+    "lap_lanh"
+   ],
+   "dt": 0.3,
+   "dt_khung": null,
+   "uu": 0,
+   "ddb": -3,
+   "neo": "bat",
+   "dai_max": 0.5,
+   "chinh": true,
+   "ly": "chữ khổng lồ chớp xong, đứng hẳn → nhát trầm nhẹ"
+  },
+  "loi_hook_flash": {
+   "nhom": [
+    "chup",
+    "lap_lanh",
+    "ting"
+   ],
+   "dt": 0.07,
+   "dt_khung": null,
+   "uu": 0,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "chữ hook bật kèm nháy trắng → flash máy ảnh đúng lúc chớp"
+  },
+  "loi_hook": {
+   "nhom": [
+    "dap",
+    "con_dau"
+   ],
+   "dt": 0.07,
+   "dt_khung": null,
+   "uu": 0,
+   "ddb": -3,
+   "neo": "bat",
+   "dai_max": 0.5,
+   "chinh": true,
+   "ly": "chữ khổng lồ hook bật ra → một tiếng đúng lúc chữ chạm"
+  },
+  "loi_khep": {
+   "nhom": [
+    "ting",
+    "lap_lanh"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "hết lời → chuông khép video"
+  },
+  "loi_brand": {
+   "nhom": [
+    "roi_phep"
+   ],
+   "dt": 0.0,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "tên hàng hiện → vút phép dâng (chỉ ở tên hàng)"
+  },
+  "loi_lac_sai": {
+   "nhom": [
+    "sai"
+   ],
+   "dt": 0.25,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": null,
+   "dai_max": 0.7,
+   "chinh": true,
+   "ly": "chữ nêu cái sai lắc → còi sai (1 lần/video)"
+  },
+  "loi_lac": {
+   "nhom": [
+    "dap"
+   ],
+   "dt": 0.25,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": -3,
+   "neo": null,
+   "dai_max": 0.5,
+   "chinh": true,
+   "ly": "cái xấu lắc chữ → nhát trầm nhẹ (không còi sai)"
+  },
+  "loi_gach_dung": {
+   "nhom": [
+    "dung",
+    "ting"
+   ],
+   "dt": 0.22,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "gạch chân giá trị vẽ xong → ding báo đúng"
+  },
+  "loi_dap_dung": {
+   "nhom": [
+    "dung",
+    "ting"
+   ],
+   "dt": 0.04,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "kết quả tốt đập vào → ding báo đúng"
+  },
+  "loi_dap_sai": {
+   "nhom": [
+    "sai"
+   ],
+   "dt": 0.04,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": 0.0,
+   "neo": "bat",
+   "dai_max": 0.7,
+   "chinh": true,
+   "ly": "chữ cảnh báo nêu cái sai / cách làm sai đập vào → còi sai (1 lần/video)"
+  },
+  "loi_dap_nang": {
+   "nhom": [
+    "dap",
+    "@ui_tick"
+   ],
+   "dt": 0.04,
+   "dt_khung": null,
+   "uu": 1,
+   "ddb": -3,
+   "neo": "bat",
+   "dai_max": 0.5,
+   "chinh": true,
+   "ly": "con số / cái xấu đập vào → nhát trầm nhẹ đúng lúc chạm"
+  },
+  "loi_dap": {
+   "nhom": [
+    "@ui_tick",
+    "bop"
+   ],
+   "dt": 0.04,
+   "dt_khung": null,
+   "uu": 2,
+   "ddb": -1,
+   "neo": "bat",
+   "dai_max": null,
+   "chinh": true,
+   "ly": "từ chính đập vào → một tiếng tách nhẹ (ưu tiên thấp)"
+  },
+  "la": {
+   "nhom": [
+    "@ui"
+   ],
+   "dt": 0.05,
+   "dt_khung": null,
+   "uu": 4,
+   "ddb": -2.0,
+   "neo": null,
+   "dai_max": null,
+   "chinh": true,
+   "ly": "khối «{loai}» chưa có ánh xạ riêng → tiếng bật rất nhẹ"
+  }
+ }
+}

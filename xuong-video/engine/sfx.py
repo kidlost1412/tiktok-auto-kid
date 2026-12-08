@@ -26,6 +26,8 @@ import sys as _s0; from pathlib import Path as _P0
 _s0.path.insert(0, str(_P0(__file__).resolve().parents[1] / "engine"))
 from duong_dan import CODE, DATA as HUB, cfg as cfg_hub, cfg_tho
 CFG = cfg_hub()
+import gu as _gu
+_AM = _gu.hien_tai().am     # gu âm của gói (tách gu 08/12): số liệu dưới đây đọc từ gói
 ROOT = Path(CFG["duong_dan"].get("sfx") or (HUB / "tai-nguyen" / "sfx"))
 FPS = 30
 
@@ -61,43 +63,19 @@ VAI = {"vut_nhe": "whoosh", "vut_manh": "whoosh", "roi_phep": "whoosh", "dap": "
 # Mức cũ (ui −16, gõ −18, foley −14…) chìm dưới giọng −14 LUFS → nâng ~3 dB; nhát trầm "hit" hạ vì chữ đập giờ dùng flash máy ảnh.
 # 23/11 bản mẫu edit chính → Kid: "tiếng vẫn hơi nhỏ, bị nhạc nền đè" → +2 dB nữa; nhạc nền tự né khi có tiếng (tron_am).
 # Tầng: nhấn mạnh (hook, chữ đập, số, giỏ hàng) to; tách/gõ vừa; tiếng lấp chỗ (từ nhấn trong phụ đề) nhỏ hơn 3 dB (_lap_cho).
-VAI_DB = {"hit": -6.0, "whoosh": -9.0, "foley": -8.0, "riser": -11.0, "bell": -10.0, "magic": -10.0, "ui": -11.0, "typing": -13.0,
-          "money": -7.0, "alert": -10.0, "crowd": -16.0, "ambience": -24.0, "scratch": -6.0}
+VAI_DB = dict(_AM.muc_theo_vai)
 NEO_DINH = ("hit", "whoosh", "riser")        # các vai canh theo ĐỈNH to nhất (còn lại canh theo lúc bắt đầu nghe thấy)
-HO_UI = ("tick", "bop")                      # họ âm UI để chọn 1 lần mỗi video
+HO_UI = tuple(_AM.ho_ui)                     # họ âm UI để chọn 1 lần mỗi video
 
-MO_TA_NHOM = {   # 1 dòng: nghe như thế nào + hợp khi nào (prompt đạo diễn sinh từ đây qua mo_ta_am())
-    # "rit_dia" (rít đĩa than) BỎ HẲN 01/12 — Kid: "cái xẹt xẹt ở mỗi video, bỏ hẳn đi" (nó đứng giây 0 gần như mọi video).
-    "dap": "Nhát trầm như vật nặng đặt xuống; RẤT ít, chỉ ở khoảng lặng không có lời (trầm đè lên lời thì nghe không rõ thoại).",
-    "no_lon": "Tiếng nổ/boom điện ảnh rất nặng; gần như không dùng, chỉ khi hình thật sự bùng nổ.",
-    "vut_nhe": "Tiếng lướt gió ngắn, nhẹ; hợp thẻ/băng chữ trượt vào hoặc chuyển cảnh trượt.",
-    "vut_manh": "Tiếng vút nhanh, mạnh hơn; hợp chữ quét ra dứt khoát hoặc chuyển cảnh zoom/trượt nhanh.",
-    "roi_phep": "Tiếng vút ma thuật dâng lên; hợp hé lộ điều bất ngờ.",
-    "keo_len": "Tiếng gió dâng dần tới đỉnh rồi dứt; hợp dồn vào khoảnh khắc chốt (đỉnh rơi đúng lúc hiện chữ).",
-    "bop": "Tiếng bật/bấm nhẹ như bong bóng hoặc nút bấm; hợp ô hình hiện ra, bong bóng câu hỏi, nhãn dán.",
-    "tick": "Tiếng tách giao diện rất ngắn, sạch; hợp từng dòng danh sách, số bắt đầu đếm, ô hiện ra.",
-    "thong_bao": "Tiếng báo tin nhắn ứng dụng; hợp câu mở kiểu 'có tin mới', bình luận, thông báo đơn.",
-    "go_phim": "Tiếng gõ phím (phím cơ, máy đánh chữ — nhiều chất); hợp chữ gõ máy hiện dần (rải đều suốt lúc gõ).",
-    "chup": "Flash / màn trập máy ảnh; CHỈ khi hình thật sự lóe trắng, chụp ảnh, ảnh lật ra (hook flash, trước/sau).",
-    "ting": "Tiếng chuông 'ting' sáng, ngắn; hợp số vừa dừng, ý chính vừa hiện, điểm nhấn tích cực.",
-    "lap_lanh": "Tiếng lấp lánh; hợp hé lộ sản phẩm, quà tặng, chữ nổ kèm sao.",
-    "dung": "Chuông lên dần cao độ báo 'đúng/được'; hợp cột ✓ hiện ra, bước hoàn thành.",
-    "sai": "Còi báo sai; CHỈ khi lời nêu rõ cái sai / cách làm sai ('sai', 'lỗi', 'đừng', 'nhầm', 'phí'), tối đa 1 lần mỗi video.",
-    "tien": "Tiếng tính tiền / đồng xu leng keng; hợp nút giỏ hàng, bảng quà, giá — đúng lúc nói từ chốt.",
-    "tui_qua": "Tiếng túi tiền rơi; hợp khoảnh khắc nhận quà, giảm giá lớn.",
-    "vo_tay": "Tiếng vỗ tay nhỏ; hợp chốt thắng lợi, dùng rất ít.",
-    "nen_vuon": "Tiếng nền vườn, chim, gió; chỉ làm nền êm, không làm điểm nhấn.",
-    "con_dau": "Tiếng đóng dấu cao su gọn, chắc; hợp tem/dấu xác nhận hiện ra.",
-    "but_viet": "Tiếng bút viết nguệch ngoạc ngắn; hợp vòng khoanh, gạch chân, bút dạ quang vẽ trên hình.",
-    "phun_suong": "Tiếng xì phun sương; hợp cảnh phun thuốc/nước lên cây, tay đang xịt.",
-    "nuoc": "Giọt nước nhỏ; hợp cảnh giọt nước, tưới, nhỏ thuốc.",
-}
+# 1 dòng mỗi nhóm: nghe như thế nào + hợp khi nào (prompt đạo diễn sinh từ đây qua mo_ta_am())
+# "rit_dia" (rít đĩa than) BỎ HẲN 01/12 — Kid: "cái xẹt xẹt ở mỗi video, bỏ hẳn đi" (nó đứng giây 0 gần như mọi video).
+MO_TA_NHOM = dict(_AM.mo_ta_nhom)
 
 def _bi_cam(f):
     return any(c in str(f).replace("\\", "/") for c in CAM)
 
 
-NHOM_BO = ("rit_dia", "but_viet")    # nhóm bỏ hẳn (Kid 01/12: rít đĩa "xẹt xẹt"; bút chì "rẹt rẹt" ở giây 10) — kể cả file đóng gói / người dùng thêm vào nhóm này
+NHOM_BO = tuple(_AM.nhom_bo)    # nhóm bỏ hẳn (Kid 01/12: rít đĩa "xẹt xẹt"; bút chì "rẹt rẹt" ở giây 10) — kể cả file đóng gói / người dùng thêm vào nhóm này
 KHO = {k: list(v) for k, v in KHO_MAC_DINH.items()}     # _dung_kho()/dung_lai() lọc CAM
 GOC = {}                 # file -> "cu" | "moi" | "nguoi_dung"
 _TRONG_GOI = {}          # file tuyệt đối -> dòng danh-muc.json (đã đo sẵn)
@@ -254,31 +232,21 @@ def mo_ta_am():
 # ---------------------------------------------------------------- MỨC TỔNG + HẰNG SỐ LỊCH
 # mức → (chỉnh âm lượng chung dB, số cử chỉ tối đa mỗi 10 s dưới giọng). Mức không đổi âm nào đi với hình nào.
 # 23/11 Kid: "chữ mạnh, chữ dậm phải có tiếng; tầm 20, 25 vẫn được" (video ~20 s) → trần cũ 4/6/8 bỏ mất nhiều tiếng chữ.
-MUC = {
-    "gon":       (-2.0, 6),
-    "vua":       (0.0, 10),     # 23/11 Kid "ép dày gần v10" (v10: 20 tiếng / 21 s)
-    "soi_dong":  (1.5, 12),
-    "mo_dau_am": (1.0, 10),
-}
+MUC = {k: tuple(v) for k, v in _AM.muc.items()}     # 23/11 Kid "ép dày gần v10" (v10: 20 tiếng / 21 s) → vua 10
 # Bảng tra hiệu ứng 01/12 (danh-gia-agy/bang-tra, mục 4a, 4d): gu → phong cách → trần cử chỉ/10 s + nhóm tiếng tránh.
 # Số là "(tạm)": Kid nghe thử rồi chỉnh. Gu lạ/không có → giữ trần MUC cũ.
-PHONG_CACH = {"tvc_cao_cap": "sang", "ke_chuyen_nha_vuon": "ke", "chuyen_gia_tin_nhanh": "chuyen", "viral_soi_dong": "manh"}
-MAT_DO_PC = {"sang": 10, "ke": 10, "chuyen": 10, "manh": 10}   # Kid 01/12 tối: "cho phép nâng lên 20 hiệu ứng" (/video ~21 s)
-TOI_DA_VIDEO = 20     # trần cử chỉ cả video    # Kid 01/12: 2 → "kém cực kì", 4 → "thưa âm rất nhiều" → về gần mức dày Kid duyệt 23/11 (10)
-MUC_BU = {"gon": -1, "vua": 0, "soi_dong": 1, "mo_dau_am": 0}
-TRANH_PC = {"sang": ("vo_tay", "sai", "thong_bao", "no_lon"),
-            "ke": ("thong_bao", "no_lon", "vo_tay"),
-            "chuyen": ("lap_lanh", "vo_tay", "roi_phep"),
-            "manh": ("nen_vuon",)}
+PHONG_CACH = {k: v["ma"] for k, v in _AM.theo_phong_cach.items()}
+MAT_DO_PC = {v["ma"]: v["mat_do_10s"] for v in _AM.theo_phong_cach.values()}   # Kid 01/12 tối: "cho phép nâng lên 20 hiệu ứng" (/video ~21 s)
+TOI_DA_VIDEO = _AM.toi_da_video     # trần cử chỉ cả video    # Kid 01/12: 2 → "kém cực kì", 4 → "thưa âm rất nhiều" → về gần mức dày Kid duyệt 23/11 (10)
+MUC_BU = dict(_AM.muc_bu)
+TRANH_PC = {v["ma"]: tuple(v["tranh"]) for v in _AM.theo_phong_cach.values()}
 # bảng tra 4b "Tối đa / video" (đếm theo cử chỉ: cụm gõ/lật = 1). Kid 01/12: "đùng đùng spam" (7 nhát trầm/21 s ở khung chữ theo lời)
-TOI_DA_NHOM = {"vut_nhe": 4, "vut_manh": 2, "roi_phep": 1, "dap": 3, "no_lon": 1, "keo_len": 1, "bop": 6, "thong_bao": 2, "chup": 2, "ting": 3,
-               "lap_lanh": 2, "dung": 2, "sai": 1, "tien": 2, "tui_qua": 1, "vo_tay": 1, "con_dau": 2, "phun_suong": 2, "nuoc": 2}
-CACH_FILE_S = 8.0   # một file không lặp lại trong 8 s (trừ cụm gõ/lật cùng lúc)
+TOI_DA_NHOM = dict(_AM.toi_da_nhom)
+CACH_FILE_S = _AM.cach_file_s   # một file không lặp lại trong 8 s (trừ cụm gõ/lật cùng lúc)
 NANG = ("dap", "no_lon", "ting", "lap_lanh", "tien", "chup", "sai")   # chỉ file đóng gói mới (file cũ: màn trập 9 kHz, còi meme)   # nhóm trầm/nổ: chỉ dùng file đóng gói mới (kho cũ nhiều boom); nhóm khác trộn cả kho cũ để đa dạng
-CAM = (   # file KHÔNG BAO GIỜ vào kho (đo 24/11: tâm phổ = Hz, hf = % năng lượng trên 4 kHz)
-    "anvil", "transition-windy",   # Kid nghe và chê (đe kim loại chỉ có 1 kênh chói tai; vút gió "rất khó chịu")
-    "meme/",                       # còi sai, vỗ tay, đáp án đúng kiểu game show: sai giọng quảng cáo nông sản
-    "vine-boom", "capcut-explosion", "metal-explosion",          # boom meme / nổ phim hành động
+# file KHÔNG BAO GIỜ vào kho. Gu (am.cam): anvil, transition-windy (Kid nghe và chê), meme/ (game show sai giọng quảng cáo nông sản),
+# vine-boom/capcut-explosion/metal-explosion (boom meme). Máy (dưới): file chói/rè/lệch kênh, đo 24/11 (tâm phổ = Hz, hf = % trên 4 kHz)
+CAM = tuple(_AM.cam) + (
     "typewriter",                  # máy đánh chữ 5,6–6,8 kHz chói (tick phím cơ 2,7–4,2 kHz thay)
     "fast-sweep-transition", "flying-fast-swoosh",               # vút 6,4–7,2 kHz, flatness 0,45–0,55 = "rè rè"
     "crystal-chime", "fairy-arcade-sparkle", "sparkle-hybrid",   # lấp lánh/chuông 8–11 kHz the thé
@@ -288,43 +256,40 @@ CAM = (   # file KHÔNG BAO GIỜ vào kho (đo 24/11: tâm phổ = Hz, hf = % n
     "short-sci-fi-swell",          # swell 11,6 kHz, lệch kênh 7 dB
 )
 # Nhóm âm bị cấm tự động (màn trập / còi sai / nổ meme) → âm thay thế khi đạo diễn hay dữ liệu cũ vẫn gọi tên nhóm đó
-THAY = {"no_lon": "dap", "vo_tay": ""}     # "" = bỏ lời gọi, quay về ánh xạ mặc định theo loại khối
-AN_KHOI_DAO_DIEN = ("no_lon", "vo_tay")                                   # không mời đạo diễn chọn những nhóm này nữa
+THAY = dict(_AM.nhom_thay)     # "" = bỏ lời gọi, quay về ánh xạ mặc định theo loại khối
+AN_KHOI_DAO_DIEN = tuple(_AM.nhom_giau)                                   # không mời đạo diễn chọn những nhóm này nữa
 # 24/11 chủ hàng: màn trập / còi sai KHÔNG tệ, chỉ dùng sai chỗ → trả lại nhưng chỉ ở đúng nghĩa (xem _khoi: flash trắng, lỗi nêu rõ)
-NHAC_LAI, NHAC_LAI_S = ("tien", "sai", "rit_dia", "con_dau", "dap"), 3.0   # tiếng "ý nghĩa mạnh": lặp sát nhau nghe như lỗi
+NHAC_LAI, NHAC_LAI_S = tuple(_AM.lap_nghia.nhom), _AM.lap_nghia.cach_s   # tiếng "ý nghĩa mạnh": lặp sát nhau nghe như lỗi
 KHOI_NHIEU_NHIP = ("checklist", "so_dem", "so_sanh", "hook_go_may")   # máy tự đánh nhịp từng dòng/số → bỏ qua "am" của đạo diễn
-SAI_LOI = re.compile(r"(?<!\w)(sai|lỗi|đừng|không nên|nhầm|phí|tốn)(?!\w)", re.I)   # lời nêu cái sai/cách làm sai → mới được còi sai
-TUONG_PHAN = re.compile(r"(?<!\w)(cùng là|tưởng|ai ngờ|vậy mà|thế mà|hóa ra|không ngờ)(?!\w)|\?", re.I)   # lời mở tương phản / bất ngờ / câu hỏi
-CO_SO = re.compile(r"\d|(?<!\w)(nghìn|ngàn|triệu|giá|đồng)(?!\w)", re.I)         # lời mở bằng con số / giá
+SAI_LOI = re.compile(_AM.tu_khoa.sai_loi, re.I)          # lời nêu cái sai/cách làm sai → mới được còi sai
+TUONG_PHAN = re.compile(_AM.tu_khoa.tuong_phan, re.I)    # lời mở tương phản / bất ngờ / câu hỏi
+CO_SO = re.compile(_AM.tu_khoa.co_so, re.I)              # lời mở bằng con số / giá
 GIONG_MAC_DINH = 0.20           # không biết giờ từ đầu tiên: giả định giọng vào ~0,2 s
+GIOI_HAN = dict(_AM.gioi_han)   # còi sai ≤ 1/video; ding báo đúng ≤ 2/video (lặp nhiều thành quê — Kid 23/11)
+LUAT_KHOI = _AM.luat_khoi       # khối chữ → tiếng (_khoi chọn dòng theo loại khối; dòng nói tiếng gì, lúc nào, to bao nhiêu)
 
 
 def _mo_dau(loi_dau, rng, co):
     """Âm mở video khi đạo diễn không chọn: chọn từ thực đơn nhỏ THEO NGHĨA lời mở + rng (không một âm cố định cho mọi video).
+    Thực đơn am.mo_dau: tương phản/câu hỏi → nhát trầm nhẹ (rít đĩa đã bỏ 01/12); số/giá → chuông; còn lại boom nhẹ / lướt / đôi khi im.
+    dap: file đuôi ngắn, hạ ~5 dB (thêm nữa nếu đuôi chạm lời, xem len_lich).
     Trả (nhóm|None, t_đỉnh, ddb, dinh_max). co(nhóm) → còn file không."""
     t = (loi_dau or "").lower()[:80]
-    if TUONG_PHAN.search(t):
-        menu = [("dap", 3), ("vut_nhe", 1), ("khong", 1)]          # lời mở tương phản / câu hỏi: nhát trầm nhẹ (rít đĩa đã bỏ 01/12)
-    elif CO_SO.search(t):
-        menu = [("ting", 3), ("dap", 2), ("khong", 1)]             # mở bằng số/giá → chuông
-    else:
-        menu = [("dap", 3), ("vut_nhe", 2), ("khong", 2)]          # boom trầm nhẹ / lướt vào / đôi khi im
+    md = _AM.mo_dau
+    menu = md.tuong_phan if TUONG_PHAN.search(t) else md.co_so if CO_SO.search(t) else md.khac
     menu = [(n, w) for n, w in menu if n == "khong" or co(n)]
     if not menu:
         return None, 0.05, 0.0, None
     nhom = rng.choices([n for n, _ in menu], [w for _, w in menu])[0]
     if nhom == "khong":
         return None, 0.05, 0.0, None
-    if nhom == "dap":
-        return nhom, 0.05, -5.0, 0.2           # boom: file đuôi ngắn, hạ ~5 dB (thêm nữa nếu đuôi chạm lời, xem len_lich)
-    if nhom == "vut_nhe":
-        return nhom, 0.30, 0.0, None
-    return nhom, 0.05, 0.0, None
+    c = md.cach.get(nhom) or md.cach["khac"]
+    return nhom, c["t"], c["ddb"], c["dinh_max"]
 ALIAS = {"em": "gon"}
-KHOANG = 0.30       # 2 tiếng khác nhau gần hơn mức này thì bỏ tiếng ưu tiên thấp (kiem_am báo ngưỡng 0,25 s)
+KHOANG = _AM.khoang_toi_thieu_s       # 2 tiếng khác nhau gần hơn mức này thì bỏ tiếng ưu tiên thấp (kiem_am báo ngưỡng 0,25 s)
 DONG_HO = 0.08      # tiếng trong 80 ms = 1 cử chỉ
-TOI_DA_FILE = 2     # 1 file dùng tối đa 2 lần mỗi video (trừ tiếng gõ/tick hàng lặp)
-CUM_NANG = 3        # nhát nặng ≤ 1/3 số cử chỉ
+TOI_DA_FILE = _AM.toi_da_file     # 1 file dùng tối đa 2 lần mỗi video (trừ tiếng gõ/tick hàng lặp)
+CUM_NANG = _AM.nang_toi_da_1_tren        # nhát nặng ≤ 1/3 số cử chỉ
 DONG_NHO = ("slide", "zoom", "smooth", "push", "wipe", "cover", "reveal")   # chuyển cảnh có chuyển động
 GOC_NANG = ("hit",)
 
@@ -363,7 +328,7 @@ def _dem_so(n, t0, ctx, bat=0.1, dai=0.9):
     ra = []
     for j, v in enumerate(buoc):
         x = 1 - (1 - v / n) ** (1 / 3)              # power3.out: giá trị v đạt ở tỉ lệ thời gian x
-        ra.append(_sp([ui, "tick", "bop"], t0 + bat + x * dai, 2, -5.0 + j * 0.4, "số đang đếm → tách nhỏ theo nhịp số nhảy", "bat", cum, True, False,
+        ra.append(_sp([ui, "tick", "bop"], t0 + bat + x * dai, 2, _AM.dem_so.db_dau + j * _AM.dem_so.db_buoc, "số đang đếm → tách nhỏ theo nhịp số nhảy", "bat", cum, True, False,
                       0.2, ngan=True, cung=cum))
     ra.append(_sp(["ting", ui], t0 + bat + dai - 0.02, 1, 0.0, "số dừng hẳn → ting", "bat", cum, chinh=True))
     return ra
@@ -371,23 +336,36 @@ def _dem_so(n, t0, ctx, bat=0.1, dai=0.9):
 
 def _khoi(b, ctx):
     """Âm DỰ KIẾN cho 1 khối chữ, theo nghĩa của khối (canh theo nhịp hoạt hình trong Blocks.tsx). Trả list _sp.
+    Máy chọn DÒNG theo loại khối / GSAP / vai chữ; dòng (am.luat_khoi của gói) nói tiếng gì, lúc nào, to bao nhiêu.
     b["am"] (tên nhóm | "khong") ghi đè; loại lạ → 1 tiếng bật rất nhẹ."""
     L = str(b.get("loai") or "")
     t0 = float(b["f0"]) / FPS
     d = max(0.1, (float(b.get("f1", b["f0"])) - float(b["f0"])) / FPS)
     ui = ctx.get("ui")
     S = lambda nhom, dt=0.0, **kw: _sp(nhom, t0 + dt, **kw)
+    gsap = ctx.get("gsap")
 
-    def sai_duoc(can_warn=True):     # còi sai: chỉ lời nêu cái sai, tối đa 1 lần/video, có sẵn file
-        if (can_warn and SAI_LOI.search(str(b.get("text") or ""))) and ctx.get("n_sai", 0) < 1 and KHO.get("sai"):
+    def R(ten, t=None, them=0.0, **kw):
+        """Một dòng luat_khoi → [_sp]; @ui = họ UI của video (không có → bỏ), @ui_tick = họ UI hoặc tick. Hết nhóm → []."""
+        r = LUAT_KHOI[ten]
+        nhom = [g for g in (ui if g == "@ui" else (ui or "tick") if g == "@ui_tick" else g for g in r["nhom"]) if g]
+        if not nhom:
+            return []
+        dt = r["dt_khung"] / FPS if r["dt_khung"] is not None else r["dt"]
+        a = dict(uu=r["uu"], ddb=r["ddb"], ly=r["ly"].replace("{loai}", L or "?"), neo=r["neo"], chinh=r["chinh"], dai_max=r["dai_max"])
+        a.update(kw)
+        return [_sp(nhom, t0 + (dt + them) if t is None else t, **a)]
+
+    def sai_duoc(can_warn=True):     # còi sai: chỉ lời nêu cái sai, tối đa GIOI_HAN lần/video, có sẵn file
+        if (can_warn and SAI_LOI.search(str(b.get("text") or ""))) and ctx.get("n_sai", 0) < GIOI_HAN["sai_toi_da"] and KHO.get("sai"):
             ctx["n_sai"] = ctx.get("n_sai", 0) + 1
             return True
         return False
     if L in ("the_qua", "hop_qua", "bang_qua") and KHO.get("keo_len") and not ctx.get("keo_da"):
         ctx["keo_da"] = True                     # wow 01/12: MỘT tiếng dâng duy nhất trong video, đỉnh đúng lúc quà lộ (bảng tra 4b keo_len)
         cum = f"qua{t0:.2f}"                     # dâng + tiếng bung = MỘT cử chỉ (không để lọc khoảng cách bỏ mất tiếng bung)
-        return [dict(x, cum=cum, lap_ok=True) for x in [S("keo_len", 0.05, uu=1, chinh=True, ly="dâng dần → bung đúng lúc quà lộ")] + _khoi(b, ctx)]
-    if L == "chu_so" and ctx.get("gsap") and re.fullmatch(r"\d{1,4}", str(b.get("so") or "").strip()):
+        return [dict(x, cum=cum, lap_ok=True) for x in R("qua_keo_len") + _khoi(b, ctx)]
+    if L == "chu_so" and gsap and re.fullmatch(r"\d{1,4}", str(b.get("so") or "").strip()):
         return _dem_so(int(str(b["so"]).strip()), t0, ctx)      # đếm số GSAP: nhịp tách theo số nhảy (đè cả "am" của đạo diễn — tiếng phải theo hình)
     if "am" in b and b.get("am") is not None:
         am = str(b["am"]).strip().lower()
@@ -407,122 +385,76 @@ def _khoi(b, ctx):
             if goc:
                 return [dict(goc[0], nhom=[am], uu=1, dai_max=dm, neo=None, ly_do=f"đạo diễn chọn âm «{am}» cho khối, đặt đúng lúc " + goc[0]["ly_do"].split("→")[0].strip())]
             return [S(am, 0.08 if vai in NEO_DINH else 0.05, uu=1, chinh=True, dai_max=dm, ly=f"đạo diễn chọn âm «{am}» cho khối")]
-    if L == "hook_dap":   # 23/11 Kid (v4→v10): nhát trầm đè lời nghe không rõ thoại → chữ đập = flash máy ảnh gọn, giòn
-        return [S(["dap", "bop"], 0.08, uu=1, ddb=-3, chinh=True, neo="bat", dai_max=0.5, ly="chữ to đập vào màn hình → một nhát trầm nhẹ, ngắn đúng lúc chạm")]
-    if L == "hook_tung_tu":
-        if ctx.get("gsap"):          # GSAP: chữ trồi sau mép cắt → không vút; một tiếng tách/bật giòn đúng lúc chữ lộ (Kid 01/12: chữ hiện im lặng = thiếu)
-            return [S([ui or "tick", "bop"], 0.14, uu=2, ddb=-1.0, chinh=True, neo="bat", ly="chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng")]
-        return [S("vut_nhe", 0.12, uu=2, chinh=True, ly="từng chữ trượt vào → một tiếng lướt nhẹ")]
+    # 23/11 Kid (v4→v10): nhát trầm đè lời nghe không rõ thoại → chữ đập ngắn, nhẹ. GSAP: chữ trồi sau mép cắt → không vút;
+    # một tiếng tách/bật giòn đúng lúc chữ lộ (Kid 01/12: chữ hiện im lặng = thiếu). Tem: đóng dấu/thịch, không phải màn trập.
+    if L in ("hook_dap", "chu_dap", "hook_tem", "hook_hoi", "vong_tron", "da_quang", "nhan_dan", "bong_chu", "hop_qua", "bang_qua", "the_qua",
+             "chu_gach", "chu_nghieng"):
+        return R(L)
+    if L in ("hook_tung_tu", "hook_mat_na"):
+        return R(L + "_gsap" if gsap else L)
+    if L in ("chu_mat_na", "chu_tang"):
+        return R("chu_tang_gsap" if gsap else "chu_tang")
     if L == "hook_go_may":
         return _go_may(b, t0, d, ctx)
-    if L == "hook_mat_na":
-        if ctx.get("gsap"):          # GSAP: chữ trồi sau mép cắt → không vút; một tiếng tách/bật giòn đúng lúc chữ lộ (Kid 01/12: chữ hiện im lặng = thiếu)
-            return [S([ui or "tick", "bop"], 0.14, uu=2, ddb=-1.0, chinh=True, neo="bat", ly="chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng")]
-        return [S("vut_nhe", 0.15, uu=2, chinh=True, ly="thanh màu quét lộ chữ → lướt nhẹ, đỉnh lúc chữ lộ")]
     if L in ("hook_bang", "lower_third", "dai_chay", "mui_ten_chi"):
-        return [S("vut_nhe", 0.15, uu=2, chinh=True, ly="thẻ/băng trượt vào → lướt nhẹ, đỉnh lúc tới nơi")]
+        return R("hook_bang")
     if L in ("anh_chup", "polaroid", "truoc_sau"):
-        return [S("chup", 0.05, uu=1, chinh=True, neo="bat", ly="ảnh chụp / trước-sau lật ra → flash máy ảnh")]
-    if L == "hook_tem":
-        return [S(["con_dau", "dap"], 0.12, uu=1, chinh=True, neo="dinh", ly="tem đóng xuống → tiếng đóng dấu/thịch, không phải màn trập")]
-    if L == "hook_hoi":
-        return [S(ui, 0.05, uu=2, chinh=True, ly="bong bóng câu hỏi hiện → một tiếng bật nhẹ")] if ui else []
+        return R("anh_chup")
     if L == "checklist":
         n = int(b.get("n") or 3)
         gap = max(6, int(d * FPS * 0.7 / max(1, n))) / FPS
         cum = f"hang{round(t0 * 100)}"
-        return [S(ui, 4 / FPS + k * gap, uu=2, lap=True, chinh=(k == 0), cum=cum, cung=cum, ly="mỗi dòng danh sách hiện → cùng một tiếng tách")
-                for k in range(min(4, n))] if ui else []
+        return [x for k in range(min(4, n)) for x in R("checklist", them=k * gap, lap=True, chinh=(k == 0), cum=cum, cung=cum)]
     if L == "so_dem":
-        out = [S("ting", 26 / FPS, uu=1, chinh=True, neo="bat", ly="số đếm dừng → một tiếng ting")]
-        if ui:
-            out.insert(0, S(ui, 4 / FPS, uu=2, ly="số bắt đầu đếm → một tiếng tách"))
-        return out
+        return R("so_dem_ui") + R("so_dem")
     if L == "so_sanh":
-        out = [S("dung", 0.40, uu=1, chinh=True, ly="cột ✓ hiện → chuông lên nhẹ")]
-        if ui:
-            out.insert(0, S(ui, 0.06, uu=2, ly="cột ✗ hiện → một tiếng tách"))
-        return out
-    if L == "vong_tron":
-        return [S("ting", 0.55, uu=2, chinh=True, neo="bat", ddb=-3, ly="vòng khoanh vẽ xong quanh sản phẩm → một tiếng ting nhẹ đúng lúc khép vòng")]
-    if L == "da_quang":
-        return [S("ting", 0.45, uu=2, chinh=True, neo="bat", ddb=-3, ly="dạ quang quét xong chữ → một tiếng ting nhẹ")]
-    if L == "nhan_dan":
-        return [S(ui, 0.05, uu=2, chinh=True, ly="nhãn dán bật ra → một tiếng bật nhẹ")] if ui else []
-    if L == "bong_chu":
-        return [S("lap_lanh", 0.10, uu=2, chinh=True, ly="chữ nổ kèm sao → một tiếng lấp lánh")]
+        return R("so_sanh_ui") + R("so_sanh")
     if L == "canh_bao":
-        if sai_duoc():
-            return [S("sai", 0.05, uu=1, chinh=True, dai_max=0.7, ly="băng cảnh báo nêu cái sai → còi sai (1 lần/video)")]
-        return [S(["dap", "thong_bao"], 0.05, uu=1, ddb=-3, chinh=True, dai_max=0.5, ly="băng cảnh báo → nhát trầm nhẹ (không còi sai, không chuông thanh toán)")]
-    if L == "hop_qua":
-        return [S("lap_lanh", 0.20, uu=1, chinh=True, ly="hộp quà bật nắp → MỘT tiếng lấp lánh")]
-    if L == "bang_qua":
-        return [S("vut_nhe", 0.10, uu=2, chinh=True, ly="bảng quà trượt xuống → lướt nhẹ")]
-    if L == "the_qua":
-        return [S("ting", 0.05, uu=1, chinh=True, neo="bat", ly="thẻ quà hiện → MỘT tiếng ting")]
-    if L == "chu_dap":    # 30/11: 6 khối chữ lớn trước đây rơi xuống "loại lạ" → tiếng theo đúng kiểu hiện (Blocks.tsx)
-        return [S(["dap", "bop"], 0.08, uu=1, ddb=-3, chinh=True, neo="bat", dai_max=0.5, ly="chữ lớn đập vào màn → nhát trầm nhẹ, ngắn đúng lúc chạm")]
+        return R("canh_bao_sai") if sai_duoc() else R("canh_bao")
     if L == "chu_so":
-        return [S(["ting", ui or "tick"], 0.95 if ctx.get("gsap") else 0.10, uu=1, chinh=True, neo="bat", ly="con số dừng hẳn → một tiếng ting (GSAP: đếm xong ~0,95 s)")]
-    if L in ("chu_mat_na", "chu_tang"):
-        if ctx.get("gsap"):          # GSAP: chữ trồi sau mép cắt → không vút; một tiếng tách/bật giòn đúng lúc chữ lộ (Kid 01/12: chữ hiện im lặng = thiếu)
-            return [S([ui or "tick", "bop"], 0.14, uu=2, ddb=-1.0, chinh=True, neo="bat", ly="chữ trồi lộ ra → một tiếng tách giòn đúng lúc chữ đứng")]
-        return [S("vut_nhe", 0.12, uu=2, chinh=True, ly="chữ quét/trượt vào → lướt nhẹ, đỉnh lúc chữ lộ")]
-    if L == "chu_gach":
-        return [S("ting", 0.55, uu=2, chinh=True, neo="bat", ddb=-3, ly="gạch chân vẽ xong → một tiếng ting nhẹ đúng lúc nét dừng")]
-    if L == "chu_nghieng":
-        return [S(ui, 0.05, uu=2, chinh=True, ly="cụm chữ nghiêng bật vào → một tiếng bật nhẹ")] if ui else []
+        return R("chu_so_gsap" if gsap else "chu_so")
     if L == "nut_gio_hang":
-        return [_sp("tien", float(b.get("t_am") or t0 + 0.02), 1, 1.0, "nút giỏ hàng → tiếng tính tiền đúng lúc nói từ chốt", "bat", chinh=True)]
+        return R("nut_gio_hang", t=float(b["t_am"]) if b.get("t_am") else None)
     if L.startswith("loi_"):     # khung "chữ theo lời" (v10 Kid duyệt): tiếng theo NGHĨA + kiểu hiện, mốc = lúc từ chính hiện
         vai, deco, so = b.get("vai"), b.get("deco"), bool(re.search(r"\d", str(b.get("text") or "")))
-        if L == "loi_quet" and vai != "brand" and ctx.get("gsap"):
-            return [S("lap_lanh" if vai == "res" else [ui or "tick", "bop"], 0.25, uu=2, ddb=-2, chinh=True, neo="bat", ly="chữ nhòe → nét kèm vệt sáng → một tiếng sáng nhẹ lúc chữ nét")]
-        if ctx.get("gsap") and L in ("loi_nay", "loi_roi") and not (so or vai == "warn"):
-            return [S([ui or "tick", "bop"], 0.06, uu=2, ddb=-1, chinh=True, neo="bat", ly="từ chính trồi lên → một tiếng tách giòn")]
+        if L == "loi_quet" and vai != "brand" and gsap:
+            return R("loi_quet_gsap_res" if vai == "res" else "loi_quet_gsap")
+        if gsap and L in ("loi_nay", "loi_roi") and not (so or vai == "warn"):
+            return R("loi_troi_gsap")
         if L == "loi_quet" and vai != "brand":
-            return [S("vut_nhe", 0.0, uu=3, ddb=-2, chinh=True, ly="chữ quét mở trái → phải → lướt nhẹ (ưu tiên thấp)")]
-        if ctx.get("gsap"):          # GSAP (bảng tra 2d): nảy/rơi thành chữ trồi sau mặt nạ → không có cú chạm → không nhát trầm; lắc chữ đã tắt
+            return R("loi_quet")
+        if gsap:          # GSAP (bảng tra 2d): nảy/rơi thành chữ trồi sau mặt nạ → không có cú chạm → không nhát trầm; lắc chữ đã tắt
             L = {"loi_nay": "loi_fade", "loi_roi": "loi_fade"}.get(L, L)
             deco = None if deco == "shake" else deco
         L = {"loi_dau": "loi_slam", "loi_nay": "loi_slam", "loi_glitch": "loi_slam", "loi_roi": "loi_slam"}.get(L, L)   # chữ chạm/đập (Kid 26/11) → tiếng như slam
         if L.startswith("loi_hook_"):            # rít đĩa mở ở 0 s → tiếng chữ khổng lồ rơi đúng lúc chữ đứng hẳn
-            if L.endswith("flicker"):
-                return [S(["dap", "lap_lanh"], 0.30, uu=0, ddb=-3, chinh=True, neo="bat", dai_max=0.5, ly="chữ khổng lồ chớp xong, đứng hẳn → nhát trầm nhẹ")]
-            if L.endswith("flash"):
-                return [S(["chup", "lap_lanh", "ting"], 0.07, uu=0, chinh=True, neo="bat", ly="chữ hook bật kèm nháy trắng → flash máy ảnh đúng lúc chớp")]
-            return [S(["lap_lanh", "ting"] if L.endswith("flash") else ["dap", "con_dau"], 0.07, uu=0, ddb=0 if L.endswith("flash") else -3, chinh=True, neo="bat",
-                      dai_max=None if L.endswith("flash") else 0.5,
-                      ly="chữ khổng lồ hook bật ra → một tiếng đúng lúc chữ chạm")]
+            return R("loi_hook_flicker" if L.endswith("flicker") else "loi_hook_flash" if L.endswith("flash") else "loi_hook")
         if L == "loi_khep":
-            return [S(["ting", "lap_lanh"], 0.05, uu=2, chinh=True, neo="bat", ly="hết lời → chuông khép video")]
+            return R("loi_khep")
         if vai == "brand":
-            return [S("roi_phep", 0.0, uu=1, chinh=True, ly="tên hàng hiện → vút phép dâng (chỉ ở tên hàng)")]
+            return R("loi_brand")
         if L == "loi_type":                      # 23/11 Kid: gõ chữ phải là tiếng GÕ PHÍM rải theo từng chữ cái, không phải một tiếng click
             return _go_may(dict(b, cps=30.0), t0, d, ctx, uu=1 if so else 2)
         if deco == "shake":
-            if sai_duoc():
-                return [S("sai", 0.25, uu=1, chinh=True, dai_max=0.7, ly="chữ nêu cái sai lắc → còi sai (1 lần/video)")]
-            return [S("dap", 0.25, uu=1, ddb=-3, chinh=True, dai_max=0.5, ly="cái xấu lắc chữ → nhát trầm nhẹ (không còi sai)")]
-        con_ding = ctx.get("n_dung", 0) < 2         # ding báo đúng ≤ 2 lần/video (lặp nhiều thành quê — Kid 23/11)
+            return R("loi_lac_sai") if sai_duoc() else R("loi_lac")
+        con_ding = ctx.get("n_dung", 0) < GIOI_HAN["ding_toi_da"]
         if deco == "under" and con_ding:
             ctx["n_dung"] = ctx.get("n_dung", 0) + 1
-            return [S(["dung", "ting"], 0.22, uu=1, chinh=True, neo="bat", ly="gạch chân giá trị vẽ xong → ding báo đúng")]
+            return R("loi_gach_dung")
         if L == "loi_slam":
             if vai == "res" and con_ding:
                 ctx["n_dung"] = ctx.get("n_dung", 0) + 1
-                return [S(["dung", "ting"], 0.04, uu=1, chinh=True, neo="bat", ly="kết quả tốt đập vào → ding báo đúng")]
+                return R("loi_dap_dung")
             if vai == "warn" and sai_duoc():
-                return [S("sai", 0.04, uu=1, chinh=True, neo="bat", dai_max=0.7, ly="chữ cảnh báo nêu cái sai / cách làm sai đập vào → còi sai (1 lần/video)")]
+                return R("loi_dap_sai")
             if so or vai == "warn":     # con số / cái xấu đập vào: nhát trầm nhẹ (≤ 1/3 số cử chỉ)
-                return [S(["dap", ui or "tick"], 0.04, uu=1, ddb=-3, chinh=True, neo="bat", dai_max=0.5, ly="con số / cái xấu đập vào → nhát trầm nhẹ đúng lúc chạm")]
-            return [S([ui or "tick", "bop"], 0.04, uu=2, ddb=-1, chinh=True, neo="bat", ly="từ chính đập vào → một tiếng tách nhẹ (ưu tiên thấp)")]
+                return R("loi_dap_nang")
+            return R("loi_dap")
         return []                                # trồi lên (fade): để im cho có nhịp thở — v10 không gắn tiếng cho chữ trồi
     # Loại lạ (khối mới chưa có ánh xạ): một tiếng bật rất nhẹ, ưu tiên thấp (bị bỏ đầu tiên khi dày), không bao giờ lỗi.
     if re.search(r"go_may|go_chu|typewriter|typing", L):
         return _go_may(b, t0, d, ctx)
-    return [S(ui, 0.05, uu=4, ddb=-2.0, chinh=True, ly=f"khối «{L or '?'}» chưa có ánh xạ riêng → tiếng bật rất nhẹ")] if ui else []
+    return R("la")
 
 
 # ---------------------------------------------------------------- LỌC
@@ -639,15 +571,15 @@ def _lap_cho(nhan, cau, cuts, total, ctx, dong=None, moc=None):
         if not 0.6 < t < total - 0.3:
             continue
         if SO_DOC.search((w.split() or [""])[0]):                  # số: chuông sáng, KHÔNG màn trập (không màn trập: không có hình chụp ảnh)
-            out.append(_sp(["ting", "tick"], t + 0.02, 3, -2.0, f"từ nhấn có số «{w}» trùng mốc hình → ting", "bat", nguon="nhan"))
+            out.append(_sp(list(_AM.rai.so_nhom), t + 0.02, 3, _AM.rai.so_ddb, f"từ nhấn có số «{w}» trùng mốc hình → ting", "bat", nguon="nhan"))
         else:
             g = xoay[k % len(xoay)]
-            out.append(_sp([g] + [x for x in du if x != g], t + 0.02, 3, -3.0, f"từ nhấn «{w}» → một tiếng {g} nhẹ", "bat", nguon="nhan", ngan=True))
+            out.append(_sp([g] + [x for x in du if x != g], t + 0.02, 3, _AM.rai.chu_ddb, f"từ nhấn «{w}» → một tiếng {g} nhẹ", "bat", nguon="nhan", ngan=True))
     vut = []      # 01/12 Kid "cảnh chuyển rồi mới có tiếng… ưng là làm": BỎ vút trên nhát CẮT THẲNG (hình không lướt thì không có tiếng lướt — bảng tra 4b)
     for k, t in enumerate(dong if dong is not None else cau or []):     # dòng chữ mới hiện → tiếng bật nhỏ (không vút)
         if 0.6 < t < total - 0.5 and all(abs(t - v) > 0.4 for v in vut):
             g = du[k % len(du)]
-            out.append(_sp([g] + [x for x in du if x != g], t, 4, -4.0, "dòng chữ mới hiện → một tiếng bật nhỏ", "bat", nguon="cau", ngan=True))
+            out.append(_sp([g] + [x for x in du if x != g], t, 4, _AM.rai.dong_ddb, "dòng chữ mới hiện → một tiếng bật nhỏ", "bat", nguon="cau", ngan=True))
     return out
 
 

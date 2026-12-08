@@ -21,7 +21,7 @@ def _ghi(f, o):
 
 def _phang(o, duong=""):
     if isinstance(o, dict):
-        return {k2: v2 for k, v in o.items() for k2, v2 in _phang(v, f"{duong}.{k}" if duong else k).items()}
+        return {k2: v2 for k, v in o.items() if k != "_ghi_chu" for k2, v2 in _phang(v, f"{duong}.{k}" if duong else k).items()}
     return {duong: o}
 
 

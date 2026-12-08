@@ -8,11 +8,13 @@ Hàm thuần (không đụng thư mục dữ liệu):
 ev = lịch từ sfx.len_lich (mỗi sự kiện: nhom, file, t, [t_neo], [vai], [cum], [lap_ok], [ly_do]). Mốc nghe thấy = t_neo nếu có, không thì t."""
 import json, math, re, subprocess
 
+import gu
+
 DONG_HO = 0.08          # tiếng trong 80 ms = 1 cử chỉ
 VA_CHAM = 0.25          # 2 tiếng khác họ gần hơn mức này = va chạm
 IM_LANG_S = 2.0
 NGUONG_IM = -45         # dB
-TOI_DA_10S, TOI_THIEU_10S = 8.0, 1.5
+TOI_DA_10S, TOI_THIEU_10S = gu.hien_tai().am.kiem.cu_chi_toi_da_10s, gu.hien_tai().am.kiem.cu_chi_toi_thieu_10s   # mật độ là gu; LUFS/đỉnh là máy
 LUFS_KHOANG = (-20.0, -12.0)
 DINH_THAT_TOI_DA = -1.0
 
