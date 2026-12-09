@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Fork\AutoPost\Media;
 
+use App\Enums\SocialAccount\Platform;
 use App\Models\SocialAccount;
+use App\Models\Workspace;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -25,6 +28,45 @@ final class ChannelAvatars
         $at = data_get($account->meta, 'avatar_synced_at');
 
         return ! is_string($at) || now()->diffInHours($at, false) < -self::REFRESH_HOURS;
+    }
+
+    /** Kênh đang cần ảnh: chưa có ảnh, hoặc chủ app vừa bấm "Lấy lại avatar" (meta.avatar_wanted_at). */
+    public static function isWanted(SocialAccount $account): bool
+    {
+        return blank($account->getRawOriginal('avatar_url')) || filled(data_get($account->meta, 'avatar_wanted_at'));
+    }
+
+    /**
+     * Kênh TikTok (chưa xoá) của tài khoản cần tiện ích lấy ảnh công khai, yêu cầu bấm tay xếp trước. Tiện ích xử lý vài kênh mỗi lượt.
+     *
+     * @return list<array{username: string}>
+     */
+    public static function wantedList(string $accountId, int $limit = 6): array
+    {
+        return self::scope($accountId)
+            ->where(fn ($q) => $q->whereNull('avatar_url')->orWhere('avatar_url', '')->orWhereNotNull('meta->avatar_wanted_at'))
+            ->orderByRaw('case when avatar_url is null or avatar_url = \'\' then 1 else 0 end')
+            ->orderBy('id')
+            ->limit($limit)
+            ->pluck('username')
+            ->map(fn ($u): array => ['username' => (string) $u])
+            ->values()
+            ->all();
+    }
+
+    public static function findWanted(string $accountId, string $username): ?SocialAccount
+    {
+        return self::scope($accountId)->whereRaw('lower(username) = ?', [mb_strtolower($username)])->first();
+    }
+
+    private static function scope(string $accountId): Builder
+    {
+        return SocialAccount::query()->withoutGlobalScopes()
+            ->whereIn('workspace_id', Workspace::query()->where('account_id', $accountId)->pluck('id'))
+            ->where('platform', Platform::TikTok->value)
+            ->whereNull('archived_at')
+            ->whereNotNull('username')
+            ->where('username', '!=', '');
     }
 
     public function store(SocialAccount $account, ?string $url): bool
@@ -49,10 +91,10 @@ final class ChannelAvatars
             $disk->delete($old);
         }
 
-        $account->forceFill([
-            'avatar_url' => $path,
-            'meta' => [...(array) $account->meta, 'avatar_synced_at' => now()->toIso8601String()],
-        ])->save();
+        $meta = [...(array) $account->meta, 'avatar_synced_at' => now()->toIso8601String()];
+        unset($meta['avatar_wanted_at']);
+
+        $account->forceFill(['avatar_url' => $path, 'meta' => $meta])->save();
 
         return true;
     }

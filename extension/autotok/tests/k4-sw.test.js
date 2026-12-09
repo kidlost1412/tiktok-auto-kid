@@ -327,6 +327,53 @@ test('identity: avatar read from a Studio page header (avatarSeen, v1.4.5) beats
   assert.equal(sw.calls.some((c) => c.path === '/api/user/detail/'), false);
 });
 
+const detail = (uniqueId, big) => json({ userInfo: { user: { uniqueId, avatarLarger: big } } });
+
+test('avatars_wanted (v1.4.18): public profile with the SAME uniqueId (any case) is POSTed to /api/ext/avatar', async () => {
+  const sw = loadSw({ server: baseServer({ '/api/user/detail/': () => detail('CongChuanPK49', 'https://p16.tiktokcdn.com/cc.jpeg') }), store0: {} });
+  await sw.ctx.fetchWantedAvatars([{ username: 'congchuanpk49' }]);
+  const post = sw.calls.find((c) => c.path === '/api/ext/avatar');
+  assert.deepEqual(post.body, { username: 'congchuanpk49', avatar_url: 'https://p16.tiktokcdn.com/cc.jpeg' });
+  assert.equal(sw.calls.find((c) => c.path === '/api/user/detail/').search, '?uniqueId=congchuanpk49&aid=1988');
+});
+
+test('avatars_wanted: a profile whose uniqueId is another user is rejected (API and page), nothing is posted', async () => {
+  const page = '<html><script id="__UNIVERSAL_DATA_FOR_REWIND__" type="application/json">' + JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.user-detail': { userInfo: { user: { avatarLarger: 'https://p16.tiktokcdn.com/p.jpeg' } } } } }) + '</script></html>';
+  const sw = loadSw({ server: baseServer({ '/api/user/detail/': () => detail('someone.else', 'https://p16.tiktokcdn.com/other.jpeg'),
+    '/@congchuanpk49': () => ({ ok: true, status: 200, text: async () => page }) }), store0: {} });
+  await sw.ctx.fetchWantedAvatars([{ username: 'congchuanpk49' }]);
+  assert.equal(sw.calls.some((c) => c.path === '/api/ext/avatar'), false);
+});
+
+test('avatars_wanted: avatarCache is bypassed and dropped for that username (a cached wrong URL is never sent)', async () => {
+  const cache = { username: 'congchuanpk49', url: 'https://p16.tiktokcdn.com/WRONG.jpeg', at: Date.now() };
+  const sw = loadSw({ server: baseServer({ '/api/user/detail/': () => detail('congchuanpk49', 'https://p16.tiktokcdn.com/right.jpeg') }), store0: { avatarCache: cache } });
+  await sw.ctx.fetchWantedAvatars([{ username: 'congchuanpk49' }]);
+  assert.equal(sw.calls.find((c) => c.path === '/api/ext/avatar').body.avatar_url, 'https://p16.tiktokcdn.com/right.jpeg');
+  assert.equal('avatarCache' in sw.store, false);
+});
+
+test('avatars_wanted: at most once per username per hour (even when it failed), max 3 per call, bad names skipped', async () => {
+  const sw = loadSw({ server: baseServer({ '/api/user/detail/': () => detail('a', 'https://p16.tiktokcdn.com/a.jpeg') }), store0: {} });
+  await sw.ctx.fetchWantedAvatars([{ username: 'zz' }]);   // wrong uniqueId: fails
+  await sw.ctx.fetchWantedAvatars([{ username: 'zz' }]);
+  assert.equal(sw.calls.filter((c) => c.path === '/api/user/detail/').length, 1);
+  sw.store.avatarWantedTried.zz = Date.now() - 2 * 3600 * 1000;
+  await sw.ctx.fetchWantedAvatars([{ username: 'zz' }]);
+  assert.equal(sw.calls.filter((c) => c.path === '/api/user/detail/').length, 2);
+
+  const many = loadSw({ server: baseServer({ '/api/user/detail/': () => detail('x', 'https://p16.tiktokcdn.com/a.jpeg') }), store0: {} });
+  await many.ctx.fetchWantedAvatars([{ username: 'a1' }, { username: 'bad name!' }, { username: 'a2' }, { username: 'a3' }, { username: 'a4' }]);
+  assert.equal(many.calls.filter((c) => c.path === '/api/user/detail/').length, 3);
+});
+
+test('polling: avatars_wanted from /api/ext/tasks is fetched when idle', async () => {
+  const sw = loadSw({ settings: { polling: true }, server: baseServer({ '/api/ext/tasks': () => json({ sync_products: null, avatars_wanted: [{ username: 'congchuanpk49' }] }),
+    '/api/user/detail/': () => detail('congchuanpk49', 'https://p16.tiktokcdn.com/cc.jpeg'), '/api/ext/next': () => new Promise(() => {}) }), store0: {} });
+  await waitFor(() => sw.calls.some((c) => c.path === '/api/ext/avatar'));
+  assert.equal(sw.calls.filter((c) => c.path === '/api/ext/avatar').length, 1);
+});
+
 test('seen avatar (v1.4.17): used only for the account it was seen for', async () => {
   const seen = { url: 'https://p16.tiktokcdn.com/tos-x/avatar-me.jpeg', username: 'me.user', at: Date.now() };
   const sw = loadSw({ server: () => ({}), store0: { avatarSeen: seen } });

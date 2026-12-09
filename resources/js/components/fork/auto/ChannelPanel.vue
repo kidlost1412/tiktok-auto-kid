@@ -121,7 +121,7 @@ const pause = async () => {
     router.post(`/auto/accounts/${props.account.id}/pause`, {}, opts);
 };
 
-// "Lấy lại avatar": xoá ảnh đã lưu, tiện ích Chrome gửi ảnh mới ở lần kết nối kế tiếp.
+// "Lấy lại avatar": xoá ảnh đã lưu + đánh dấu kênh cần ảnh; Chrome (đang mở, đã ghép) tự lấy ảnh công khai của kênh rồi gửi về app.
 const menuOpen = ref(false);
 const resetAvatar = () => {
     menuOpen.value = false;
