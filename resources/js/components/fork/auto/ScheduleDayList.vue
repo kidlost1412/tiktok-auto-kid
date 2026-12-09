@@ -637,8 +637,8 @@ const timeW = computed(() => (props.compact ? 'w-[46px]' : 'w-[58px]'));
                                 >{{ pendingLabel(e) }}</span
                             >
                             <OpenFolderButton
-                                v-if="e.id"
-                                :id="e.id"
+                                v-if="videoId(e)"
+                                :id="videoId(e)!"
                                 :path="e.path"
                                 icon
                                 :class="
