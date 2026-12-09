@@ -49,7 +49,7 @@ final class PlanPreview
     {
         $id = (string) $auto->social_account_id;
         $cart = $this->cart->evaluate($id);
-        $out = ['slots' => [], 'note' => null, 'blocked' => $this->blocked($cart['allowed']), 'warnings' => $cart['warnings'], 'allowed_count' => count($cart['allowed'])];
+        $out = ['slots' => [], 'note' => null, 'blocked' => $this->blocked($cart['allowed'], $auto), 'warnings' => $cart['warnings'], 'allowed_count' => count($cart['allowed'])];
 
         if (! $auto->enabled) {
             $out['note'] = 'Kênh đang tắt tự động đăng nên chưa có lịch dự kiến.';
@@ -228,14 +228,19 @@ final class PlanPreview
     }
 
     /**
-     * Video đang chờ trong kho nhưng không được phép đăng vì chưa có giỏ hợp lệ, gom theo sản phẩm/quy cách.
+     * Video đang chờ trong kho mà KÊNH NÀY định đăng nhưng giỏ đã chọn chưa dùng được, gom theo sản phẩm/quy cách.
+     * Chỉ tính sản phẩm nằm trong danh sách sản phẩm của kênh và kênh đã chọn giỏ cho đúng sản phẩm/quy cách đó:
+     * sản phẩm kênh không bán (chưa chọn giỏ) không phải việc của kênh này nên không báo. Kênh chưa chọn giỏ nào cả
+     * (kênh mới) thì vẫn báo mọi sản phẩm của kênh để anh biết cần vào Giỏ hàng.
      *
      * @param  array<string, list<?string>>  $allowed
      * @return list<array<string, mixed>>
      */
-    private function blocked(array $allowed): array
+    private function blocked(array $allowed, AutoAccount $auto): array
     {
         $hub = AutoProduct::query()->where('enabled', true)->get()->keyBy('code');
+        $links = $this->linksOf((string) $auto->social_account_id);
+        $codes = is_array($auto->product_codes) && $auto->product_codes !== [] ? array_map('strval', $auto->product_codes) : null;
 
         return AutoVideo::query()
             ->notRieng()->notHeld()->where('status', AutoVideo::NEW)
@@ -244,6 +249,8 @@ final class PlanPreview
             ->groupBy('product_code', 'quy_cach')
             ->get()
             ->reject(fn ($r): bool => in_array(filled($r->quy_cach) ? (string) $r->quy_cach : null, $allowed[$r->product_code] ?? [], true))
+            ->reject(fn ($r): bool => ($codes !== null && ! in_array((string) $r->product_code, $codes, true))
+                || ($links !== [] && ! isset($links[$r->product_code.'|'.($r->quy_cach ?? '')])))
             ->map(fn ($r): array => [
                 'code' => (string) $r->product_code,
                 'quy_cach' => filled($r->quy_cach) ? (string) $r->quy_cach : null,

@@ -70,6 +70,10 @@ interface Blocker {
     message: string;
     action: string;
     href: string | null;
+    /** Đường dẫn lọc đúng nhóm video này (tab=cho&ly_do=...&product=...). */
+    filter_href?: string | null;
+    filter_count?: number;
+    product_code?: string | null;
 }
 
 const props = defineProps<{
@@ -104,6 +108,7 @@ const props = defineProps<{
         sort?: string;
         q?: string;
         day?: string;
+        ly_do?: string;
     };
     days: string[];
     counts: Record<string, number>;
@@ -190,7 +195,37 @@ type Patch = Partial<{
     sort: string;
     q: string;
     day: string;
+    ly_do: string;
 }>;
+
+// Tên ngắn của lý do chờ (chip lọc đang bật).
+const LY_DO_LABEL: Record<string, string> = {
+    no_caption: 'Thiếu caption',
+    no_cart: 'Chưa chọn giỏ hàng',
+    cart_broken: 'Giỏ hàng không dùng được',
+    product_off: 'Sản phẩm đang tắt',
+    channel_off: 'Kênh đang tắt',
+    no_channel: 'Chưa có kênh tự động đăng',
+    no_file: 'Chưa thấy file mp4',
+    no_slot: 'Chưa có khung giờ trống',
+    held: 'Đã bỏ xếp lịch để sửa',
+};
+
+// Bấm "Xem N video" ở khung vàng: lọc đúng nhóm video đó (đọc tab / ly_do / product từ filter_href).
+const showBlocked = (b: Blocker) => {
+    const q = new URLSearchParams((b.filter_href ?? '').split('?')[1] ?? '');
+    const lyDo = q.get('ly_do') ?? b.code;
+
+    go({ tab: 'cho', ly_do: lyDo, product: q.get('product') ?? '' });
+};
+
+const enableProduct = (code: string) => {
+    router.patch(
+        `/auto/products/${code}`,
+        { enabled: true },
+        { preserveScroll: true },
+    );
+};
 
 // Lần tự làm mới đang bay: phải huỷ ngay khi người dùng đổi bộ lọc, kẻo dữ liệu của bộ lọc cũ ghi đè lưới mới.
 let pollCancel: { cancel: () => void } | null = null;
@@ -249,6 +284,9 @@ const go = (patch: Patch) => {
         sort: props.filters.sort ?? 'moi',
         q: props.filters.q ?? '',
         day: props.filters.day ?? '',
+        ly_do: props.filters.ly_do ?? '',
+        // Đổi tab thì bỏ lọc theo lý do chờ (chỉ có nghĩa ở tab "Chờ đăng").
+        ...('tab' in patch && !('ly_do' in patch) ? { ly_do: '' } : {}),
         // Đổi tab thì ngày đang chọn không còn ý nghĩa (mỗi tab tính ngày theo cách khác).
         ...('tab' in patch && !('day' in patch) ? { day: '' } : {}),
         ...patch,
@@ -273,6 +311,10 @@ const go = (patch: Patch) => {
 
     if (next.day) {
         query.day = next.day;
+    }
+
+    if (next.ly_do) {
+        query.ly_do = next.ly_do;
     }
 
     if (patch.page) {
@@ -311,12 +353,13 @@ const filtered = computed(
         props.filters.product !== '' ||
         (props.filters.q ?? '') !== '' ||
         (props.filters.day ?? '') !== '' ||
+        (props.filters.ly_do ?? '') !== '' ||
         props.filters.legacy,
 );
 
 const clearFilters = () => {
     search.value = '';
-    go({ product: '', q: '', legacy: false, day: '' });
+    go({ product: '', q: '', legacy: false, day: '', ly_do: '' });
 };
 
 // ----- Nhóm theo ngày (nhớ lựa chọn của người dùng).
@@ -515,6 +558,10 @@ onMounted(() => {
             query.day = f.day;
         }
 
+        if (f.ly_do) {
+            query.ly_do = f.ly_do;
+        }
+
         if (props.videos.current_page > 1) {
             query.page = props.videos.current_page;
         }
@@ -602,6 +649,26 @@ const description = computed(
                     class="flex flex-wrap items-center justify-between gap-2"
                 >
                     <span>{{ b.message }}</span>
+                    <span class="flex flex-wrap items-center gap-1.5">
+                    <Button
+                        v-if="b.code === 'product_off' && b.product_code"
+                        size="sm"
+                        variant="outline"
+                        class="bg-background"
+                        data-testid="fork-kho-blocker-enable"
+                        @click="enableProduct(b.product_code)"
+                    >
+                        Bật lại sản phẩm
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        class="bg-background"
+                        data-testid="fork-kho-blocker-filter"
+                        @click="showBlocked(b)"
+                    >
+                        Xem {{ b.filter_count ?? b.count }} video
+                    </Button>
                     <Button
                         v-if="b.href"
                         as-child
@@ -614,6 +681,7 @@ const description = computed(
                     <span v-else class="text-xs opacity-80">{{
                         b.action
                     }}</span>
+                    </span>
                 </li>
             </ul>
         </Callout>
@@ -758,6 +826,18 @@ const description = computed(
                     />
                     Hiện {{ legacy_count }} video cũ
                 </label>
+                <Button
+                    v-if="filters.ly_do"
+                    size="sm"
+                    variant="secondary"
+                    class="h-8 shrink-0 gap-1 rounded-lg"
+                    data-testid="fork-kho-ly-do-chip"
+                    :title="'Bỏ lọc: ' + (LY_DO_LABEL[filters.ly_do] ?? filters.ly_do)"
+                    @click="go({ ly_do: '' })"
+                >
+                    Chờ vì: {{ LY_DO_LABEL[filters.ly_do] ?? filters.ly_do }}
+                    <IconX class="size-3.5" />
+                </Button>
                 <Button
                     v-if="filtered"
                     size="sm"

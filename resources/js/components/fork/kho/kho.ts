@@ -25,6 +25,8 @@ export interface KhoVideo {
     /** Video AI đã "Bỏ xếp lịch" để sửa: bộ xếp lịch tự động tạm không lấy. */
     held?: boolean;
     caption: string | null;
+    /** Caption do chủ app tự nhập (hub không ghi đè). */
+    caption_owner?: boolean;
     hashtags: string[];
     cart_name: string | null;
     channel: string | null;
@@ -117,7 +119,9 @@ export const whereLabel: Record<ScheduleWhere, string> = {
 };
 
 /** Dòng tóm tắt hiện dưới thẻ video. */
-export const cardLine = (v: KhoVideo): { text: string; tone: Tone } => {
+export const cardLine = (
+    v: KhoVideo,
+): { text: string; tone: Tone; channel?: string | null } => {
     if (v.status === 'scheduled' || v.status === 'reserved') {
         const where = v.schedule_state
             ? `${whereLabel[v.schedule_state]} · `
@@ -125,14 +129,19 @@ export const cardLine = (v: KhoVideo): { text: string; tone: Tone } => {
 
         return {
             text: v.scheduled_for
-                ? `${where}Đăng ${fmtTime(v.scheduled_for)}${v.channel ? ` · ${v.channel}` : ''}`
+                ? `${where}Đăng ${fmtTime(v.scheduled_for)}`
                 : 'Đang giữ chỗ',
             tone: v.schedule_state === 'tiktok' ? 'success' : 'info',
+            channel: v.scheduled_for ? v.channel : null,
         };
     }
 
     if (v.status === 'posted') {
-        return { text: `Đã đăng ${fmtTime(v.posted_at)}`, tone: 'success' };
+        return {
+            text: `Đã đăng ${fmtTime(v.posted_at)}`,
+            tone: 'success',
+            channel: v.channel,
+        };
     }
 
     if (v.status === 'failed' || v.status === 'skipped') {
@@ -210,6 +219,10 @@ export const dayLabel = (key: string): string => {
 
     return text;
 };
+
+/** Ngày dạng DD/MM/YYYY (như dòng nhóm ngày); rỗng thì trả null. */
+export const fmtDate = (d: string | null): string | null =>
+    d ? dayjs(d).format('DD/MM/YYYY') : null;
 
 export const captionText = (v: KhoVideo): string =>
     [v.caption, v.hashtags.join(' ')].filter(Boolean).join('\n\n');

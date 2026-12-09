@@ -9,6 +9,7 @@ use App\Enums\SocialAccount\Status;
 use Database\Factories\SocialAccountFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +36,7 @@ class SocialAccount extends Model
         'error_message',
         'disconnected_at',
         'timezone',
+        'archived_at',
     ];
 
     protected $hidden = [
@@ -50,6 +52,7 @@ class SocialAccount extends Model
             'status' => Status::class,
             'access_token' => 'encrypted',
             'disconnected_at' => 'datetime',
+            'archived_at' => 'datetime',
             'scopes' => 'array',
             'meta' => 'array',
             'position' => 'integer',
@@ -58,6 +61,9 @@ class SocialAccount extends Model
 
     protected static function booted(): void
     {
+        // Kênh đã "xoá khỏi app" (archived_at) biến mất khỏi mọi truy vấn thường; trang "Kênh đã xoá" dùng withoutGlobalScopes().
+        static::addGlobalScope('notArchived', fn (Builder $q) => $q->whereNull($q->getModel()->getTable().'.archived_at'));
+
         static::creating(function (SocialAccount $account): void {
             if ($account->position !== null) {
                 return;

@@ -4,10 +4,14 @@
 import { Link, router } from '@inertiajs/vue3';
 import {
     IconAdjustmentsHorizontal,
+    IconDots,
+    IconPhotoDown,
     IconPlayerPause,
     IconShoppingCart,
+    IconTrash,
 } from '@tabler/icons-vue';
 import { computed, ref } from 'vue';
+import { toast } from 'vue-sonner';
 
 import ChannelSettingsDialog from '@/components/fork/auto/ChannelSettingsDialog.vue';
 import type {
@@ -23,6 +27,11 @@ import {
 } from '@/components/fork/shared/status';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { confirm } from '@/composables/useConfirm';
 import dayjs from '@/dayjs';
@@ -110,6 +119,71 @@ const pause = async () => {
 
     busy.value = true;
     router.post(`/auto/accounts/${props.account.id}/pause`, {}, opts);
+};
+
+// "Lấy lại avatar": xoá ảnh đã lưu, tiện ích Chrome gửi ảnh mới ở lần kết nối kế tiếp.
+const menuOpen = ref(false);
+const resetAvatar = () => {
+    menuOpen.value = false;
+    busy.value = true;
+    router.post(`/auto/accounts/${props.account.id}/lay-lai-avatar`, {}, opts);
+};
+
+// "Xoá kênh khỏi app": hỏi server trước xem bao nhiêu video về kho / còn trên TikTok rồi mới xác nhận.
+const removeChannel = async () => {
+    menuOpen.value = false;
+    busy.value = true;
+
+    let info = { release: 0, on_tiktok: 0, posted: 0 };
+
+    try {
+        const r = await fetch(
+            `/auto/accounts/${encodeURIComponent(props.account.id)}/xoa-kenh`,
+            {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            },
+        );
+
+        if (!r.ok) {
+            throw new Error();
+        }
+
+        info = await r.json();
+    } catch {
+        busy.value = false;
+        toast.error('Chưa kiểm được số bài của kênh, hãy thử lại.');
+
+        return;
+    }
+
+    const lines = [
+        `${info.release} video đang giữ chỗ / xếp lịch trong app sẽ về lại kho.`,
+        info.on_tiktok > 0
+            ? `${info.on_tiktok} bài đã hẹn sẵn trên TikTok vẫn nằm trên TikTok — app không gỡ được; muốn bỏ thì xoá từng bài trong TikTok Studio trước.`
+            : 'Không có bài nào đã hẹn sẵn trên TikTok.',
+        `Lịch sử ${info.posted} bài đã đăng được giữ, xem ở trang "Kênh đã xoá".`,
+        'Kênh biến mất khỏi lịch, giỏ hàng và Chrome; các kênh khác không bị ảnh hưởng.',
+    ];
+
+    const ok = await confirm({
+        title: `Xoá ${name.value} khỏi app?`,
+        description: lines.join('\n'),
+        confirmText: 'Xoá kênh',
+        cancelText: 'Thôi',
+        destructive: true,
+    });
+
+    if (!ok) {
+        busy.value = false;
+
+        return;
+    }
+
+    router.delete(`/auto/accounts/${props.account.id}`, {
+        ...opts,
+        preserveScroll: false,
+    });
 };
 
 const cap = computed(() => props.today?.cap ?? props.account.daily_cap);
@@ -250,7 +324,7 @@ const summary = computed(() => {
                         pillCls.warn,
                     )
                 "
-                >{{ blockedCount }} video chờ chọn giỏ</Link
+                >{{ blockedCount }} video chờ giỏ dùng được</Link
             >
         </div>
 
@@ -285,6 +359,41 @@ const summary = computed(() => {
                 <IconShoppingCart class="size-4" />
                 {{ account.cart.linked_count }} giỏ
             </Link>
+            <Popover v-model:open="menuOpen">
+                <PopoverTrigger as-child>
+                    <Button
+                        size="icon"
+                        variant="ghost"
+                        class="size-8"
+                        aria-label="Thêm thao tác cho kênh"
+                        :data-testid="`fork-auto-more-${account.id}`"
+                    >
+                        <IconDots class="size-4" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" class="w-56 p-1">
+                    <button
+                        type="button"
+                        class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                        :disabled="busy"
+                        :data-testid="`fork-auto-avatar-reset-${account.id}`"
+                        @click="resetAvatar"
+                    >
+                        <IconPhotoDown class="size-4" />
+                        Lấy lại avatar
+                    </button>
+                    <button
+                        type="button"
+                        class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-destructive-text hover:bg-muted"
+                        :disabled="busy"
+                        :data-testid="`fork-auto-delete-${account.id}`"
+                        @click="removeChannel"
+                    >
+                        <IconTrash class="size-4" />
+                        Xoá kênh khỏi app
+                    </button>
+                </PopoverContent>
+            </Popover>
         </div>
 
         <ChannelSettingsDialog

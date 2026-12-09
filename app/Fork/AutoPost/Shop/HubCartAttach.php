@@ -6,6 +6,7 @@ namespace App\Fork\AutoPost\Shop;
 
 use App\Fork\AutoPost\HubText;
 use App\Fork\AutoPost\Models\AutoProduct;
+use App\Fork\AutoPost\Models\AutoSetting;
 use App\Fork\AutoPost\Models\ProductLink;
 use App\Fork\AutoPost\Models\ShopProduct;
 use App\Fork\Chrome\Models\ChromeAccount;
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\Log;
  * - Chỉ gắn trên kênh (Chrome đang bật) mà shop của kênh CÓ sản phẩm đó (fork_shop_products), còn trong shop, không bị ẩn.
  * - Chỉ gắn vào ô CHƯA có liên kết; không bao giờ sửa/ghi đè liên kết đã có.
  * - Sản phẩm hub có từ 2 quy cách trở lên: hub chỉ chọn một sản phẩm Shop cho cả mã nên không đoán quy cách nào, bỏ qua.
+ * - Liên kết do máy tạo có auto_attached = true (hiện nhãn "Máy tự gắn"); chủ app chọn tay lại thì cờ được xoá.
+ * - Chủ app tắt được tính năng này (AutoSetting 'cart.auto_attach').
  * - Mỗi lựa chọn (kênh, mã, quy cách, sản phẩm Shop) chỉ được xét một lần (bảng fork_cart_auto_attach): chủ app bỏ chọn
  *   thì không gắn lại; hub đổi sang sản phẩm Shop khác và ô đang trống thì gắn sản phẩm mới.
  */
@@ -28,9 +31,26 @@ final class HubCartAttach
 {
     public const string TABLE = 'fork_cart_auto_attach';
 
+    /** Cài đặt của chủ app: '0' = tắt tự gắn giỏ (mặc định bật). */
+    public const string SETTING_KEY = 'cart.auto_attach';
+
+    public static function enabled(): bool
+    {
+        return AutoSetting::read(self::SETTING_KEY, '1') !== '0';
+    }
+
+    public static function setEnabled(bool $on): void
+    {
+        AutoSetting::write(self::SETTING_KEY, $on ? '1' : '0');
+    }
+
     /** @return int số liên kết vừa tạo */
     public function run(): int
     {
+        if (! self::enabled()) {
+            return 0;
+        }
+
         $channels = ChromeAccount::query()->where('enabled', true)->pluck('social_account_id')->all();
 
         if ($channels === []) {
@@ -139,6 +159,7 @@ final class HubCartAttach
                     'quy_cach' => $quyCach,
                     'shop_product_id' => $key['shop_product_id'],
                     'display_name' => $name,
+                    'auto_attached' => true,
                 ]);
 
                 Log::info('Giỏ hàng: tự gắn theo lựa chọn trong hub.', [...$key, 'product' => $product->short_name]);

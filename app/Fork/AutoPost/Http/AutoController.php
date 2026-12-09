@@ -23,6 +23,7 @@ use App\Fork\AutoPost\Scheduling\Reschedules;
 use App\Fork\AutoPost\Scheduling\ResultWatcher;
 use App\Fork\AutoPost\Scheduling\RetryFailed;
 use App\Fork\AutoPost\Shop\CartRules;
+use App\Fork\AutoPost\Shop\ChannelProductOptions;
 use App\Fork\AutoPost\Shop\ShopSync;
 use App\Fork\AutoPost\Stats\Insights;
 use App\Fork\AutoPost\VideoLibrary;
@@ -82,7 +83,7 @@ final class AutoController extends Controller
                 ->select('social_account_id', DB::raw('count(*) as total'))->groupBy('social_account_id')->pluck('total', 'social_account_id');
             $sync = app(ShopSync::class);
 
-            $hubOptions = AutoProduct::query()->where('enabled', true)->orderBy('short_name')->get()->map(fn (AutoProduct $p): array => ['code' => (string) $p->code, 'name' => (string) ($p->short_name ?: $p->name)])->all();
+            $hubOptions = ChannelProductOptions::forAccounts($accounts->pluck('id')->map(fn ($id): string => (string) $id)->all());
 
             return $accounts->map(function (SocialAccount $a) use ($autoAccounts, $chrome, $insights, $shopCounts, $linkCounts, $sync, $hubOptions): array {
                 $auto = $autoAccounts[$a->id] ?? null;
@@ -110,7 +111,7 @@ final class AutoController extends Controller
                     'mode' => (string) ($auto?->mode ?? AutoAccount::EXPLORE),
                     'video_source' => $auto?->videoSource() ?? AutoAccount::SOURCE_BOTH,
                     'mix_products' => (bool) ($auto?->mix_products ?? false),
-                    'product_options' => $hubOptions,
+                    'product_options' => $hubOptions[(string) $a->id] ?? [],
                     'product_codes' => is_array($auto?->product_codes) && $auto->product_codes !== [] ? array_values(array_map('strval', $auto->product_codes)) : null,
                     'preferred_hours' => array_values((array) ($auto?->preferred_hours ?? [])),
                     'explore_ratio' => (float) ($auto?->explore_ratio ?? 0.2),
@@ -135,9 +136,15 @@ final class AutoController extends Controller
                 ->count();
             $pool = $newTotal + $scheduledTotal;
 
+            // Cùng cách đếm với tab "Chờ đăng" của Kho: video chờ nhiều hơn video đăng được thì phần chênh đang bị chặn (xem lý do ở Kho).
+            $waitingTotal = AutoVideo::query()->notRieng()->whereNull('trashed_at')->where('source', '!=', 'ra')->where('status', AutoVideo::NEW)->count();
+
+
             return [
                 'new_total' => $newTotal,
                 'scheduled_total' => $scheduledTotal,
+                'waiting_total' => $waitingTotal,
+                'blocked_total' => max(0, $waitingTotal - $newTotal),
                 'daily_cap' => (int) $dailyCap,
                 'days_left' => $dailyCap > 0 ? round($pool / $dailyCap, 1) : null,
                 'low' => $dailyCap > 0 ? $pool < $dailyCap : $pool === 0,
@@ -377,6 +384,11 @@ final class AutoController extends Controller
         $data = $request->validate([
             'enabled' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('enabled', $data)) {
+            // Chủ app tắt = "user"; bật lại thì xoá lý do (đồng bộ hub sẽ không tự bật/tắt sản phẩm này nữa).
+            $data['disabled_reason'] = $data['enabled'] ? null : AutoProduct::OFF_USER;
+        }
 
         $product->update($data);
 

@@ -14,27 +14,28 @@ final class ProductImageLookup
     /**
      * @param  Collection<int, ProductLink>  $links
      * @param  Collection<string, ShopProduct>  $shop
+     * @param  array<string, string>  $hubPick  mã hub => ảnh listing Shop đã chọn ở Xưởng
      */
-    public function __construct(private readonly Collection $links, private readonly Collection $shop) {}
+    public function __construct(private readonly Collection $links, private readonly Collection $shop, private readonly array $hubPick = []) {}
 
-    /** Ảnh theo đúng khe (kênh, mã, quy cách); không có thì lấy khe cùng mã (cùng kênh rồi tới kênh khác). */
+    /**
+     * Ảnh giỏ của ĐÚNG kênh: khe (kênh, mã, quy cách) trước, không có thì khe khác cùng mã trên cùng kênh. Không bao giờ
+     * mượn ảnh giỏ của kênh khác. Chưa biết kênh: ảnh chung (forCode). Kênh chưa có giỏ: null (giao diện hiện khung trống).
+     */
     public function forSlot(?string $accountId, ?string $code, ?string $quyCach): ?string
     {
         if (blank($code)) {
             return null;
         }
 
-        $ofCode = $this->links->where('auto_product_id', $code);
-        $candidates = collect();
-
-        if ($accountId !== null) {
-            $mine = $ofCode->where('social_account_id', $accountId);
-            $candidates = $candidates
-                ->concat($mine->filter(fn (ProductLink $l): bool => ($l->quy_cach ?: null) === ($quyCach ?: null)))
-                ->concat($mine);
+        if ($accountId === null) {
+            return $this->forCode($code);
         }
 
-        foreach ($candidates->concat($ofCode) as $l) {
+        $mine = $this->links->where('auto_product_id', $code)->where('social_account_id', $accountId);
+        $exact = $mine->filter(fn (ProductLink $l): bool => ($l->quy_cach ?: null) === ($quyCach ?: null));
+
+        foreach ($exact->concat($mine) as $l) {
             $p = $this->shop[$l->social_account_id.'|'.$l->shop_product_id] ?? null;
 
             if ($p !== null) {
@@ -45,18 +46,19 @@ final class ProductImageLookup
         return null;
     }
 
+    /** Ảnh chung của sản phẩm khi chưa biết kênh: ảnh listing Shop đã chọn ở Xưởng (không bốc giỏ của một kênh nào). */
     public function forCode(?string $code): ?string
     {
-        return $this->forSlot(null, $code, null);
+        return $code === null ? null : ($this->hubPick[$code] ?? null);
     }
 
-    /** @return array<string, string> mã hub => URL ảnh, chỉ các mã có ảnh */
-    public function byCode(): array
+    /** Ảnh giỏ của một kênh theo mã hub (khe nào của mã đó có ảnh cũng được), chỉ các mã có ảnh. @return array<string, string> */
+    public function byCodeFor(string $accountId): array
     {
         $out = [];
 
-        foreach ($this->links->pluck('auto_product_id')->unique() as $code) {
-            $url = $this->forCode((string) $code);
+        foreach ($this->links->where('social_account_id', $accountId)->pluck('auto_product_id')->unique() as $code) {
+            $url = $this->forSlot($accountId, (string) $code, null);
 
             if ($url !== null) {
                 $out[(string) $code] = $url;
@@ -64,5 +66,11 @@ final class ProductImageLookup
         }
 
         return $out;
+    }
+
+    /** @return array<string, string> mã hub => ảnh chung (xem forCode) */
+    public function byCode(): array
+    {
+        return $this->hubPick;
     }
 }

@@ -41,7 +41,17 @@ export interface AccountRow {
     /** Sản phẩm hub được đăng trên kênh này; null = mọi sản phẩm. */
     product_codes?: string[] | null;
     /** Danh sách sản phẩm hub để chọn. */
-    product_options?: { code: string; name: string }[];
+    product_options?: {
+        code: string;
+        name: string;
+        /** Kênh này có giỏ cho sản phẩm (ảnh/tên dưới đây là của giỏ kênh này). */
+        linked?: boolean;
+        cart_name?: string | null;
+        cart_title?: string | null;
+        image?: string | null;
+        auto_attached?: boolean;
+        cart_href?: string;
+    }[];
     window_start: number;
     window_end: number;
     mode: 'explore' | 'optimized';

@@ -19,6 +19,24 @@ class AutoProduct extends Model
 
     protected $guarded = [];
 
+    /** Giá trị disabled_reason: chủ app tắt / đã xoá / thư mục hub biến mất. */
+    public const string OFF_USER = 'user';
+
+    public const string OFF_DELETED = 'deleted';
+
+    public const string OFF_MISSING_FOLDER = 'missing_folder';
+
+    /** Lý do tắt bằng chữ cho chủ app. */
+    public function disabledReasonText(): string
+    {
+        return match ($this->disabled_reason) {
+            self::OFF_USER => 'anh đã tắt',
+            self::OFF_DELETED => 'đã xoá',
+            self::OFF_MISSING_FOLDER => 'không thấy thư mục sản phẩm trong hub',
+            default => 'không rõ lý do',
+        };
+    }
+
     protected function casts(): array
     {
         return [

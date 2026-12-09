@@ -33,6 +33,8 @@ export interface Row {
         shop_product_id: string;
         display_name: string;
         paused_reason: string | null;
+        /** Giỏ do máy tự gắn theo lựa chọn trong hub (không phải chủ app chọn tay). */
+        auto_attached?: boolean;
         problem: string | null;
         product: ShopCard | null;
     } | null;

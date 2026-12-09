@@ -48,6 +48,8 @@ const props = defineProps<{
     stock: {
         new_total: number;
         scheduled_total?: number;
+        waiting_total?: number;
+        blocked_total?: number;
         daily_cap: number;
         days_left: number | null;
         low: boolean;
@@ -326,16 +328,17 @@ onBeforeUnmount(() => {
 
         <div class="flex flex-col gap-3 empty:hidden">
             <Callout v-if="blocked" tone="warn" data-testid="fork-auto-blocked">
-                <b>{{ blocked.total }} video đã duyệt chưa được đăng</b> vì chưa
-                chọn giỏ hàng:
-                <span
+                <b>{{ blocked.total }} video đã duyệt chưa được đăng</b> vì giỏ
+                hàng chưa dùng được (bấm để xem video):
+                <Link
                     v-for="g in blocked.groups"
                     :key="`${g.code}|${g.quy_cach}`"
-                    class="mx-0.5 inline-flex items-center gap-1 rounded-md bg-background/70 py-0.5 pr-2 pl-0.5 align-middle text-xs font-medium"
+                    :href="`/auto/kho?tab=cho&product=${g.code}`"
+                    class="mx-0.5 inline-flex items-center gap-1 rounded-md bg-background/70 py-0.5 pr-2 pl-0.5 align-middle text-xs font-medium hover:bg-background"
                 >
                     <ProductThumb :src="g.image" class="size-5 rounded" />
                     {{ g.label }} ({{ g.count }})
-                </span>
+                </Link>
                 <template #action>
                     <Button
                         as-child
@@ -355,9 +358,20 @@ onBeforeUnmount(() => {
                 data-testid="fork-auto-low-stock"
             >
                 Kho còn
-                {{ stock.new_total + (stock.scheduled_total ?? 0) }} video (gồm
-                cả bài đã hẹn) — chưa đủ một ngày đăng ({{ stock.daily_cap }}
-                bài). Hãy làm thêm video ở Xưởng Video.
+                {{ stock.new_total + (stock.scheduled_total ?? 0) }} video đăng
+                được (gồm cả bài đã hẹn) — chưa đủ một ngày đăng ({{
+                    stock.daily_cap
+                }}
+                bài).
+                <template v-if="(stock.blocked_total ?? 0) > 0">
+                    Kho đang có {{ stock.waiting_total }} video chờ nhưng
+                    {{ stock.blocked_total }} video đang bị chặn (thiếu giỏ,
+                    caption, file...) —
+                    <Link href="/auto/kho?tab=cho" class="font-medium underline"
+                        >xem lý do ở Kho</Link
+                    >.
+                </template>
+                <template v-else> Hãy làm thêm video ở Xưởng Video. </template>
             </Callout>
             <Callout v-if="accounts.length && !channelsOn.length" tone="danger">
                 Chưa kênh nào bật tự động đăng. Bật công tắc ở thẻ kênh bên phải
@@ -414,6 +428,12 @@ onBeforeUnmount(() => {
                             :blocked-count="blockedOf(a.id)"
                             :lich="lich"
                         />
+                        <Link
+                            href="/auto/kenh-da-xoa"
+                            class="px-1 text-[0.7812rem] text-muted-foreground hover:text-foreground hover:underline"
+                            data-testid="fork-auto-deleted-link"
+                            >Kênh đã xoá →</Link
+                        >
                     </section>
 
                     <RecentList

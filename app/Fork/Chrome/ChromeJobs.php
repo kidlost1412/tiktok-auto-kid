@@ -921,6 +921,10 @@ final class ChromeJobs
                 $this->logTransition($jobId, $old, $new);
             }
 
+            if ($new === 'posted') {
+                $this->refreshShopAfterPost((string) $job->social_account_id);
+            }
+
             if ($new === 'posted' && $job->mode === 'scheduled') {
                 $this->dispatchNext((string) $job->social_account_id);
             }
@@ -936,6 +940,16 @@ final class ChromeJobs
         }
 
         throw new \RuntimeException("Không lưu được kết quả của job {$jobId} sau nhiều lần thử.");
+    }
+
+    /** Bài vừa đăng / hẹn xong, Chrome đang chạy: nếu sản phẩm shop đã cũ thì xếp một lần lấy lại (việc riêng, sau job). */
+    private function refreshShopAfterPost(string $accountId): void
+    {
+        try {
+            app(ShopSync::class)->requestIfStale($accountId, ShopSync::STALE_HOURS);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** Job hẹn giờ vừa xong: giao ngay bài hẹn kế tiếp của tài khoản (không đợi cron mỗi phút). Lỗi ở đây không được làm hỏng việc lưu kết quả. */

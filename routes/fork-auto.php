@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Fork\AutoPost\Http\AutoController;
+use App\Fork\AutoPost\Http\ChannelArchiveController;
 use App\Fork\AutoPost\Http\GioHangController;
 use App\Fork\AutoPost\Http\KhoController;
 use App\Fork\AutoPost\Http\MediaController;
@@ -48,12 +49,18 @@ Route::middleware(['web', 'auth'])->prefix('auto')->name('fork.auto.')->group(fu
     Route::post('videos/{video}/cho-xep-lai', [PostEditController::class, 'release'])->whereNumber('video')->middleware('throttle:30,1')->name('videos.release');
     Route::post('accounts/{socialAccount}/pause', [AutoController::class, 'pause'])->name('accounts.pause');
     Route::post('accounts/{socialAccount}/apply-hours', [AutoController::class, 'applyHours'])->name('accounts.apply-hours');
+    // Xoá kênh khỏi app (ẩn, giữ lịch sử đăng), lấy lại ảnh đại diện, trang chỉ-xem "Kênh đã xoá".
+    Route::get('accounts/{socialAccount}/xoa-kenh', [ChannelArchiveController::class, 'preview'])->name('accounts.archive.preview');
+    Route::delete('accounts/{socialAccount}', [ChannelArchiveController::class, 'destroy'])->middleware('throttle:10,1')->name('accounts.archive');
+    Route::post('accounts/{socialAccount}/lay-lai-avatar', [ChannelArchiveController::class, 'refreshAvatar'])->middleware('throttle:20,1')->name('accounts.avatar.reset');
+    Route::get('kenh-da-xoa', [ChannelArchiveController::class, 'index'])->name('kenh-da-xoa');
     // Trộn xen kẽ sản phẩm cho các bài đã xếp lịch mà chưa gửi lên TikTok: xem trước, áp dụng, hoàn tác.
     Route::get('accounts/{socialAccount}/tron-san-pham', [ProductMixController::class, 'show'])->name('accounts.mix.show');
     Route::post('accounts/{socialAccount}/tron-san-pham', [ProductMixController::class, 'store'])->middleware('throttle:20,1')->name('accounts.mix');
     Route::post('accounts/{socialAccount}/tron-san-pham/hoan-tac', [ProductMixController::class, 'undo'])->middleware('throttle:20,1')->name('accounts.mix.undo');
     // Giỏ hàng TikTok Shop: trang riêng, chọn sản phẩm theo từng kênh và từng quy cách.
     Route::get('gio-hang', [GioHangController::class, 'index'])->name('gio-hang');
+    Route::patch('gio-hang/tu-gan', [GioHangController::class, 'setAutoAttach'])->name('gio-hang.auto-attach');
     Route::post('accounts/{socialAccount}/shop/sync', [GioHangController::class, 'requestSync'])->name('accounts.shop.sync');
     Route::put('accounts/{socialAccount}/links/{code}', [GioHangController::class, 'saveLink'])->name('accounts.links.save');
     Route::delete('accounts/{socialAccount}/links/{code}', [GioHangController::class, 'clearLink'])->name('accounts.links.clear');
@@ -93,6 +100,8 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
     Route::get('video/{video}', [KhoController::class, 'video'])->whereNumber('video')->name('video');
     Route::get('video/{video}/info', [KhoController::class, 'info'])->whereNumber('video')->name('info');
     Route::get('video/{video}/cover', [KhoController::class, 'cover'])->whereNumber('video')->name('cover');
+    // Chủ app tự nhập caption + hashtag cho video thiếu caption (hub không ghi đè lại).
+    Route::post('video/{video}/caption', [KhoController::class, 'saveCaption'])->whereNumber('video')->middleware('throttle:60,1')->name('caption');
 
     // Kho riêng: video chủ app tự làm (thư mục, quét, danh sách, đăng hàng loạt).
     Route::prefix('rieng')->name('rieng.')->group(function (): void {

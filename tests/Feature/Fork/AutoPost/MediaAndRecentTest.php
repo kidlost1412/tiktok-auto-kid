@@ -90,7 +90,7 @@ test('product image is downloaded once, served locally, and shown on the page', 
     AutoAccount::query()->create(['social_account_id' => $this->sa->id, 'enabled' => true]);
 
     $this->actingAs($this->owner)->get('/auto')->assertInertia(fn (AssertableInertia $p) => $p
-        ->where('products.0.image', fn ($url) => str_starts_with((string) $url, "/auto/anh-san-pham/{$shop->id}")));
+        ->where('products.0.image', null)); // dòng sản phẩm không gắn kênh: không mượn ảnh giỏ của kênh nào
 
     $this->actingAs($this->owner)->get("/auto/anh-san-pham/{$shop->id}")->assertOk()->assertHeader('Content-Type', 'image/png');
     $this->actingAs($this->owner)->get("/auto/anh-san-pham/{$shop->id}")->assertOk();

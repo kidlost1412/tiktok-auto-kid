@@ -315,12 +315,23 @@ test('identity: passport without avatar -> avatar from tiktok.com user detail (v
 
 test('identity: avatar read from a Studio page header (avatarSeen, v1.4.5) beats the blocked profile fetches; foreign senders ignored', async () => {
   const none = { data: { username: 'Me.User', user_id_str: '7000000000000000001' } };
-  const sw = loadSw({ server: baseServer({ '/passport/web/account/info/': () => json(none) }), store0: {} });
-  const bad = await sw.send({ type: 'avatarSeen', url: 'https://p16.tiktokcdn.com/seen.jpeg' }, { id: 5, url: 'https://evil.example/' });
+  const sw = loadSw({ server: baseServer({ '/passport/web/account/info/': () => json(none) }), store0: { account: 'me.user' } });
+  const bad = await sw.send({ type: 'avatarSeen', url: 'https://p16.tiktokcdn.com/seen.jpeg', username: 'me.user' }, { id: 5, url: 'https://evil.example/' });
   assert.equal(bad.ok, false);
-  const ok = await sw.send({ type: 'avatarSeen', url: 'https://p16.tiktokcdn.com/seen.jpeg' }, { id: 5, url: 'https://www.tiktok.com/tiktokstudio/content' });
+  const other = await sw.send({ type: 'avatarSeen', url: 'https://p16.tiktokcdn.com/seen.jpeg', username: 'someone.else' }, { id: 5, url: 'https://www.tiktok.com/tiktokstudio/content' });
+  assert.equal(other.ok, false);   // v1.4.17: reported for another account
+  const ok = await sw.send({ type: 'avatarSeen', url: 'https://p16.tiktokcdn.com/seen.jpeg', username: 'me.user' }, { id: 5, url: 'https://www.tiktok.com/tiktokstudio/content' });
   assert.equal(ok.ok, true);
   const id = await sw.ctx.passportIdentity();
   assert.equal(id.avatar_url, 'https://p16.tiktokcdn.com/seen.jpeg');
   assert.equal(sw.calls.some((c) => c.path === '/api/user/detail/'), false);
+});
+
+test('seen avatar (v1.4.17): used only for the account it was seen for', async () => {
+  const seen = { url: 'https://p16.tiktokcdn.com/tos-x/avatar-me.jpeg', username: 'me.user', at: Date.now() };
+  const sw = loadSw({ server: () => ({}), store0: { avatarSeen: seen } });
+  assert.match(await sw.ctx.seenAvatar('me.user'), /avatar-me/);
+  assert.equal(await sw.ctx.seenAvatar('other.user'), '');
+  const sw2 = loadSw({ server: () => ({}), store0: { avatarSeen: { url: seen.url, at: Date.now() } } });   // legacy entry without username
+  assert.equal(await sw2.ctx.seenAvatar('me.user'), '');
 });
