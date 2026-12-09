@@ -134,12 +134,16 @@ final class ChannelArchive
         }
     }
 
-    /** Xoá ảnh đại diện đã lưu: tiện ích Chrome gửi ảnh mới ở lần hello kế tiếp (xem ChannelAvatars::needsRefresh). */
+    /**
+     * Xoá ảnh đại diện đã lưu và đánh dấu kênh cần ảnh (meta.avatar_wanted_at): tiện ích Chrome thấy ở /api/ext/tasks
+     * (avatars_wanted), tự lấy ảnh công khai của đúng tên kênh rồi gửi /api/ext/avatar, dù Chrome đang đăng nhập tài khoản khác.
+     */
     public function forgetAvatar(SocialAccount $account): void
     {
         $old = $account->getRawOriginal('avatar_url');
         $meta = (array) $account->meta;
         unset($meta['avatar_synced_at']);
+        $meta['avatar_wanted_at'] = now()->toIso8601String();
 
         $account->forceFill(['avatar_url' => null, 'meta' => $meta])->save();
 

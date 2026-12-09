@@ -152,7 +152,8 @@ test('lấy lại avatar xoá ảnh đã lưu để tiện ích gửi ảnh mớ
     $fresh = SocialAccount::query()->find($this->gone->id);
     expect($fresh->getRawOriginal('avatar_url'))->toBeNull()
         ->and(data_get($fresh->meta, 'avatar_synced_at'))->toBeNull()
-        ->and(data_get($fresh->meta, 'chrome_only'))->toBeTrue();
+        ->and(data_get($fresh->meta, 'chrome_only'))->toBeTrue()
+        ->and(data_get($fresh->meta, 'avatar_wanted_at'))->not->toBeNull();
 });
 
 test('nhãn chờ giỏ chỉ đếm sản phẩm kênh định đăng và đã chọn giỏ', function (): void {
