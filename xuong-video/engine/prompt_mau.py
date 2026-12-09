@@ -441,9 +441,10 @@ def ver_ghim(key):
 
 
 # ---------------------------------------------------------------- đọc / ghi
-def doc(key):
-    """→ (nội dung đang dùng, la_ban_sua). Hiệu lực = đề của gói gu nếu có, rồi bản người dùng sửa, không thì bản gốc ĐÃ GHIM (không phải bản mới đi kèm app)."""
-    g = duong_dan_goi(key)
+def doc(key, goi=True):
+    """→ (nội dung đang dùng, la_ban_sua). Hiệu lực = đề của gói gu nếu có, rồi bản người dùng sửa, không thì bản gốc ĐÃ GHIM (không phải bản mới đi kèm app).
+    goi=False: bỏ qua đề của gói — tab Đề bài AI hiện/sửa đề của chính nó."""
+    g = goi and duong_dan_goi(key)
     if g:
         try:
             return _chuan(_doc_file(g)), True

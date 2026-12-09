@@ -521,6 +521,14 @@ svg.i:has(use[href="#i-loader"]){animation:spin 1s linear infinite}
 .pm-cu:first-child{border-top:0}
 .pm-cu .tt{flex:1 1 200px;color:var(--ink2);font-size:14px}
 .pm-cu pre{flex-basis:100%;margin:4px 0 0;max-height:300px;overflow:auto;font:400 13px/1.6 var(--mono)}
+.gg-ds{display:grid;gap:16px}
+.gg-it{display:flex;flex-direction:column;gap:10px}
+.gg-it h2{margin:0;font-size:16px}
+.gg-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gg-act{display:flex;flex-wrap:wrap;gap:8px}
+.gg-cb{margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--ink2)}
+.gg-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.gg-bar select{max-width:320px}
 .pm-cn{border:1px solid color-mix(in srgb,var(--amber) 40%,var(--line2));background:var(--amber-soft);border-radius:12px;padding:16px;margin-bottom:16px}
 .pm-cn h3{margin:0 0 4px;font-size:15px}
 .pm-cn p{margin:4px 0;font-size:14px;line-height:1.55}
@@ -700,6 +708,7 @@ details.kt-tech .stat{margin-top:12px}
     <button data-tab="kho"><svg class="i"><use href="#i-film"/></svg>Kho video<span class="pill p pm-tabn hidden" id="khoTabN" title="Video chưa duyệt"></span></button>
     <button data-tab="sp"><svg class="i"><use href="#i-gift"/></svg>Sản phẩm &amp; quà</button>
     <button data-tab="gu"><svg class="i"><use href="#i-spark"/></svg>Gu &amp; bài học</button>
+    <button data-tab="goigu"><svg class="i"><use href="#i-layers"/></svg>Gói gu</button>
     <button data-tab="pm"><svg class="i"><use href="#i-bot"/></svg>Đề bài AI<span class="pill y pm-tabn hidden" id="pmTabN"></span></button>
     <button data-tab="cd"><svg class="i"><use href="#i-cog"/></svg>Cài đặt</button>
   </nav>
@@ -1000,6 +1009,18 @@ details.kt-tech .stat{margin-top:12px}
   </div>
 </section>
 
+<!-- GÓI GU -->
+<section id="goigu" class="hidden">
+  <div class="ph"><div><h1>Gói gu</h1><p>Mỗi gói là một bộ khẩu vị dựng video (đạo diễn, chữ, âm thanh, nhạc, khung, giám khảo). Gói mặc định dùng cho mọi lô không chọn gu riêng.</p></div></div>
+  <div class="gg-bar">
+    <button class="btn soft" id="ggNhap" type="button"><svg class="i"><use href="#i-up"/></svg>Nhập zip</button>
+    <input type="file" id="ggFile" accept=".zip,application/zip" class="hidden">
+    <label for="ggSp" class="note" style="margin:0">Dựng thử với sản phẩm</label><select id="ggSp"></select>
+  </div>
+  <div id="ggLoi" class="errbox hidden" style="margin-bottom:16px"></div>
+  <div class="gg-ds" id="ggDs"></div>
+</section>
+
 <!-- PROMPT AI -->
 <section id="pm" class="hidden">
   <div class="ph"><div><h1>Đề bài AI</h1><p>Một bộ đề bài dùng chung cho mọi sản phẩm. Chỗ <code class="pm-code">{{...}}</code> máy tự điền dữ liệu của sản phẩm đang làm.</p></div></div>
@@ -1010,6 +1031,7 @@ details.kt-tech .stat{margin-top:12px}
         <div class="t"><h2 id="pmTen"></h2><p class="sub" id="pmMoTa"></p></div>
         <div class="act"><span class="pill y hidden" id="pmChuaLuu">Chưa lưu</span><span class="pill" id="pmTrang"></span></div></div>
       <div id="pmCn" class="pm-cn hidden"></div>
+      <div id="pmGuRieng" class="warnbox hidden" style="margin-bottom:16px"></div>
       <div id="pmGuard" class="warnbox hidden" style="margin-bottom:16px"></div>
       <div id="pmBienBox" class="pm-sec"><label>Chỗ máy tự điền dữ liệu <span class="note">— bấm để chèn vào chỗ con trỏ; dấu * là bắt buộc phải giữ</span></label>
         <div class="pm-chips" id="pmChips"></div></div>
@@ -1209,7 +1231,7 @@ details.kt-tech .stat{margin-top:12px}
 const $ = s => document.querySelector(s);
 // Gọi hub. Lỗi mạng / quá thời gian / trả lời không phải JSON → ném ApiLoi (không còn thất bại im lặng); hub trả {ok:false, loi} thì vẫn trả về như cũ.
 class ApiLoi extends Error { constructor(m, mang) { super(m); this.mang = !!mang; } }
-const API_DAI = /\/api\/(doc-nhan|tai-khoan|gpt-|agy-|giong|anh-khung|anh-sp|kiem-dinh|thu-muc|shop|prompt\/xem-thu|nhac-tai|chuan-bi-kho|video)/;   // việc vốn lâu (AI đọc nhãn, kiểm hạn mức…): chờ tới 2 phút
+const API_DAI = /\/api\/(doc-nhan|tai-khoan|gpt-|agy-|giong|anh-khung|anh-sp|kiem-dinh|thu-muc|shop|prompt\/xem-thu|nhac-tai|chuan-bi-kho|video|gu\/nhap)/;   // việc vốn lâu (AI đọc nhãn, kiểm hạn mức…): chờ tới 2 phút
 async function api(u, b, ms) {
   const ac = new AbortController(), tg = setTimeout(() => ac.abort(), ms || (API_DAI.test(u) ? 120000 : 20000));
   let res, r;
@@ -1536,6 +1558,9 @@ function pmNap() {
     const t = $('#pmText'), s = '{{' + c.dataset.b + '}}', a = t.selectionStart ?? t.value.length, z = t.selectionEnd ?? a;
     t.focus(); t.setRangeText(s, a, z, 'end'); t.dispatchEvent(new Event('input'));
   });
+  const gr = $('#pmGuRieng');      // gói gu mặc định có ai/<tên>.md → đề ở đây không tác dụng với video của gói đó
+  gr.innerHTML = r.gu_de_rieng ? `${ic('alert')}Gói gu <b>${esc(r.gu_de_rieng.ten)}</b> đang dùng đề riêng — sửa ở đây không có tác dụng với video của gói này. Muốn đổi thì sửa file <code class="pm-code">ai/${esc(r.ten)}.md</code> trong gói, hoặc xoá file đó để gói dùng đề này.` : '';
+  gr.classList.toggle('hidden', !r.gu_de_rieng);
   $('#pmGuard').classList.add('hidden'); $('#pmLoi').classList.add('hidden'); $('#pmKpBox').classList.add('hidden'); $('#pmKp').classList.remove('hidden');
   $('#pmXtBox').classList.add('hidden'); $('#pmXtWarn').innerHTML = ''; PM.xt++;
   pmCapNhat(); pmTaiCu(); pmVeCn();
@@ -1660,7 +1685,7 @@ async function pmTaiCu() {
   });
 }
 
-const TAB_TEN = {sx: 'san-xuat', kho: 'kho', sp: 'san-pham', gu: 'gu', pm: 'prompt-ai', cd: 'cai-dat'};
+const TAB_TEN = {sx: 'san-xuat', kho: 'kho', sp: 'san-pham', gu: 'gu', goigu: 'goi-gu', pm: 'prompt-ai', cd: 'cai-dat'};
 const TAB_MA = Object.fromEntries(Object.entries(TAB_TEN).map(([k, v]) => [v, k]));
 // báo trang cha (chỉ khi đang nhúng): người dùng vừa làm việc chính → nhân vật 3D phản ứng
 const baoViec = (vai, viec) => { if (document.documentElement.dataset.nhung === '1' && window.parent !== window) window.parent.postMessage({type: 'xuong-video:viec', vai, viec}, '*'); };
@@ -1678,6 +1703,78 @@ function moMuc(tab, muc) {
     setTimeout(() => { c.scrollIntoView({behavior: 'smooth', block: 'start'}); c.classList.remove('muc-sang'); void c.offsetWidth; c.classList.add('muc-sang'); }, 250);
   }
 }
+// ---------- GÓI GU: danh sách, đặt mặc định, nhân bản, xuất/nhập zip, xoá (cất vào _cu), dựng thử 1 video
+const GG = {ds: [], mo: new Set()};
+const ggSlug = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+function ggVe() {
+  setH($('#ggDs'), GG.ds.map(g => {
+    const cb = g.canh_bao || [], mo = GG.mo.has(g.id);
+    const pills = (g.mac_dinh ? '<span class="pill g">Mặc định</span>' : '') + (g.la_khoi_dau ? '<span class="pill">Gói khởi đầu</span>' : '') +
+      (g.phien_ban ? `<span class="pill">Phiên bản ${esc(g.phien_ban)}</span>` : '') + (g.van_tay ? `<span class="pill" title="Đổi khi nội dung gói đổi">Vân tay ${esc(g.van_tay)}</span>` : '') +
+      (g.co_khoi_dau_moi ? '<span class="pill b" title="Chỉ để biết — gói của anh không bị đổi gì">Có gói khởi đầu mới</span>' : '') +
+      (cb.length ? `<a href="#" class="pill y" data-gg-cb="${esc(g.id)}">${cb.length} cảnh báo</a>` : '<span class="pill g">Không cảnh báo</span>') +
+      (g.de_rieng && g.de_rieng.length ? `<span class="pill p" title="Đề AI trong gói thắng tab Đề bài AI">Đề riêng: ${esc(g.de_rieng.join(', '))}</span>` : '');
+    const nut = (v, ten, i, c = 'ghi') => `<button class="btn sm ${c === 'ghi' ? 'ghost' : c}" data-gg="${v}" data-id="${esc(g.id)}">${ic(i)}${ten}</button>`;
+    return `<div class="card gg-it"><div class="row" style="justify-content:space-between"><h2>${esc(g.ten || g.id)} <span class="note">(${esc(g.id)})</span></h2></div>
+      <div class="gg-pills">${pills}</div>${g.mo_ta ? `<p class="sub" style="margin:0">${esc(g.mo_ta)}</p>` : ''}
+      ${g.loi ? `<div class="errbox">${esc(g.loi)}</div>` : ''}
+      <div class="gg-kq${mo ? '' : ' hidden'}" id="ggKq-${esc(g.id)}">${mo ? ggCanhBao(g) : ''}</div>
+      <div class="gg-act">${g.mac_dinh ? '' : nut('mac-dinh', 'Đặt làm mặc định', 'checkc', 'soft')}${nut('nhan-ban', 'Nhân bản', 'copy')}${nut('xuat', 'Xuất zip', 'dl')}${nut('kiem', 'Kiểm gói', 'scan')}${nut('dung-thu', 'Dựng thử 1 video', 'play')}${g.mac_dinh || g.la_khoi_dau ? '' : nut('xoa', 'Xoá', 'trash', 'stop')}</div></div>`;
+  }).join('') || rong('layers', 'Chưa có gói gu nào'));
+}
+const ggCanhBao = g => (g.canh_bao || []).length ? `<ul class="gg-cb">${g.canh_bao.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<span class="note">Gói đọc sạch, không cảnh báo.</span>';
+async function taiGoiGu() {
+  let r; try { r = await api('/api/gu/ds'); } catch (e) { $('#ggLoi').textContent = 'Không đọc được danh sách gói gu.'; $('#ggLoi').classList.remove('hidden'); return; }
+  $('#ggLoi').classList.add('hidden'); GG.ds = r.goi || []; ggVe();
+  const sel = $('#ggSp'), cu = sel.value;                      // sản phẩm đủ hồ sơ lấy từ ô chọn ở tab Sản xuất
+  sel.innerHTML = [...$('#spChon').options].filter(o => !o.disabled && o.value).map(o => `<option value="${esc(o.value)}">${esc(o.text)}</option>`).join('');
+  if (cu) sel.value = cu;
+}
+$('#ggDs').onclick = async e => {
+  const a = e.target.closest('[data-gg-cb]');
+  if (a) { e.preventDefault(); const id = a.dataset.ggCb; GG.mo.has(id) ? GG.mo.delete(id) : GG.mo.add(id); ggVe(); return; }
+  const b = e.target.closest('button[data-gg]'); if (!b) return;
+  const id = b.dataset.id, g = GG.ds.find(x => x.id === id) || {}, ten = g.ten || id;
+  if (b.dataset.gg === 'mac-dinh') {
+    const r = await api('/api/gu/mac-dinh', {id}); toast(r.ok ? `Đã đặt "${ten}" làm gu mặc định` : r.loi); if (r.ok) taiGoiGu();
+  } else if (b.dataset.gg === 'nhan-ban') {
+    const t = await hoi({tieuDe: 'Nhân bản gói gu', noiDung: `Tên cho bản sao của "${ten}":`, nutCo: 'Nhân bản', oNhap: true, giaTri: `${ten} (bản sao)`}); if (!t || !t.trim()) return;
+    const r = await api('/api/gu/nhan-ban', {nguon: id, id: ggSlug(t) || 'goi-' + Date.now().toString(36), ten: t.trim()});
+    toast(r.ok ? `Đã nhân bản thành "${t.trim()}"` : r.loi); if (r.ok) taiGoiGu();
+  } else if (b.dataset.gg === 'xuat') {
+    const l = document.createElement('a'); l.href = '/api/gu/xuat?id=' + encodeURIComponent(id); l.download = `gu-${id}.zip`; document.body.append(l); l.click(); l.remove();
+  } else if (b.dataset.gg === 'kiem') {
+    const r = await api('/api/gu/kiem?id=' + encodeURIComponent(id)); if (!r.ok) return toast(r.loi, 'loi');
+    g.canh_bao = r.canh_bao; g.van_tay = r.van_tay; GG.mo.add(id); ggVe();
+    toast(r.canh_bao.length ? `Có ${r.canh_bao.length} cảnh báo — xem ngay trên gói` : 'Gói đọc sạch, không cảnh báo');
+  } else if (b.dataset.gg === 'xoa') {
+    if (!await hoi({tieuDe: `Xoá gói "${ten}"?`, noiDung: 'Gói được cất vào thư mục gu/_cu (không mất hẳn), muốn lấy lại thì chép về.', nutCo: 'Xoá gói', nguyHiem: true})) return;
+    const r = await api('/api/gu/xoa', {id}); toast(r.ok ? 'Đã cất gói vào _cu' : r.loi); if (r.ok) taiGoiGu();
+  } else if (b.dataset.gg === 'dung-thu') {
+    const sp = $('#ggSp').value, o = $('#ggSp').selectedOptions[0]; if (!sp) return toast('Chọn sản phẩm để dựng thử trước đã anh');
+    if (!await hoi({tieuDe: 'Dựng thử 1 video?', noiDung: `Gói: ${ten}\nSản phẩm: ${o.text}`, nutCo: 'Dựng thử'})) return;
+    const r = await api('/api/chay', {san_pham: sp, so_video: 1, gu: id});
+    toast(r.ok ? (r.cho ? `Máy đang bận — đã xếp hàng chờ (thứ ${r.cho}).` : 'Đã bắt đầu dựng thử — xem ở tab Sản xuất') : r.loi); if (r.ok) baoViec('thodung', 'bat-dau');
+  }
+};
+$('#ggNhap').onclick = () => $('#ggFile').click();
+$('#ggFile').onchange = async () => {
+  const f = $('#ggFile').files[0]; $('#ggFile').value = ''; if (!f) return;
+  const b64 = await new Promise((ok, loi) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = loi; fr.readAsDataURL(f); });
+  let r = await api('/api/gu/nhap', {zip: b64});
+  if (r.ok && r.trung) {                                        // trùng mã: không bao giờ ghi đè âm thầm
+    const mo = `Đã có gói "${r.id}" (${r.ten_cu || ''}, phiên bản ${r.phien_ban_cu || '?'}). File zip là "${r.ten}" phiên bản ${r.phien_ban}.`;
+    if (await hoi({tieuDe: 'Trùng mã gói', noiDung: mo + '\nNhập thành gói mới (đặt mã khác)?', nutCo: 'Nhập thành gói mới', nutKhong: r.chi_moi ? 'Thôi' : 'Không'})) {
+      const id = await hoi({tieuDe: 'Mã gói mới', noiDung: 'Chữ thường không dấu, số, gạch ngang:', oNhap: true, giaTri: ggSlug(r.id + '-nhap'), nutCo: 'Nhập'}); if (!id) return;
+      r = await api('/api/gu/nhap', {zip: b64, che_do: 'moi', id_moi: id.trim()});
+    } else if (!r.chi_moi && await hoi({tieuDe: 'Thay gói cũ?', noiDung: `Gói "${r.id}" hiện có sẽ được cất vào gu/_cu rồi thay bằng gói trong zip.`, nutCo: 'Thay gói cũ', nguyHiem: true})) {
+      r = await api('/api/gu/nhap', {zip: b64, che_do: 'thay'});
+    } else return;
+  }
+  if (!r.ok) return toast(r.loi, 'loi');
+  toast(`Đã nhập gói "${r.ten}"` + ((r.bo_qua || []).length ? ` — bỏ qua ${r.bo_qua.length} file không nhận (${r.bo_qua.slice(0, 3).join(', ')}${r.bo_qua.length > 3 ? '…' : ''})` : '') + ((r.canh_bao || []).length ? ` · ${r.canh_bao.length} cảnh báo` : ''));
+  taiGoiGu();
+};
 // ---------- Thay đổi chưa lưu (Sổ gu, chi tiết sản phẩm; Prompt AI có pmDirty riêng)
 let GU_GOC = null, SP_GOC = null, SP_MA = '', SP_TK = 0;
 const SP_IDS = ['#qua', '#cam', '#suThat', '#spKho', '#spGio', '#spTenNgan', '#spDocLa', '#spTron'];
@@ -1741,6 +1838,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = async () => {
   if (b.dataset.tab === 'kho') { taiNgay(); taiTdy(); }  if (b.dataset.tab === 'sp') { taiTongQuan(); if (SPV.xem === 'ct') taiSp(); }
   if (b.dataset.tab === 'gu') taiGu();
   if (b.dataset.tab === 'pm') taiPm();
+  if (b.dataset.tab === 'goigu') taiGoiGu();
   if (b.dataset.tab === 'cd') { taiCd(); if (!$('#aiAgy').classList.contains('hidden')) taiAgyDs().catch(() => {}); }
   if (b.dataset.tab === 'sx') { taiLo().catch(() => {}); taiTuDong().catch(() => {}); taiHmGiong().catch(() => {}); }
   cnNgay(); chuaVe();

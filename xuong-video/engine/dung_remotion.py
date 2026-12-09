@@ -12,6 +12,7 @@ import gu as _gu
 from lam_sach import lam_sach
 from anh_bia import chon_bia
 from ne_nhan import dat_khoi, dat_mui_ten
+from san_chuan import VUNG_AN_TOAN
 
 import sys as _s0; from pathlib import Path as _P0
 _s0.path.insert(0, str(_P0(__file__).resolve().parents[1] / "engine"))
@@ -168,6 +169,8 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
                 "header": "🎁 " + (qua["header"] if qua else HEADER_QUA[0])},
         "arrow": {"f0": cta_f0 + 10, "label": st.get("nhan_mui_ten") or rng.choice(_CHU.mui_ten_nhan)},
         "progress_bar": st.get("thanh_tien_do") == "co",          # mặc định tắt: chỉ bật khi đạo diễn nêu
+        "hieu_ung": _CHU.hieu_ung,                                # núm gu của từng viên gạch tsx (chu.json › hieu_ung); thiếu thì tsx dùng mặc định ghi sẵn
+        "vung_an_toan": list(VUNG_AN_TOAN),                       # của MÁY: Remotion kẹp chữ trong khoảng này (ChuLon/ChuGsap*.tsx)
     }
     if blocks:
         gan_kieu_chu(blocks, random.Random(f"{plan.get('seed', 0)}-kieu"))     # rng riêng: không xáo các lựa chọn khác

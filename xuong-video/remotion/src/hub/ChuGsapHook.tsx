@@ -16,6 +16,7 @@ import type {Block, Theme} from './Blocks';
 import {chiaDong} from './ChuLon';
 import {Mk, maskIn, maskOut, raSau} from './ChuGsap';             // import này cũng đăng ký plugin GSAP + ease 'rungDap', 'dauNen'
 import {fitText, measureText} from '@remotion/layout-utils';
+import {useAn, useHu} from './thamSo';
 
 type Q = (sel: string) => Element[];
 const STROKE = (px: number, c = '#000') => ({WebkitTextStroke: `${px}px ${c}`, paintOrder: 'stroke fill' as const});
@@ -26,8 +27,8 @@ const kyTu = (s: string) => Array.from(s.normalize('NFC'));
 const rnd = (b: Block, k: string | number) => random(`gsh-${b.f0}-${k}`);
 const fw = (text: string, w: number, font: string) => fitText({text: text || 'x', withinWidth: w, fontFamily: font, fontWeight: '900'}).fontSize;
 const mw = (text: string, px: number, font: string) => measureText({text: text || 'x', fontFamily: font, fontSize: px, fontWeight: '900'}).width;
-const place = (b: Block, th: Theme, cao: number, def: number) =>
-  clamp(Number(b.top ?? def), 230, Math.min(1590, Number(th.day ?? 1590)) - cao);
+const place = (b: Block, th: Theme, cao: number, def: number, an: number[]) =>      // an = vùng an toàn của máy (san_chuan.VUNG_AN_TOAN) qua useAn()
+  clamp(Number(b.top ?? def), an[0], Math.min(an[1], Number(th.day ?? an[1])) - cao);
 const tuNhan = (b: Block, n: number) => {
   const v = b.data.nhan;
   return v === undefined || v === null ? n - 1 : Number(v);
@@ -58,24 +59,26 @@ const Khung: React.FC<{top: number; children: React.ReactNode; r: React.Ref<HTML
 
 // ── HOOK ĐẬP (`dap`) ─────────────────────────────────────────────────────────────────────────
 const HookDapG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
-  const lines = chiaDong(String(b.data.text || ''), 14).map(l => l.map(x => x.w));
+  const P = useHu('gsap_hook_dap', {co: 124, top: 600, ky_tu: 14, hit_s: 0.22, cach_s: 0.12, vao_to: 1.6, rung: 0.035, rung_s: 0.3, ke_s: 0.5, vien: 0.12, o_pad: 0.14, o_bo: 0.14, ke_cao: 0.045});
+  const an = useAn();
+  const lines = chiaDong(String(b.data.text || ''), P.ky_tu).map(l => l.map(x => x.w));
   const n = lines.flat().length;
   const hi = tuNhan(b, n);
-  let px = 124;
+  let px = P.co;
   for (const l of lines) px = Math.min(px, fw(l.join(' '), 880, th.font) * 0.95);
   px = Math.floor(px);
-  const top = place(b, th, lines.length * px * LH + 60, 600);
+  const top = place(b, th, lines.length * px * LH + 60, P.top, an);
   const r = useTl(b, (tl, q, len) => {
-    const hit = 0.22, cach = 0.12;
+    const hit = P.hit_s, cach = P.cach_s;
     q('.dl').forEach((el, k) => {
-      tl.fromTo(el, {scale: 1.6, transformOrigin: '50% 55%'}, {scale: 1, duration: hit, ease: 'power4.in'}, k * cach)
+      tl.fromTo(el, {scale: P.vao_to, transformOrigin: '50% 55%'}, {scale: 1, duration: hit, ease: 'power4.in'}, k * cach)
         .fromTo(el, {opacity: 0}, {opacity: 1, duration: 0.08, ease: 'none'}, k * cach);
     });
     const dap = hit + cach * Math.max(0, lines.length - 1);
-    const A = px * 0.035;
-    tl.to(q('.cum'), {x: A, y: A * 0.7, duration: 0.3, ease: 'rungDap'}, dap)               // rung tắt dần ~9 khung
-      .fromTo(q('.fl'), {scaleX: 0}, {scaleX: 1, duration: 0.5, ease: 'expo.out', stagger: 0.08}, dap);
-    const xong = dap + 0.5;
+    const A = px * P.rung;
+    tl.to(q('.cum'), {x: A, y: A * 0.7, duration: P.rung_s, ease: 'rungDap'}, dap)               // rung tắt dần ~9 khung
+      .fromTo(q('.fl'), {scaleX: 0}, {scaleX: 1, duration: P.ke_s, ease: 'expo.out', stagger: 0.08}, dap);
+    const xong = dap + P.ke_s;
     const ra = raSau(xong, len);
     if (ra !== null) tl.to(q('.cum'), {opacity: 0, y: -px * 0.08, duration: 0.35, ease: 'power3.in'}, ra);
   });
@@ -86,13 +89,13 @@ const HookDapG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
         {l.map((w, j) => {
           const hot = wi++ === hi;
           return <React.Fragment key={j}>
-            <span style={{position: 'relative', display: 'inline-block', padding: hot ? `0 ${px * 0.14}px` : 0}}>
-              {hot && th.kieu !== 'mau' && <span style={{position: 'absolute', inset: `${px * 0.06}px 0`, background: th.accent, borderRadius: px * 0.14}}/>}
+            <span style={{position: 'relative', display: 'inline-block', padding: hot ? `0 ${px * P.o_pad}px` : 0}}>
+              {hot && th.kieu !== 'mau' && <span style={{position: 'absolute', inset: `${px * 0.06}px 0`, background: th.accent, borderRadius: px * P.o_bo}}/>}
               <span style={{position: 'relative', display: 'inline-block', color: hot ? (th.kieu === 'mau' ? th.accent : '#111') : th.text,
-                ...(hot && th.kieu !== 'mau' ? {} : STROKE(Math.round(px * 0.12)))}}>{w}</span>
+                ...(hot && th.kieu !== 'mau' ? {} : STROKE(Math.round(px * P.vien)))}}>{w}</span>
             </span>{j < l.length - 1 ? ' ' : ''}</React.Fragment>;
         })}
-        <div className="fl" style={{position: 'absolute', left: '4%', right: '4%', bottom: px * 0.04, height: Math.max(5, px * 0.045), background: th.accent,
+        <div className="fl" style={{position: 'absolute', left: '4%', right: '4%', bottom: px * 0.04, height: Math.max(5, px * P.ke_cao), background: th.accent,
           borderRadius: 4, boxShadow: '0 4px 0 rgba(0,0,0,0.6)', transformOrigin: '0% 50%'}}/>
       </div>)}
     </div>
@@ -101,18 +104,20 @@ const HookDapG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
 
 // ── HOOK TẦNG (`mat_na_tu`) ──────────────────────────────────────────────────────────────────
 const HookTungTuG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
+  const P = useHu('gsap_hook_tung_tu', {co_max: 118, top: 260, tong_cao: 560, he_cuoi: 1.3, he_le: 0.78, buoc_it_s: 0.08, buoc_nhieu_s: 0.05, vao_s: 0.7, vien: 0.11, lui_px: 70});
+  const an = useAn();
   const words = String(b.data.text || '').toUpperCase().replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   const n = words.length;
   const hi = n - 1;
-  const fac = words.map((_, i) => i === hi ? 1.3 : i % 2 ? 0.78 : 1);
-  const base = Math.min(118, 560 / Math.max(1, fac.reduce((s, f) => s + f * 1.12, 0)));
+  const fac = words.map((_, i) => i === hi ? P.he_cuoi : i % 2 ? P.he_le : 1);
+  const base = Math.min(P.co_max, P.tong_cao / Math.max(1, fac.reduce((s, f) => s + f * 1.12, 0)));
   const pxs = words.map((w, i) => Math.floor(Math.min(base * fac[i], fw(w, 800 - (i % 2 ? 70 : 0), th.font) * 0.95)));
   const rows = pxs.map(p => p * 1.12);
   const H = rows.reduce((s, h) => s + h, 0);
-  const top = place(b, th, H + 70, 260);
+  const top = place(b, th, H + 70, P.top, an);
   const r = useTl(b, (tl, q, len) => {
-    const step = n <= 8 ? 0.08 : 0.05;
-    const xong = maskIn(tl, q, {che: 'tu', each: step, dur: 0.7, box: '.none'});
+    const step = n <= 8 ? P.buoc_it_s : P.buoc_nhieu_s;
+    const xong = maskIn(tl, q, {che: 'tu', each: step, dur: P.vao_s, box: '.none'});
     tl.fromTo(q('.bar0, .bar'), {drawSVG: '0% 0%'}, {drawSVG: '0% 100%', duration: 0.6, ease: 'power2.out'}, 0.35)      // thanh dọc: vẽ khi chữ đã gần yên
       .from(q('.ul'), {scaleX: 0, transformOrigin: '0% 50%', duration: 0.5, ease: 'expo.out'}, (n - 1) * step + 0.35);
     const ra = raSau(xong, len);
@@ -130,8 +135,8 @@ const HookTungTuG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
       </svg>
       {words.map((w, i) => {
         const p = pxs[i];
-        return <div key={i} style={{display: 'flex', width: 'fit-content', marginLeft: i % 2 ? 70 : 0, height: rows[i], position: 'relative', fontFamily: th.font, fontSize: p, lineHeight: 1.12}}>
-          <Mk l={i} i={i} ist={{color: i === hi ? th.accent : th.text, ...STROKE(Math.round(p * 0.11))}}>{w}</Mk>
+        return <div key={i} style={{display: 'flex', width: 'fit-content', marginLeft: i % 2 ? P.lui_px : 0, height: rows[i], position: 'relative', fontFamily: th.font, fontSize: p, lineHeight: 1.12}}>
+          <Mk l={i} i={i} ist={{color: i === hi ? th.accent : th.text, ...STROKE(Math.round(p * P.vien))}}>{w}</Mk>
           {i === hi && <div className="ul" style={{position: 'absolute', left: 0, bottom: p * 0.02, width: '100%', height: Math.max(8, p * 0.07), background: th.accent,
             borderRadius: 6, boxShadow: '0 4px 0 rgba(0,0,0,0.6)'}}/>}
         </div>;
@@ -142,16 +147,18 @@ const HookTungTuG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
 
 // ── HOOK GÕ MÁY (`go_chu`): thanh tìm kiếm, TextPlugin gõ chữ thật ────────────────────────────
 const HookGoMayG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
-  const lines = chiaDong(String(b.data.text || ''), 20).map(l => l.map(x => x.w).join(' ').normalize('NFC'));
-  const px = Math.floor(Math.min(64, ...lines.map(l => fw(l, 730, th.font) * 0.95)));
+  const P = useHu('gsap_hook_go_may', {co_max: 64, top: 250, ky_tu: 20, bat_dau_s: 0.45, go_min_s: 0.8, go_max_s: 1.6, go_moi_ky_tu_s: 0.05, thanh_rong: 940, bo: 44, nen: 'rgba(255,255,255,0.97)', tien_do_cao: 9});
+  const an = useAn();
+  const lines = chiaDong(String(b.data.text || ''), P.ky_tu).map(l => l.map(x => x.w).join(' ').normalize('NFC'));
+  const px = Math.floor(Math.min(P.co_max, ...lines.map(l => fw(l, 730, th.font) * 0.95)));
   const N = lines.reduce((s, l) => s + kyTu(l).length, 0);
   const H = lines.length * px * 1.3 + 64;
-  const top = place(b, th, H + 30, 250);
+  const top = place(b, th, H + 30, P.top, an);
   // nhịp gõ: trọng số theo random() cố định, dừng lâu hơn ở dấu cách / đầu dòng
   const flat = lines.flatMap((l, k) => kyTu(l).map((c, i) => ({c, k, i})));
   const wt = flat.map((x, i) => 0.7 + rnd(b, 't' + i) * 0.7 + (x.c === ' ' ? 0.7 : 0) + (x.i === 0 && x.k > 0 ? 1 : 0));
   const sum = wt.reduce((s, v) => s + v, 0) || 1;
-  const t0 = 0.45, D = clamp(N * 0.05, 0.8, 1.6);               // gõ chậm hơn trước một chút để kịp đọc
+  const t0 = P.bat_dau_s, D = clamp(N * P.go_moi_ky_tu_s, P.go_min_s, P.go_max_s);               // gõ chậm hơn trước một chút để kịp đọc
   let acc = 0;
   const T = wt.map(w => {const t = t0 + (acc / sum) * D; acc += w; return t;});
   const r = useTl(b, (tl, q, len) => {
@@ -179,10 +186,10 @@ const HookGoMayG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
     if (ra !== null) tl.to(q('.bar'), {y: -20, opacity: 0, duration: 0.3, ease: 'power3.in'}, ra);
   });
   return <Khung top={top} r={r}>
-    <div className="bar" style={{position: 'relative', width: 940, minHeight: H, boxSizing: 'border-box', background: 'rgba(255,255,255,0.97)', borderRadius: 44,
+    <div className="bar" style={{position: 'relative', width: P.thanh_rong, minHeight: H, boxSizing: 'border-box', background: P.nen, borderRadius: P.bo,
       display: 'flex', alignItems: 'center', padding: '14px 36px 14px 30px', gap: 22, boxShadow: '0 14px 34px rgba(0,0,0,0.45)'}}>
-      <div style={{position: 'absolute', inset: 0, borderRadius: 44, overflow: 'hidden', pointerEvents: 'none'}}>
-        <div className="prog" style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: 9, background: th.red, transformOrigin: '0% 50%'}}/>
+      <div style={{position: 'absolute', inset: 0, borderRadius: P.bo, overflow: 'hidden', pointerEvents: 'none'}}>
+        <div className="prog" style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: P.tien_do_cao, background: th.red, transformOrigin: '0% 50%'}}/>
       </div>
       <svg className="ic" width={64} height={64} viewBox="0 0 64 64" style={{flex: 'none'}}>
         <circle className="ic0" cx={26} cy={26} r={17} fill="none" stroke="#111" strokeWidth={7}/>
@@ -203,14 +210,16 @@ const HookGoMayG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
 
 // ── HOOK MẶT NẠ (`mat_na_dong`) ──────────────────────────────────────────────────────────────
 const HookMatNaG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
-  const lines = chiaDong(String(b.data.text || ''), 16).map(l => l.map(x => x.w).join(' '));
-  let px = 104;
+  const P = useHu('gsap_hook_mat_na', {co_max: 104, top: 280, ky_tu: 16, ray_s: 0.7, vao_s: 0.8, vien: 0.11, ray_cao: 7});
+  const an = useAn();
+  const lines = chiaDong(String(b.data.text || ''), P.ky_tu).map(l => l.map(x => x.w).join(' '));
+  let px = P.co_max;
   for (const l of lines) px = Math.min(px, fw(l, 880, th.font) * 0.95);
   px = Math.floor(px);
-  const top = place(b, th, lines.length * px * LH + 70, 280);
+  const top = place(b, th, lines.length * px * LH + 70, P.top, an);
   const r = useTl(b, (tl, q, len) => {
-    tl.fromTo(q('.rail'), {scaleX: 0}, {scaleX: 1, duration: 0.7, ease: 'expo.out'}, 0.05);
-    const xong = Math.max(maskIn(tl, q, {che: 'dong', t0: 0.12, dur: 0.8}), 0.75);
+    tl.fromTo(q('.rail'), {scaleX: 0}, {scaleX: 1, duration: P.ray_s, ease: 'expo.out'}, 0.05);
+    const xong = Math.max(maskIn(tl, q, {che: 'dong', t0: 0.12, dur: P.vao_s}), 0.75);
     const ra = raSau(xong, len);
     if (ra !== null) {
       maskOut(tl, q, ra);
@@ -219,27 +228,29 @@ const HookMatNaG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
   });
   return <Khung top={top} r={r}>
     <div style={{position: 'relative', filter: SHADOW}}>
-      <div className="rail" style={{position: 'absolute', left: 0, right: 0, top: -px * 0.02, height: 7, background: th.accent, borderRadius: 4}}/>
+      <div className="rail" style={{position: 'absolute', left: 0, right: 0, top: -px * 0.02, height: P.ray_cao, background: th.accent, borderRadius: 4}}/>
       <div style={{padding: `${px * 0.1}px 0`}}>
         {lines.map((l, k) => <div key={k} style={{textAlign: 'center', whiteSpace: 'nowrap', lineHeight: LH, fontFamily: th.font, fontSize: px, color: th.text}}>
-          <Mk l={k} i={k} ist={STROKE(Math.round(px * 0.11))}>{l}</Mk>
+          <Mk l={k} i={k} ist={STROKE(Math.round(px * P.vien))}>{l}</Mk>
         </div>)}
       </div>
-      <div className="rail" style={{position: 'absolute', left: 0, right: 0, bottom: -px * 0.02, height: 7, background: th.accent, borderRadius: 4}}/>
+      <div className="rail" style={{position: 'absolute', left: 0, right: 0, bottom: -px * 0.02, height: P.ray_cao, background: th.accent, borderRadius: 4}}/>
     </div>
   </Khung>;
 };
 
 // ── HOOK TEM (`dong_dau`): đóng dấu rồi nén lại ───────────────────────────────────────────────
 const HookTemG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
-  const lines = chiaDong(String(b.data.text || ''), 14).map(l => l.map(x => x.w).join(' '));
-  let px = 84;
+  const P = useHu('gsap_hook_tem', {co_max: 84, top: 250, ky_tu: 14, hit_s: 0.24, vao_to: 1.9, goc_vao: -8, nghieng: -6, vien: 10, nen: 'rgba(255,255,255,0.94)', bo: 18, gian_chu: 2, muc_so: 18});
+  const an = useAn();
+  const lines = chiaDong(String(b.data.text || ''), P.ky_tu).map(l => l.map(x => x.w).join(' '));
+  let px = P.co_max;
   for (const l of lines) px = Math.min(px, fw(l, 700, th.font) * 0.95);
   px = Math.floor(px);
   const wTxt = Math.max(...lines.map(l => mw(l, px, th.font)), 100);
   const W = wTxt + 100, H = lines.length * px * 1.2 + 60;
-  const top = place(b, th, H + 150, 250);
-  const ND = 18;
+  const top = place(b, th, H + 150, P.top, an);
+  const ND = P.muc_so;
   const dots = Array.from({length: ND}, (_, i) => {
     const g = (i / ND) * Math.PI * 2 + (rnd(b, 'g' + i) - 0.5) * 0.4;
     const kx = 1 + 0.06 + rnd(b, 'dx' + i) * 0.35, ky = 1 + 0.08 + rnd(b, 'dy' + i) * 0.55;
@@ -247,8 +258,8 @@ const HookTemG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
   });
   const fid = `ink${b.f0}`;
   const r = useTl(b, (tl, q, len) => {
-    const hit = 0.24;
-    tl.fromTo(q('.st'), {scale: 1.9, rotation: -8}, {scale: 1, rotation: 0, duration: hit, ease: 'power4.in'}, 0)
+    const hit = P.hit_s;
+    tl.fromTo(q('.st'), {scale: P.vao_to, rotation: P.goc_vao}, {scale: 1, rotation: 0, duration: hit, ease: 'power4.in'}, 0)
       .fromTo(q('.st'), {opacity: 0}, {opacity: 1, duration: 0.08, ease: 'none'}, 0)
       .fromTo(q('.st'), {scaleY: 1}, {scaleY: 0.94, duration: 0.4, ease: 'dauNenS'}, hit)       // nén lại, CustomBounce: lún rồi nhả
       .fromTo(q('.fl'), {opacity: 0.9}, {opacity: 0, duration: 0.35, ease: 'power2.out'}, hit);
@@ -262,11 +273,11 @@ const HookTemG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
       <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves={2} seed={4} result="n"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale={3.5}/></filter></svg>
     <div style={{position: 'relative', marginTop: 40, marginBottom: 40}}>
-      <div style={{transform: 'rotate(-6deg)', filter: SHADOW}}>
-        <div className="st" style={{position: 'relative', width: W, boxSizing: 'border-box', border: `10px solid ${th.red}`, borderRadius: 18, background: 'rgba(255,255,255,0.94)',
+      <div style={{transform: `rotate(${P.nghieng}deg)`, filter: SHADOW}}>
+        <div className="st" style={{position: 'relative', width: W, boxSizing: 'border-box', border: `${P.vien}px solid ${th.red}`, borderRadius: P.bo, background: P.nen,
           padding: '18px 20px', textAlign: 'center', filter: `url(#${fid})`}}>
           <div style={{position: 'absolute', inset: 6, border: `3px solid ${th.red}`, borderRadius: 10, pointerEvents: 'none'}}/>
-          {lines.map((l, k) => <div key={k} style={{whiteSpace: 'nowrap', lineHeight: 1.2, fontFamily: th.font, fontSize: px, color: th.red, letterSpacing: 2}}>{l}</div>)}
+          {lines.map((l, k) => <div key={k} style={{whiteSpace: 'nowrap', lineHeight: 1.2, fontFamily: th.font, fontSize: px, color: th.red, letterSpacing: P.gian_chu}}>{l}</div>)}
           <div className="fl" style={{position: 'absolute', inset: 0, background: '#fff', opacity: 0, pointerEvents: 'none'}}/>
         </div>
       </div>
@@ -279,20 +290,22 @@ const HookTemG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
 
 // ── HOOK BĂNG: dải băng quét ra, chữ trồi theo dòng ───────────────────────────────────────────
 const HookBangG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
-  const lines = chiaDong(String(b.data.text || ''), 18).map(l => l.map(x => x.w).join(' '));
-  let px = 96;
+  const P = useHu('gsap_hook_bang', {co_max: 96, top: 260, ky_tu: 18, goc: -3, bang_rong: 1240, bang_s: 0.6, vao_s: 0.8, vach_cao: 16});
+  const an = useAn();
+  const lines = chiaDong(String(b.data.text || ''), P.ky_tu).map(l => l.map(x => x.w).join(' '));
+  let px = P.co_max;
   for (const l of lines) px = Math.min(px, fw(l, 860, th.font) * 0.95);
   px = Math.floor(px);
   const H = Math.round(lines.length * px * 1.15 + 60);
-  const top = place(b, th, H + 60, 260);
+  const top = place(b, th, H + 60, P.top, an);
   const bg = b.data.mau === 'xanh' ? th.green : th.red;
-  const BW = 1240;
+  const BW = P.bang_rong;
   const r = useTl(b, (tl, q, len) => {
-    tl.fromTo(q('.bd'), {clipPath: 'inset(0% 100% 0% 0%)'}, {clipPath: 'inset(0% 0% 0% 0%)', duration: 0.6, ease: 'expo.out'}, 0)
-      .fromTo(q('.b2'), {clipPath: 'inset(0% 100% 0% 0%)'}, {clipPath: 'inset(0% 0% 0% 0%)', duration: 0.6, ease: 'expo.out'}, 0.12)
+    tl.fromTo(q('.bd'), {clipPath: 'inset(0% 100% 0% 0%)'}, {clipPath: 'inset(0% 0% 0% 0%)', duration: P.bang_s, ease: 'expo.out'}, 0)
+      .fromTo(q('.b2'), {clipPath: 'inset(0% 100% 0% 0%)'}, {clipPath: 'inset(0% 0% 0% 0%)', duration: P.bang_s, ease: 'expo.out'}, 0.12)
       .fromTo(q('.shine'), {x: -400}, {x: BW + 200, duration: 0.8, ease: 'power2.inOut'}, 0.4)
       .fromTo(q('.pin'), {drawSVG: '0% 0%'}, {drawSVG: '0% 100%', duration: 0.6, ease: 'power2.out'}, 0.25);
-    const xong = Math.max(maskIn(tl, q, {che: 'dong', t0: 0.2, dur: 0.8}), 0.8);
+    const xong = Math.max(maskIn(tl, q, {che: 'dong', t0: 0.2, dur: P.vao_s}), 0.8);
     const ra = raSau(xong, len);
     if (ra !== null) {
       maskOut(tl, q, ra);
@@ -301,8 +314,8 @@ const HookBangG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
     }
   });
   return <div ref={r} style={{position: 'absolute', top, left: 0, width: 1080, height: H}}>
-    <div style={{position: 'absolute', inset: 0, transform: 'rotate(-3deg)', filter: SHADOW}}>
-      <div className="b2" style={{position: 'absolute', left: -80, width: BW, top: H - 4, height: 16, background: th.accent}}/>
+    <div style={{position: 'absolute', inset: 0, transform: `rotate(${P.goc}deg)`, filter: SHADOW}}>
+      <div className="b2" style={{position: 'absolute', left: -80, width: BW, top: H - 4, height: P.vach_cao, background: th.accent}}/>
       <div className="bd" style={{position: 'absolute', left: -80, width: BW, top: 0, height: H, background: bg, overflow: 'hidden'}}>
         <div className="shine" style={{position: 'absolute', top: 0, bottom: 0, left: 0, width: 160, transform: 'skewX(-20deg)',
           background: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.45), rgba(255,255,255,0))'}}/>
@@ -321,20 +334,22 @@ const HookBangG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
 
 // ── HOOK HỎI: dấu "?" vẽ bằng nét, chữ trồi sau mép cắt ──────────────────────────────────────
 const HookHoiG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
+  const P = useHu('gsap_hook_hoi', {co_max: 100, top: 240, ky_tu: 14, tong_cao: 520, hoi_cao_min: 300, hoi_cao_max: 420, ve_s: 0.6, vao_s: 0.7, cham_s: 0.5, vien: 0.12});
+  const an = useAn();
   const raw = String(b.data.text || '').replace(/[?\s]+$/, '').trim();
-  const lines = chiaDong(raw, 14).map(l => l.map(x => x.w));
-  let px = 100;
+  const lines = chiaDong(raw, P.ky_tu).map(l => l.map(x => x.w));
+  let px = P.co_max;
   for (const l of lines) px = Math.min(px, fw(l.join(' '), 650, th.font) * 0.95);
-  px = Math.floor(Math.min(px, 520 / Math.max(1, lines.length * LH)));
+  px = Math.floor(Math.min(px, P.tong_cao / Math.max(1, lines.length * LH)));
   const textH = lines.length * px * LH;
-  const sh = clamp(textH, 300, 420), sw = sh * 0.62;
-  const top = place(b, th, Math.max(sh, textH) + 40, 240);
+  const sh = clamp(textH, P.hoi_cao_min, P.hoi_cao_max), sw = sh * 0.62;
+  const top = place(b, th, Math.max(sh, textH) + 40, P.top, an);
   const nW = lines.flat().length;
   const che = nW <= 8 ? 'tu' : 'dong';
   const r = useTl(b, (tl, q, len) => {
-    tl.fromTo(q('.qo, .qa'), {drawSVG: '0% 0%'}, {drawSVG: '0% 100%', duration: 0.6, ease: 'power2.inOut'}, 0.05);
-    const xong = Math.max(maskIn(tl, q, {che, t0: 0.08, dur: 0.7, each: 0.07}), 0.7);
-    tl.fromTo(q('.dt'), {scale: 0}, {scale: 1, duration: 0.5, ease: 'expo.out'}, 0.55);
+    tl.fromTo(q('.qo, .qa'), {drawSVG: '0% 0%'}, {drawSVG: '0% 100%', duration: P.ve_s, ease: 'power2.inOut'}, 0.05);
+    const xong = Math.max(maskIn(tl, q, {che, t0: 0.08, dur: P.vao_s, each: 0.07}), 0.7);
+    tl.fromTo(q('.dt'), {scale: 0}, {scale: 1, duration: P.cham_s, ease: 'expo.out'}, 0.55);
     const ra = raSau(xong, len);
     if (ra !== null) {
       maskOut(tl, q, ra, {che});
@@ -349,7 +364,7 @@ const HookHoiG: React.FC<{b: Block; th: Theme}> = ({b, th}) => {
         {lines.map((l, k) => <div key={k} style={{display: 'flex', gap: '0.28em', whiteSpace: 'nowrap', lineHeight: LH}}>
           {l.map((w, j) => {
             const i = wi++, last = i === nW - 1;
-            return <Mk key={j} l={k} i={i} ist={{color: last ? th.accent : th.text, ...STROKE(Math.round(px * 0.12))}}>{w}</Mk>;
+            return <Mk key={j} l={k} i={i} ist={{color: last ? th.accent : th.text, ...STROKE(Math.round(px * P.vien))}}>{w}</Mk>;
           })}
         </div>)}
       </div>

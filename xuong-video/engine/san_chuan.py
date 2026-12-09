@@ -2,7 +2,7 @@
 "<mảng>.<khoá>[.<khoá con>]": (thấp, cao); None = không chặn phía đó. gu.nap kẹp mọi giá trị gói theo bảng này.
 Thêm dòng khi chuyển một núm có sàn chuẩn sang gói (bảng đầy đủ: tach-gu/PHA-0 §2.2)."""
 # Vùng an toàn của chữ trên khung 1080×1920 (trên: thanh tên kênh; dưới: caption + nút giỏ TikTok). Remotion kẹp chữ đúng khoảng này
-# (ChuLon/ChuGsap*.tsx: 230 … 1590 — pha 3 cho tsx đọc chung); đặt chữ và giám khảo dùng cùng số.
+# (ChuLon/ChuGsap*/ChuGsapHook.tsx: nhận cặp này qua props.vung_an_toan do dung_remotion truyền, xem thamSo.ts); đặt chữ và giám khảo dùng cùng số.
 VUNG_AN_TOAN = (230, 1590)
 
 KHOANG = {
@@ -25,3 +25,41 @@ KHOANG = {
     "nhac.thap_hon_giong_db": (6, 30),
     "cong_thuc.khoi_toi_da": (1, None), "cong_thuc.moc.chot_toi_thieu_s": (2, 15), "cong_thuc.moc.chot_toi_da_s": (2, 15),
 }
+
+
+def _khoang_hieu_ung():
+    """Núm hiệu ứng Remotion (chu.json › hieu_ung.<gạch>.<núm>): chỉ kẹp những núm mà giá trị xấu làm hình HỎNG (cỡ chữ ≤ 0 hoặc quá to, lò xo không tắt,
+    chia cho 0 ở số khung, thời gian âm). Theo quy ước tên: co* = cỡ chữ px · damping/stiffness/mass = lò xo · *_s giây · *_f khung · ky_tu · top."""
+    import json
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[1] / "gu" / "_mac_dinh" / "chu.json"
+    try:
+        hu = json.loads(f.read_text(encoding="utf-8")).get("hieu_ung") or {}
+    except (OSError, ValueError):
+        return {}
+    ra = {}
+    for gach, nut in hu.items():
+        if gach.startswith("_") or not isinstance(nut, dict):
+            continue
+        for k, v in nut.items():
+            if k.startswith("_") or isinstance(v, bool) or not isinstance(v, (int, float)):
+                continue
+            if (k == "co" or k.startswith("co_")) and not k.endswith("ti_le"):
+                kh = (12, 400)
+            elif k in ("damping", "stiffness", "mass") or k.endswith(("_damping", "_stiffness")):
+                kh = (1, 100) if "damping" in k else (10, 1000) if "stiffness" in k else (0.1, 10)
+            elif k.endswith("_s"):
+                kh = (0.01, 5)
+            elif k.endswith("_f"):
+                kh = (0, 600) if (k.startswith("tre") or "_tre" in k or k.endswith("tu_f")) else (1, 600)
+            elif k == "ky_tu":
+                kh = (4, 40)
+            elif k == "top":
+                kh = (0, 1800)
+            else:
+                continue
+            ra[f"chu.hieu_ung.{gach}.{k}"] = kh
+    return ra
+
+
+KHOANG.update(_khoang_hieu_ung())

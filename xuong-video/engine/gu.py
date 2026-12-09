@@ -54,6 +54,8 @@ def _cung_kieu(md, v):
     return md is None or (_so(md) and _so(v)) or type(md) is type(v)
 
 
+_KIEU = {"int": "số nguyên", "float": "số", "str": "chữ", "bool": "true/false", "list": "danh sách", "dict": "nhóm khoá"}
+
 def _tron(md, goi, duong, cb):
     """Trộn sâu goi lên md. Dict của mặc định có "_mo": true là bảng mở (gói được thêm mục mới, vd thêm bố cục)."""
     if isinstance(md, dict) and isinstance(goi, dict):
@@ -70,7 +72,7 @@ def _tron(md, goi, duong, cb):
         return ra
     if _cung_kieu(md, goi):
         return goi
-    cb.append(f"{duong}: phải là {type(md).__name__}, gói ghi {json.dumps(goi, ensure_ascii=False)[:60]} → dùng mặc định")
+    cb.append(f"{duong}: cần {_KIEU.get(type(md).__name__, type(md).__name__)}, gói ghi {json.dumps(goi, ensure_ascii=False)[:60]} → dùng mặc định {json.dumps(md, ensure_ascii=False)[:60]}")
     return md
 
 
@@ -120,7 +122,7 @@ def _kep(ra, cb):
         moi = d[k] if thap is None else max(d[k], thap)
         moi = moi if cao is None else min(moi, cao)
         if moi != d[k]:
-            cb.append(f"{duong}: sàn chuẩn kéo {d[k]} → {moi}")
+            cb.append(f"{duong}: {d[k]} vượt giới hạn máy cho phép → dùng {moi}")
             d[k] = moi
 
 

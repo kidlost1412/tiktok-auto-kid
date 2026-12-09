@@ -676,12 +676,25 @@ def _pm():
     return prompt_mau
 
 
+def gu_de_rieng(key):
+    """Gói gu mặc định có ai/<key>.md → {id, ten}: đề đó trong tab Đề bài AI KHÔNG có tác dụng với video của gói này."""
+    try:
+        import gu
+        id_goi = gu.goi_mac_dinh()
+        d = gu.thu_muc_goi(id_goi)
+        if key in _pm().DE_GU and (d / "ai" / f"{key}.md").is_file():
+            return {"id": id_goi, "ten": json.loads((d / "goi.json").read_text(encoding="utf-8")).get("ten") or id_goi}
+    except (ValueError, OSError):
+        pass
+    return None
+
+
 def prompt_ds():
     """Tab Prompt AI: danh sách vai + nội dung đang dùng."""
     pm = _pm(); out = []
     for k, v in pm.VAI.items():
-        text, sua = pm.doc(k)
-        out.append({"ten": k, "ten_hien_thi": v["ten"], "mo_ta": v["mo_ta"], "bien": v["bien"], "bat_buoc": v["bat_buoc"],
+        text, sua = pm.doc(k, goi=False)
+        out.append({"gu_de_rieng": gu_de_rieng(k), "ten": k, "ten_hien_thi": v["ten"], "mo_ta": v["mo_ta"], "bien": v["bien"], "bat_buoc": v["bat_buoc"],
                     "la_ban_sua": sua, "co_ban_moi": pm.co_ban_moi(k), "text": text, "loai": "tai_lieu" if v["file"].startswith("luat/") else "de_bai"})
     return out
 
@@ -703,7 +716,7 @@ def prompt_hanh_dong(ten, viec):
         (pm.ap_dung_ban_moi if viec == "ap-dung" else pm.giu_ban_cua_toi)(ten)
     except Exception as e:
         return {"ok": False, "loi": "Không thực hiện được: " + str(e)[:200]}
-    text, sua = pm.doc(ten)
+    text, sua = pm.doc(ten, goi=False)
     return {"ok": True, "text": text, "la_ban_sua": sua}
 
 
@@ -740,7 +753,7 @@ def prompt_luu(ten, text):
                 + ". Máy cần các chỗ này để gửi dữ liệu sản phẩm cho AI — hãy thêm lại rồi lưu."}
     pm.luu(ten, text)
     canh_bao = ["{{" + b + "}} không phải chỗ điền hợp lệ của vai này — máy sẽ gửi nguyên chữ đó cho AI." for b in kq["la"]]
-    return {"ok": True, "canh_bao": canh_bao, "la_ban_sua": pm.doc(ten)[1]}
+    return {"ok": True, "canh_bao": canh_bao, "la_ban_sua": pm.doc(ten, goi=False)[1]}
 
 
 def prompt_khoi_phuc(ten):
@@ -1665,6 +1678,22 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/gu":                # gói gu để chọn khi bấm làm tay
             import gu as gu_goi
             return self._json({"mac_dinh": gu_goi.goi_mac_dinh(), "goi": gu_goi.ds_goi()})
+        if u.path.startswith("/api/gu/"):      # trang Gu: chỉ nhận Host của chính app (có tải file xuống)
+            if (self.headers.get("Host") or "").lower() not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
+                return self._json({"ok": False, "loi": "Yêu cầu không hợp lệ"}, 403)
+            import gu_goi as gg
+            ma = (q.get("id") or [""])[0]
+            if u.path == "/api/gu/ds":
+                return self._json(gg.ds())
+            if u.path == "/api/gu/kiem":
+                return self._json(gg.kiem(ma))
+            if u.path == "/api/gu/xuat":
+                z = gg.xuat_zip(ma) if re.fullmatch(r"[a-z0-9-]{1,40}", ma) else None
+                if z is None:
+                    return self._json({"ok": False, "loi": "Không có gói này"}, 404)
+                self.send_response(200); self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", f'attachment; filename="gu-{ma}.zip"')
+                self.send_header("Content-Length", str(len(z))); self.end_headers(); self.wfile.write(z); return
         if u.path == "/api/tu-dong":
             from tu_dong import bao_cao
             return self._json(bao_cao())
@@ -1703,7 +1732,26 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._hop_le():
             return self._json({"ok": False, "loi": "Yêu cầu không hợp lệ"}, 403)
-        u = urlparse(self.path); b = self._body()
+        u = urlparse(self.path)
+        if u.path == "/api/gu/nhap" and int(self.headers.get("Content-Length") or 0) > 300 * 1024 * 1024:
+            return self._json({"ok": False, "loi": "File quá lớn (giới hạn 200 MB sau khi giải nén)."}, 413)
+        b = self._body()
+        if u.path.startswith("/api/gu/"):      # quản lý gói gu (engine/gu_goi.py); dựng thử dùng lại /api/chay
+            import gu_goi as gg
+            vi = u.path[len("/api/gu/"):]
+            if vi == "nhan-ban":
+                return self._json(gg.nhan_ban(str(b.get("nguon", "")), str(b.get("id", "")), b.get("ten")))
+            if vi == "mac-dinh":
+                return self._json(gg.dat_mac_dinh(str(b.get("id", ""))))
+            if vi == "xoa":
+                return self._json(gg.xoa(str(b.get("id", ""))))
+            if vi == "nhap":
+                import base64, binascii
+                try:
+                    zb = base64.b64decode(b.get("zip") or "", validate=True)
+                except (binascii.Error, ValueError):
+                    return self._json({"ok": False, "loi": "File zip không đọc được."})
+                return self._json(gg.nhap_zip(zb, b.get("che_do") or None, b.get("id_moi") or None))
         if u.path == "/api/chay":
             return self._json(chay(b["san_pham"], max(1, min(200, int(b.get("so_video", 4)))), b.get("kho_them") if isinstance(b.get("kho_them"), list) else None,
                                     b.get("giay") if "giay" in b else None, b.get("gu") or None))

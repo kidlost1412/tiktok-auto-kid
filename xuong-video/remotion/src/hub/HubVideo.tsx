@@ -8,6 +8,7 @@ import {AbsoluteFill, Audio, Easing, Sequence, interpolate, spring, staticFile, 
 import {Caption as Caption3, CapCfg, CapLine} from './Caption';
 import {Atmos, Block, Blocks} from './Blocks';
 import {ChuTheoLoi, Loi} from './ChuTheoLoi';
+import {HieuUng, HuCtx, useHu} from './thamSo';
 
 const FONT = 'DT Phudu';
 loadFont({family: FONT, url: staticFile('DTPhudu-Black.otf'), weight: '900'});
@@ -37,6 +38,8 @@ export type HubProps = {
   progress_bar: boolean;
   dong_chu?: string;              // 01/12: 'gsap' = khối chữ lớn chuyển động bằng GSAP (ChuGsap.tsx)
   loi?: Loi;                      // khung "chữ theo lời" (v10): thay thẻ + phụ đề
+  hieu_ung?: HieuUng;             // tham số gu của từng viên gạch (chu.json › hieu_ung), Python truyền; thiếu → giá trị mặc định ghi trong từng component
+  vung_an_toan?: number[];        // [trên, dưới] — vùng an toàn của máy (san_chuan.VUNG_AN_TOAN)
 };
 
 // ---------------------------------------------------------------- CLIPS + CHUYỂN CẢNH
@@ -203,25 +206,28 @@ const Cta: React.FC<{p: HubProps}> = ({p}) => {
 const Arrow: React.FC<{p: HubProps}> = ({p}) => {
   const f = useCurrentFrame();
   const {fps} = useVideoConfig();
+  const P = useHu('mui_ten_gio', {trai: 60, top: 1250, co: 54, gian: 18, damping: 12, nhun_px: 14, nhun_chu_ky: 4, vien: 5});
   if (f < p.arrow.f0) return null;
-  const inn = spring({frame: f - p.arrow.f0, fps, config: {damping: 12}});
-  const bob = Math.sin((f - p.arrow.f0) / 4) * 14;
-  return <div style={{position: 'absolute', left: 60, top: ((p as any).arrow?.top ?? 1250) + bob, opacity: inn, transform: `scale(${inn})`, display: 'flex', alignItems: 'center', gap: 18}}>
+  const inn = spring({frame: f - p.arrow.f0, fps, config: {damping: P.damping}});
+  const bob = Math.sin((f - p.arrow.f0) / P.nhun_chu_ky) * P.nhun_px;
+  return <div style={{position: 'absolute', left: P.trai, top: ((p as any).arrow?.top ?? P.top) + bob, opacity: inn, transform: `scale(${inn})`, display: 'flex', alignItems: 'center', gap: P.gian}}>
     <svg width="120" height="150" viewBox="0 0 120 150">
       <path d="M38 0 H82 V80 H118 L60 148 L2 80 H38 Z" fill={p.colors.accent} stroke="#111" strokeWidth="7" strokeLinejoin="round"/>
     </svg>
-    <div style={{fontFamily: FONT, fontWeight: 900, fontSize: 54, color: '#fff', textShadow: STROKE(5)}}>{p.arrow.label}</div>
+    <div style={{fontFamily: FONT, fontWeight: 900, fontSize: P.co, color: '#fff', textShadow: STROKE(P.vien)}}>{p.arrow.label}</div>
   </div>;
 };
 
 const Progress: React.FC<{p: HubProps}> = ({p}) => {
   const f = useCurrentFrame();
+  const P = useHu('thanh_tien_do', {cao: 12});
   if (!p.progress_bar) return null;
-  return <div style={{position: 'absolute', top: 0, left: 0, height: 12, width: `${(f / p.duration_f) * 100}%`, background: p.colors.accent}}/>;
+  return <div style={{position: 'absolute', top: 0, left: 0, height: P.cao, width: `${(f / p.duration_f) * 100}%`, background: p.colors.accent}}/>;
 };
 
 // Lớp chữ trong suốt: FFmpeg dựng nền video, rồi ghép lớp này lên trên.
-export const HubOverlay: React.FC<HubProps> = (p) => p.loi ? <AbsoluteFill style={{backgroundColor: 'transparent'}}>
+export const HubOverlay: React.FC<HubProps> = (p) => <HuCtx.Provider value={{hu: p.hieu_ung, an: p.vung_an_toan}}><HubLop {...p}/></HuCtx.Provider>;
+const HubLop: React.FC<HubProps> = (p) => p.loi ? <AbsoluteFill style={{backgroundColor: 'transparent'}}>
   {p.atmos && <Atmos {...p.atmos}/>}
   <ChuTheoLoi loi={p.loi} gsap={p.dong_chu === 'gsap'}/>
 </AbsoluteFill> : p.blocks ? <AbsoluteFill style={{backgroundColor: 'transparent'}}>
