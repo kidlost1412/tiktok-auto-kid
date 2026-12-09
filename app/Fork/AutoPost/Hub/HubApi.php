@@ -225,6 +225,16 @@ final class HubApi
         return $this->post('/trypost/videos/'.rawurlencode($id).'/da-dang', $body);
     }
 
+    /**
+     * Báo video đã hẹn giờ. Hub bản cũ chưa có route này trả 404 → NOT_FOUND → lời báo bị bỏ (không thử lại mãi).
+     *
+     * @param  array<string, mixed>  $body  kenh, luc (giờ hẹn ISO), link, may
+     */
+    public function markScheduled(string $id, array $body): string
+    {
+        return $this->post('/trypost/videos/'.rawurlencode($id).'/da-hen', $body);
+    }
+
     public function markFailed(string $id, string $reason): string
     {
         return $this->post('/trypost/videos/'.rawurlencode($id).'/loi', ['ly_do' => $reason]);

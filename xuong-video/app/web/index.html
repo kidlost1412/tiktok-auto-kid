@@ -809,6 +809,8 @@ details.kt-tech .stat{margin-top:12px}
       <div class="fld"><label for="spLoc">Sản phẩm</label><select id="spLoc"><option value="">Tất cả sản phẩm</option></select></div>
       <div class="fld"><label for="locChon">Lọc</label><select id="locChon">
         <option value="">Tất cả</option><option value="chua">Chưa đánh giá</option><option value="dat">Anh ưng</option><option value="kem">Không ưng · vẫn đăng</option><option value="bo">Anh bỏ</option></select></div>
+      <div class="fld"><label for="dangChon">Đăng</label><select id="dangChon">
+        <option value="">Tất cả</option><option value="chua">Chưa dùng</option><option value="cho">Chờ đăng</option><option value="da_hen">Đã hẹn</option><option value="da_dang">Đã đăng</option><option value="loi">Lỗi đăng</option></select></div>
       <div class="fld"><label for="sapChon">Sắp xếp</label><select id="sapChon">
         <option value="moi">Mới nhất</option><option value="cao">Điểm giám khảo cao → thấp</option><option value="thap">Điểm thấp → cao</option></select></div>
       <div style="margin-left:auto" class="row">
@@ -2181,7 +2183,8 @@ $('#btnDung').onclick = async () => { if (await hoi({tieuDe: 'Dừng tất cả 
 // ---------- KHO VIDEO
 let NGAY_XONG = false, VMAP = new Map(), SEL = new Set(), VID_CON = false, VID_OFF = 0, VID_TK = 0, VID_BAY = false, SP_LOC = ssGet('xv.sp');
 const VID_TRANG = 60;                       // "Tất cả ngày": mỗi lần lấy 60 video, bấm "Xem thêm" để lấy tiếp
-{ const l = ssGet('xv.loc'), sap = ssGet('xv.sap');            // nhớ bộ lọc trong phiên (sessionStorage)
+{ const l = ssGet('xv.loc'), sap = ssGet('xv.sap'), dg = ssGet('xv.dang');            // nhớ bộ lọc trong phiên (sessionStorage)
+  if (dg && [...$('#dangChon').options].some(o => o.value === dg)) $('#dangChon').value = dg;
   if (l && [...$('#locChon').options].some(o => o.value === l)) $('#locChon').value = l;
   if (sap && [...$('#sapChon').options].some(o => o.value === sap)) $('#sapChon').value = sap; }
 async function taiNgay() {
@@ -2233,10 +2236,26 @@ function veBoLoc() {                      // ô Sản phẩm (từ video đã t�
   const goc = VIDS.filter(v => !SP_LOC || v.san_pham === SP_LOC), d = k => goc.filter(v => (v.danh_gia.ket_qua || '') === k).length;
   const n = {'': goc.length, chua: d(''), dat: d('dat'), kem: d('kem'), bo: d('bo')}, T = {'': 'Tất cả', chua: 'Chưa đánh giá', dat: 'Anh ưng', kem: 'Không ưng · vẫn đăng', bo: 'Anh bỏ'};
   [...$('#locChon').options].forEach(o => { const t = `${T[o.value]} (${n[o.value]}${plus})`; if (o.textContent !== t) o.textContent = t; });
+  const dd = k => goc.filter(v => dangTT(v) === k).length, nd = {'': goc.length, chua: dd('chua'), cho: dd('cho'), da_hen: dd('da_hen'), da_dang: dd('da_dang'), loi: dd('loi')};
+  [...$('#dangChon').options].forEach(o => { const t = `${TD[o.value]} (${nd[o.value]}${plus})`; if (o.textContent !== t) o.textContent = t; });
+}
+const TD = {'': 'Tất cả', chua: 'Chưa dùng', cho: 'Chờ đăng', da_hen: 'Đã hẹn', da_dang: 'Đã đăng', loi: 'Lỗi đăng'};
+// Trạng thái đăng của video (hub nhận từ app): đã đăng / đã hẹn / lỗi từ v.dang; "chờ đăng" = app đã giữ chỗ (v.giu) chưa hẹn; còn lại chưa dùng.
+const dangTT = v => { const t = (v.dang || {}).trang_thai; return t === 'da_dang' || t === 'da_hen' || t === 'loi' ? t : (v.giu ? 'cho' : 'chua'); };
+const gioHen = luc => { const d = new Date(luc); if (isNaN(d)) return ''; const f = n => String(n).padStart(2, '0'); return `${f(d.getHours())}:${f(d.getMinutes())} ${f(d.getDate())}/${f(d.getMonth() + 1)}`; };
+const linkTikTok = l => /^https?:\/\//i.test(l || '') ? l : '';
+function dangPill(v) {
+  const t = dangTT(v), d = v.dang || {}, kenh = esc(d.kenh || '');
+  if (t === 'da_dang') { const l = linkTikTok(d.link); return l ? `<a class="pill b" href="${esc(l)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Mở bài trên TikTok">${ic('send')} Đã đăng ${kenh}</a>` : `<span class="pill b">${ic('send')} Đã đăng ${kenh}</span>`; }
+  if (t === 'da_hen') { const l = linkTikTok(d.link), g = gioHen(d.luc), nd = `${ic('clock')} Đã hẹn ${kenh}${g ? ' · ' + g : ''}`; return l ? `<a class="pill p" href="${esc(l)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Mở bài trên TikTok">${nd}</a>` : `<span class="pill p">${nd}</span>`; }
+  if (t === 'loi') return `<span class="pill r" title="${esc(d.ly_do || '')}">${ic('alert')} Lỗi đăng: ${esc((d.ly_do || '').slice(0, 40))}</span>`;
+  if (t === 'cho') { const g = v.giu || {}, ai = [g.kenh, g.may].filter(Boolean).join(' · '); return `<span class="pill" title="App đã giữ chỗ, chưa hẹn giờ">${ic('clock')} Chờ đăng${ai ? ' ' + esc(ai) : ''}</span>`; }
+  return '';
 }
 function locDs() {
   const loc = $('#locChon').value, sap = $('#sapChon').value;
-  let ds = VIDS.filter(v => (!SP_LOC || v.san_pham === SP_LOC) && (!loc || (loc === 'chua' ? !v.danh_gia.ket_qua : v.danh_gia.ket_qua === loc)));
+  const dang = $('#dangChon').value;
+  let ds = VIDS.filter(v => (!SP_LOC || v.san_pham === SP_LOC) && (!loc || (loc === 'chua' ? !v.danh_gia.ket_qua : v.danh_gia.ket_qua === loc)) && (!dang || dangTT(v) === dang));
   if (sap !== 'moi') {
     const d = v => { const x = parseFloat(String(v.diem).replace(',', '.')); return isNaN(x) ? null : x; };
     ds = ds.slice().sort((a, b) => { const x = d(a), y = d(b); if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1; return sap === 'cao' ? y - x : x - y; });
@@ -2248,8 +2267,7 @@ function infoHtml(v) {
   return `<div class="info"><div class="t">${esc(v.san_pham.toUpperCase())} · ${esc(v.goc)}</div>
         <div class="m">${esc(v.gu ? 'Đạo diễn: ' + v.gu.replaceAll('_', ' ') : '')} ${v.luc ? '· ' + ($('#ngayChon').value === 'tat-ca' && v.ngay ? v.ngay.split('-').reverse().slice(0, 2).join('/') + ' ' : '') + v.luc : ''}</div>
         ${dg ? `<span class="pill ${dg === 'dat' ? 'g' : dg === 'kem' ? 'y' : 'r'}">${v.danh_gia.tu_dong ? ic('bot') : ic(dg === 'dat' ? 'check' : dg === 'kem' ? 'down' : 'x')}${dg === 'dat' ? (v.danh_gia.tu_dong ? 'Tự duyệt' : 'Anh ưng') : dg === 'kem' ? 'Không ưng · vẫn đăng' : (v.danh_gia.tu_dong ? 'Tự bỏ' : 'Anh bỏ')}</span>` : ''}
-        ${v.dang && v.dang.trang_thai === 'da_dang' ? `<span class="pill b">${ic('send')} Đã đăng ${esc(v.dang.kenh || '')}</span>` : ''}
-        ${v.dang && v.dang.trang_thai === 'loi' ? `<span class="pill r" title="${esc(v.dang.ly_do || '')}">${ic('alert')} Lỗi đăng: ${esc((v.dang.ly_do || '').slice(0, 40))}</span>` : ''}
+        ${dangPill(v)}
         <div class="act"><button class="b-ok" data-dg="dat" aria-pressed="${dg === 'dat'}" title="Anh ưng: video được đăng">${ic('up')}Ưng</button><button class="b-kem" data-dg="kem" aria-pressed="${dg === 'kem'}" title="Không ưng nhưng vẫn đăng, báo AI đây là video yếu">${ic('down')}Không ưng</button></div></div>`;
 }
 function theHtml(v, i) {
@@ -2316,6 +2334,7 @@ async function chonDanhGia(kq) {          // Ưng / Không ưng cho mọi video 
 $('#btnSelOk').onclick = () => chonDanhGia('dat'); $('#btnSelKem').onclick = () => chonDanhGia('kem');
 $('#ngayChon').onchange = () => { ssSet('xv.ngay', $('#ngayChon').value); taiVideo(); };
 $('#locChon').onchange = () => { ssSet('xv.loc', $('#locChon').value); veVideo(); };
+$('#dangChon').onchange = () => { ssSet('xv.dang', $('#dangChon').value); veVideo(); };
 $('#spLoc').onchange = () => { SP_LOC = $('#spLoc').value; ssSet('xv.sp', SP_LOC); veVideo(); };
 $('#sapChon').onchange = () => { ssSet('xv.sap', $('#sapChon').value); veVideo(); };
 $('#btnTaiLai').onclick = () => taiVideo();

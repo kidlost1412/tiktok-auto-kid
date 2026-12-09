@@ -12,6 +12,7 @@ use App\Enums\Post\ScheduleMode;
 use App\Enums\Post\Status as PostStatus;
 use App\Enums\PostPlatform\ContentType;
 use App\Fork\AutoPost\Hub\HubFiles;
+use App\Fork\AutoPost\Hub\HubReporter;
 use App\Fork\AutoPost\HubText;
 use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
@@ -102,7 +103,7 @@ final class PostBuilder
         }
 
         try {
-            return DB::transaction(function () use ($social, $video, $caption, $slot, $workspace, $owner, $content, $path, $link, $hashtags, $cartName, $videoName, $coverFile, $ownCover, $optional, $music, $tmp, &$storedPath): Post {
+            $post = DB::transaction(function () use ($social, $video, $caption, $slot, $workspace, $owner, $content, $path, $link, $hashtags, $cartName, $videoName, $coverFile, $ownCover, $optional, $music, $tmp, &$storedPath): Post {
                 $post = $workspace->posts()->forceCreate([
                     'post_group_id' => (string) Str::uuid7(),
                     'user_id' => $owner->id,
@@ -211,5 +212,14 @@ final class PostBuilder
                 @unlink($tmp);
             }
         }
+
+        // Video hub vừa xếp lịch: báo hub "đã hẹn" ngay (sau transaction; đổi giờ về sau do fork:auto-ingest quét báo bù). Lỗi báo không làm hỏng bài.
+        try {
+            app(HubReporter::class)->scheduled($video);
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return $post;
     }
 }

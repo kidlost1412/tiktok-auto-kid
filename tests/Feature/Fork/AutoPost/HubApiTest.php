@@ -11,6 +11,7 @@ use App\Models\Account;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Cache;
@@ -188,6 +189,105 @@ it('trang Kho hiện trạng thái hub và ẩn lưu giữ', function (): void {
 
     $member = User::factory()->create(['account_id' => $account->id]);
     $this->actingAs($member)->post('/auto/kho/ping')->assertForbidden();
+});
+
+function hubHenVideo(object $t, string $id, array $over = []): AutoVideo
+{
+    return AutoVideo::create($over + ['hub_id' => $id, 'hash' => 'h-'.$id, 'path' => $t->hub.'/ra/2026-11-10/'.$id.'.mp4', 'batch_date' => '2026-11-10',
+        'file_name' => $id.'.mp4', 'source' => 'hub', 'status' => 'scheduled']);
+}
+
+function hubGuiDen(string $suffix): int
+{
+    return Http::recorded(fn ($r) => str_ends_with($r->url(), $suffix))->count();
+}
+
+it('xếp lịch video hub thì báo da-hen (kênh, giờ hẹn), cùng giờ không báo lại, đổi giờ báo lại, đăng xong báo da-dang', function (): void {
+    hubFake(['hub.test/*' => Http::response(['ok' => true])]);
+    $acc = SocialAccount::factory()->create(['username' => 'shop1']);
+    $at = now()->addHours(3)->startOfSecond();
+    $v = hubHenVideo($this, 'v1', ['social_account_id' => $acc->id, 'scheduled_for' => $at]);
+
+    $rep = app(HubReporter::class);
+    $rep->scheduled($v);
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/videos/v1/da-hen') && $r['kenh'] === '@shop1'
+        && CarbonImmutable::parse($r['luc'])->equalTo($at) && filled($r['may']));
+    expect(hubGuiDen('/da-dang'))->toBe(0)->and(HubOutboxItem::count())->toBe(0);
+
+    $rep->scheduled($v->fresh());                                  // cùng giờ: không báo lại
+    expect(hubGuiDen('/da-hen'))->toBe(1);
+
+    $v->forceFill(['scheduled_for' => $at->copy()->addHour()])->save();
+    $rep->scheduled($v->fresh());
+    expect(hubGuiDen('/da-hen'))->toBe(2);
+
+    $this->lib->markPosted($v->fresh(), '7300000000000000002');   // lên sóng thật
+    expect(hubGuiDen('/da-dang'))->toBe(1)->and(data_get($v->fresh()->meta, 'hub_hen'))->toBeNull();
+});
+
+it('fork:auto-ingest quét báo da-hen cho video đã xếp lịch hoặc đổi giờ, bỏ qua video riêng', function (): void {
+    hubFake(['hub.test/*' => Http::response(['ok' => true])]);
+    $acc = SocialAccount::factory()->create(['username' => 'shop1']);
+    $v = hubHenVideo($this, 'v1', ['social_account_id' => $acc->id, 'scheduled_for' => now()->addHours(2)]);
+    hubHenVideo($this, 'v2', ['status' => 'new']);
+    hubHenVideo($this, 'r1', ['hub_id' => null, 'source' => 'rieng', 'scheduled_for' => now()->addHour()]);
+
+    expect(app(HubReporter::class)->syncScheduled())->toBe(1)->and(hubGuiDen('/videos/v1/da-hen'))->toBe(1);
+    expect(app(HubReporter::class)->syncScheduled())->toBe(0);
+
+    $v->forceFill(['scheduled_for' => now()->addHours(5)])->save();            // đổi giờ ở chỗ nào cũng được quét thấy
+    expect(app(HubReporter::class)->syncScheduled())->toBe(1)->and(hubGuiDen('/da-hen'))->toBe(2);
+});
+
+it('hẹn sẵn trên TikTok (posted_at tương lai) báo da-hen, tới giờ lên sóng mới báo da-dang', function (): void {
+    hubFake(['hub.test/*' => Http::response(['ok' => true])]);
+    $acc = SocialAccount::factory()->create(['username' => 'shop1']);
+    $at = now()->addHours(4)->startOfSecond();
+    $v = hubHenVideo($this, 'v1', ['social_account_id' => $acc->id, 'status' => 'posted', 'posted_at' => $at]);
+
+    $this->lib->markPosted($v, null);
+    expect(hubGuiDen('/da-hen'))->toBe(1)->and(hubGuiDen('/da-dang'))->toBe(0);
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/da-hen') && CarbonImmutable::parse($r['luc'])->equalTo($at));
+
+    app(HubReporter::class)->syncScheduled();                       // chưa tới giờ: chưa có gì mới
+    expect(hubGuiDen('/da-hen'))->toBe(1)->and(hubGuiDen('/da-dang'))->toBe(0);
+
+    $this->travel(5)->hours();
+    app(HubReporter::class)->syncScheduled();
+    expect(hubGuiDen('/da-dang'))->toBe(1)->and(data_get($v->fresh()->meta, 'hub_hen'))->toBeNull();
+
+    app(HubReporter::class)->syncScheduled();                       // xong rồi thì không báo lại
+    expect(hubGuiDen('/da-dang'))->toBe(1);
+});
+
+it('nhả video thì báo nha và bỏ lời da-hen còn kẹt trong outbox', function (): void {
+    hubFake(fn () => throw new ConnectionException('down'));
+    $v = hubHenVideo($this, 'v1', ['scheduled_for' => now()->addHours(2)]);
+    app(HubReporter::class)->scheduled($v);
+    expect(HubOutboxItem::where('kind', 'da-hen')->count())->toBe(1);
+
+    $v->forceFill(['status' => 'new', 'scheduled_for' => null])->save();
+    app(HubReporter::class)->released($v->fresh());
+    expect(HubOutboxItem::where('kind', 'da-hen')->count())->toBe(0)->and(HubOutboxItem::where('kind', 'nha')->count())->toBe(1)
+        ->and(data_get($v->fresh()->meta, 'hub_hen'))->toBeNull();
+});
+
+it('hub bản cũ (404) hoặc từ chối (422) lời da-hen thì bỏ, không thử lại mãi', function (): void {
+    $v = hubHenVideo($this, 'v1', ['scheduled_for' => now()->addHours(2)]);
+
+    hubFake(['hub.test/*' => Http::response(['loi' => 'không có đường này'], 404)]);
+    app(HubReporter::class)->scheduled($v);
+    expect(HubOutboxItem::count())->toBe(0);
+
+    hubFake(['hub.test/*' => Http::response(['ok' => false], 422)]);
+    $v->forceFill(['scheduled_for' => now()->addHours(9)])->save();
+    app(HubReporter::class)->scheduled($v->fresh());
+    expect(HubOutboxItem::count())->toBe(0);
+
+    hubFake(['hub.test/*' => Http::response([], 500)]);                // lỗi tạm thì giữ lại để thử sau
+    $v->forceFill(['scheduled_for' => now()->addHours(11)])->save();
+    app(HubReporter::class)->scheduled($v->fresh());
+    expect(HubOutboxItem::where('kind', 'da-hen')->count())->toBe(1);
 });
 
 /** Http::fake không ghi đè stub cũ, nên mỗi lần dựng lại Factory mới. */

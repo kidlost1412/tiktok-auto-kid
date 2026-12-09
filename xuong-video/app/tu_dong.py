@@ -166,7 +166,7 @@ def _doc(f, md):
 
 def dem(ma):
     """(tồn: video app TikTok Auto lấy đăng được, làm hôm nay).
-    Tồn = ĐÚNG bộ lọc của cổng cong_trypost.ds_video(status="ung"): đã ✅ (ket_qua "dat") và chưa đăng (trang_thai != "da_dang").
+    Tồn = ĐÚNG bộ lọc của cổng cong_trypost.ds_video(status="ung"): đã ✅ (ket_qua "dat") và chưa đăng, chưa hẹn (trang_thai không phải "da_dang" / "da_hen").
     Bật "Tự duyệt theo điểm": chỉ tính video ✅. Tắt: tính thêm video chờ duyệt tay (chưa ✅/❌) để không làm thừa."""
     ra = Path(cfg()["duong_dan"]["ra"])
     dg = _doc(LS / "danh-gia.json", {}); tt = _doc(LS / "trypost.json", {})
@@ -179,7 +179,7 @@ def dem(ma):
         if v.parent.name == hom_nay:
             nay += 1
         kq = (dg.get(v.name) or {}).get("ket_qua")
-        if (tt.get(v.stem) or {}).get("trang_thai") == "da_dang" or kq == "bo":
+        if (tt.get(v.stem) or {}).get("trang_thai") in ("da_dang", "da_hen") or kq == "bo":
             continue
         if kq in ("dat", "kem") or (not tu_duyet_bat and not kq):   # tắt tự duyệt: video chờ anh duyệt tay vẫn tính tồn (khỏi làm thừa, tốn hạn mức)
             ton += 1

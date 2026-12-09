@@ -24,7 +24,13 @@ final class AutoIngestCommand extends Command
     public function handle(VideoLibrary $library): int
     {
         if (HubApi::enabled()) {
-            // Gửi lại các lời báo da-dang/loi/so-lieu còn kẹt (hub tắt lần trước).
+            // Báo hub các video vừa hẹn/đổi giờ/lên sóng (chỗ nào đổi lịch cũng khỏi phải nhớ báo), rồi gửi lại lời báo còn kẹt (hub tắt lần trước).
+            try {
+                app(HubReporter::class)->syncScheduled();
+            } catch (Throwable $e) {
+                Log::warning('Hub API: quét video đã hẹn lỗi.', ['error' => $e->getMessage()]);
+            }
+
             $out = app(HubReporter::class)->flush();
             $this->line("Báo hub: gửi {$out['sent']}, bỏ {$out['dropped']}, còn chờ {$out['pending']}.");
         }
