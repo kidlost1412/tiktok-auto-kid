@@ -672,6 +672,7 @@ final class KhoController extends Controller
 
         return [
             'id' => $v->id,
+            'path' => $v->path,
             'file_name' => $v->file_name,
             'product' => $products[$v->product_code]?->short_name ?? $v->product_code,
             'product_code' => $v->product_code,

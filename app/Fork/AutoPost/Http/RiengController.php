@@ -310,6 +310,7 @@ final class RiengController extends Controller
 
         return [
             'id' => $v->id,
+            'path' => $v->path,
             'file_name' => $v->file_name,
             'folder' => (string) ($names[(int) data_get($v->meta, 'folder_id')] ?? 'Thư mục đã bỏ'),
             'rel_path' => data_get($v->meta, 'rel_path'),

@@ -30,6 +30,7 @@ import {
     toneClasses,
 } from '@/components/fork/shared/status';
 import StatusChip from '@/components/fork/shared/StatusChip.vue';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import { openVideo } from '@/components/fork/viewer';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -635,6 +636,20 @@ const timeW = computed(() => (props.compact ? 'w-[46px]' : 'w-[58px]'));
                                 aria-live="polite"
                                 >{{ pendingLabel(e) }}</span
                             >
+                            <OpenFolderButton
+                                v-if="e.id"
+                                :id="e.id"
+                                :path="e.path"
+                                icon
+                                :class="
+                                    cn(
+                                        'bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground',
+                                        compact
+                                            ? 'size-6 rounded-md opacity-60 group-hover:opacity-100'
+                                            : 'size-7 rounded-md',
+                                    )
+                                "
+                            />
                             <button
                                 v-if="canMove(e) && !pendingLabel(e)"
                                 type="button"

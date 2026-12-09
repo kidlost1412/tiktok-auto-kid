@@ -6,6 +6,7 @@ import { IconArrowLeft, IconExternalLink, IconTrash } from '@tabler/icons-vue';
 import AutoShell from '@/components/fork/shared/AutoShell.vue';
 import CoverThumb from '@/components/fork/shared/CoverThumb.vue';
 import EmptyState from '@/components/fork/shared/EmptyState.vue';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import { cardCls, fmtCompact } from '@/components/fork/shared/status';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import dayjs from '@/dayjs';
@@ -13,6 +14,7 @@ import { atHandle } from '@/lib/handle';
 
 interface PostedVideo {
     id: number;
+    path?: string | null;
     caption: string | null;
     posted_at: string | null;
     views: number | null;
@@ -145,6 +147,12 @@ const stat = (n: number | null) => (n === null ? '—' : fmtCompact(n));
                                 </dd>
                             </div>
                         </dl>
+                        <OpenFolderButton
+                            :id="v.id"
+                            :path="v.path"
+                            icon
+                            class="bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
+                        />
                         <a
                             v-if="v.link"
                             :href="v.link"

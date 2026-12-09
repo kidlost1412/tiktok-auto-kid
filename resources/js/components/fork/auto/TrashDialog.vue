@@ -8,6 +8,7 @@ import { toast } from 'vue-sonner';
 
 import { postJson } from '@/components/fork/auto/undo';
 import CoverThumb from '@/components/fork/shared/CoverThumb.vue';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import SourceBadge from '@/components/fork/shared/SourceBadge.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +23,7 @@ import dayjs from '@/dayjs';
 
 interface TrashItem {
     id: number;
+    path?: string | null;
     file_name: string;
     source: string | null;
     product_label: string | null;
@@ -244,6 +246,12 @@ async function restoreSelected() {
                         </p>
                     </div>
                     <div class="flex items-center gap-1.5">
+                        <OpenFolderButton
+                            :id="it.id"
+                            :path="it.path"
+                            icon
+                            class="border bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
+                        />
                         <template v-if="confirming === it.id">
                             <Button
                                 size="sm"

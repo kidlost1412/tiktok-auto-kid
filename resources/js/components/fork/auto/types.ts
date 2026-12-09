@@ -94,6 +94,8 @@ export type SlotState =
 
 export interface LichItem {
     id: number | null;
+    /** Đường dẫn file trên máy (chú thích của nút "Mở thư mục"). */
+    path?: string | null;
     video_id?: number | null;
     state: SlotState;
     at: string;
@@ -192,6 +194,7 @@ export interface Lich {
 
 export interface RecentRow {
     id: number;
+    path?: string | null;
     file_name: string;
     source?: string | null;
     product_code: string | null;
@@ -231,6 +234,7 @@ export interface ProductRow {
 /** Bài lỗi gần đây (khu "Gần đây"), kèm cờ có thử lại an toàn hay không. */
 export interface FailedRow {
     id: number;
+    path?: string | null;
     source?: string | null;
     product_code: string | null;
     product_image?: string | null;
@@ -283,6 +287,7 @@ export interface PostFailure {
 /** Một dòng của khối "Bài không đăng được" ở Tổng quan. */
 export interface FailedPostRow extends PostFailure {
     id: number;
+    path?: string | null;
     username: string | null;
     product_code: string | null;
     product_label: string | null;

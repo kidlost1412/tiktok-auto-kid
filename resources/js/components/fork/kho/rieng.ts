@@ -103,6 +103,7 @@ export interface RiengProduct {
 
 export interface RiengVideo {
     id: number;
+    path?: string | null;
     /** Video đã xếp đang ở đâu: tiktok | uploading | direct | in_app (ScheduleState.php). */
     schedule_state?: ScheduleWhere | null;
     file_name: string;

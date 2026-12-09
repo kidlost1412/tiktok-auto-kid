@@ -17,6 +17,7 @@ use App\Fork\AutoPost\Http\RiengMusicController;
 use App\Fork\AutoPost\Http\StatsController;
 use App\Fork\AutoPost\Http\SyncStatusController;
 use App\Fork\AutoPost\Http\TrashController;
+use App\Fork\AutoPost\Http\VideoFolderController;
 use App\Fork\Chrome\Http\Extension\AuthenticateExtension;
 use App\Fork\Chrome\Http\Extension\ExtensionCors;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +42,7 @@ Route::middleware(['web', 'auth'])->prefix('auto')->name('fork.auto.')->group(fu
     Route::post('videos/{video}/bo-xep-lich', [PostEditController::class, 'unschedule'])->whereNumber('video')->middleware('throttle:30,1')->name('videos.unschedule');
     Route::get('videos/{video}/ban-dang', [PostEditController::class, 'postedFile'])->whereNumber('video')->name('videos.posted-file');
     Route::get('videos/{video}/nhac', [PostEditController::class, 'musicTrack'])->whereNumber('video')->name('videos.music-track');
+    Route::post('videos/{video}/mo-thu-muc', [VideoFolderController::class, 'open'])->whereNumber('video')->middleware('throttle:60,1')->name('videos.open-folder');
     Route::post('videos/{video}/xoa', [PostEditController::class, 'remove'])->whereNumber('video')->middleware('throttle:30,1')->name('videos.remove');
     Route::get('thung-rac', [TrashController::class, 'index'])->name('trash.index');
     Route::post('thung-rac/don-sach', [TrashController::class, 'purgeAll'])->middleware('throttle:10,1')->name('trash.purge-all');

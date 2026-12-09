@@ -14,6 +14,7 @@ import { computed, ref } from 'vue';
 
 import { fmtDuration, whereLabel } from '@/components/fork/kho/kho';
 import type { RiengVideo } from '@/components/fork/kho/rieng';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import ProductThumb from '@/components/fork/shared/ProductThumb.vue';
 import {
     fmtNum,
@@ -172,6 +173,12 @@ const onClick = (e: MouseEvent) => {
                     video.gone ? 'Không còn file' : 'Chưa có ảnh xem trước'
                 }}</span>
             </div>
+            <OpenFolderButton
+                :id="video.id"
+                :path="video.path"
+                icon
+                class="absolute bottom-2 left-2"
+            />
             <span
                 v-if="video.duration"
                 class="absolute right-2 bottom-2 rounded bg-black/65 px-1.5 py-0.5 text-xs font-medium text-white tabular-nums"

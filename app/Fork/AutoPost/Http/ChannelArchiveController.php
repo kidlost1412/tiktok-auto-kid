@@ -95,6 +95,7 @@ final class ChannelArchiveController
 
                 return [
                     'id' => $v->id,
+                    'path' => $v->path,
                     'caption' => $caption === '' ? null : mb_strimwidth($caption, 0, 160, '…'),
                     'posted_at' => $v->posted_at?->toIso8601String(),
                     'views' => isset($l['views']) ? (int) $l['views'] : null,
