@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Fork\AutoPost\Media;
 
+use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\ProductLink;
+use App\Fork\AutoPost\Shop\HubCartAttach;
 use App\Fork\AutoPost\Models\ShopProduct;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Support\Facades\Cache;
@@ -243,6 +245,12 @@ final class ProductImages
             ->get()
             ->keyBy(fn (ShopProduct $p): string => $p->social_account_id.'|'.$p->product_id);
 
-        return new ProductImageLookup($links, $shop);
+        // Ảnh chung của sản phẩm (chip, dòng sản phẩm chưa gắn kênh): đúng listing Shop đã chọn cho sản phẩm ở Xưởng.
+        $hubIds = AutoProduct::query()->get()->mapWithKeys(fn (AutoProduct $p): array => [(string) $p->code => HubCartAttach::hubShopIds($p)[0] ?? null])->filter();
+        $byId = ShopProduct::query()->whereIn('product_id', $hubIds->values()->unique()->all())->whereNotNull('cover_url')
+            ->orderBy('social_account_id')->get()->unique('product_id')->keyBy('product_id');
+        $hubPick = $hubIds->map(fn (string $id): ?string => isset($byId[$id]) ? self::url($byId[$id]) : null)->filter()->all();
+
+        return new ProductImageLookup($links, $shop, $hubPick);
     }
 }

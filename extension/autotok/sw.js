@@ -128,10 +128,10 @@ function avatarFromUser(u) {
 }
 // v1.4.5: avatar.js reads the avatar from Studio / tiktok.com pages (the server-side fetches below are usually blocked).
 const SEEN_TTL_MS = 3 * 24 * 3600 * 1000;
-async function seenAvatar() {
+async function seenAvatar(username) {
   try {
-    const st = (await chrome.storage.local.get('avatarSeen')).avatarSeen;
-    return st && st.url && Date.now() - st.at < SEEN_TTL_MS ? avatarOf({ avatar_url: st.url }) : '';
+    const st = (await chrome.storage.local.get('avatarSeen')).avatarSeen;   // v1.4.17: only the avatar seen for THIS account
+    return st && st.url && username && st.username === username && Date.now() - st.at < SEEN_TTL_MS ? avatarOf({ avatar_url: st.url }) : '';
   } catch (_) { return ''; }
 }
 async function tiktokAvatar(username) {
@@ -169,7 +169,7 @@ async function passportIdentity() {
     const av = avatarOf(d);
     if (av) id.avatar_url = av;   // v1.3: the app downloads it (TikTok CDN links expire / block hotlinking)
     else {
-      const seen = await seenAvatar();   // v1.4.5: read from the page header by avatar.js
+      const seen = await seenAvatar(username);   // v1.4.5: read from the page header by avatar.js
       const pub = seen || await tiktokAvatar(username);
       if (pub) id.avatar_url = pub;
     }
@@ -1274,9 +1274,12 @@ const handlers = {
   async avatarSeen(msg, sender) {
     const url = avatarOf({ avatar_url: msg.url });
     if (!url || !/^https:\/\/www\.tiktok\.com\//.test((sender.tab && sender.tab.url) || '')) return { ok: false };
+    const username = typeof msg.username === 'string' ? msg.username.replace(/^@/, '').trim().toLowerCase() : '';
+    const known = String((await chrome.storage.local.get('account')).account || '').toLowerCase();
+    if (!username || username !== known) return { ok: false };   // v1.4.17: avatar of another account / unknown owner
     const old = (await chrome.storage.local.get('avatarSeen')).avatarSeen;
-    await chrome.storage.local.set({ avatarSeen: { url, at: Date.now() } });
-    if (!old || old.url !== url || Date.now() - old.at > 6 * 3600 * 1000) await helloIfDue(true);   // send it to the app now
+    await chrome.storage.local.set({ avatarSeen: { url, username, at: Date.now() } });
+    if (!old || old.username !== username || old.url !== url || Date.now() - old.at > 6 * 3600 * 1000) await helloIfDue(true);   // send it to the app now
     return { ok: true };
   },
 

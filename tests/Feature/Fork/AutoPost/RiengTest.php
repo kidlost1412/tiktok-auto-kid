@@ -338,7 +338,7 @@ test('a private video detail shows a neutral hint, never the hub product error',
     // Video hub vẫn bị kiểm sản phẩm hub như cũ.
     $hub = AutoVideo::create(['hash' => 'hh', 'path' => '/hh', 'source' => 'hub', 'hub_id' => 'hh', 'batch_date' => '2026-11-09', 'file_name' => 'hh.mp4', 'status' => 'new']);
     $hubJson = $this->actingAs($owner)->getJson('/auto/kho/video/'.$hub->id.'/info')->json();
-    expect($hubJson['readiness']['reason'])->toContain('đang tắt hoặc không còn trong hub');
+    expect($hubJson['readiness']['reason'])->toContain('không còn trong app');
 
     // Sau khi hẹn giờ, chi tiết có sản phẩm kèm ảnh.
     $account = ($this->account)();

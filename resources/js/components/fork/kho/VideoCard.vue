@@ -20,6 +20,7 @@ import {
 import ProductThumb from '@/components/fork/shared/ProductThumb.vue';
 import { toneClasses } from '@/components/fork/shared/status';
 import StatusChip from '@/components/fork/shared/StatusChip.vue';
+import { Avatar } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 
 const props = defineProps<{
@@ -258,6 +259,15 @@ const retry = () => {
                 "
             >
                 {{ line.text }}
+                <template v-if="line.channel">
+                    ·
+                    <Avatar
+                        :src="video.channel_avatar ?? null"
+                        :name="line.channel.replace(/^@+/, '') || '?'"
+                        class="mx-0.5 inline-flex size-4 rounded-full align-text-bottom"
+                        fallback-class="bg-secondary text-[0.5rem] font-medium"
+                    />{{ line.channel }}
+                </template>
             </p>
             <button
                 v-if="video.status === 'failed' && video.can_retry"

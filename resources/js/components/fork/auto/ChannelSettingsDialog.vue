@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // Hộp "Chỉnh kênh": hạn mức, khung giờ, hẹn trước, chế độ giờ đăng và giờ đề xuất — gom vào một chỗ
 // để thẻ kênh ngoài trang chỉ còn những gì cần nhìn hằng ngày.
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import {
     IconArrowsShuffle,
     IconCalendarClock,
     IconClock,
+    IconPackage,
 } from '@tabler/icons-vue';
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -317,7 +318,56 @@ const labelCls = 'font-medium text-foreground';
                                 :data-testid="`fork-auto-product-${account.id}-${o.code}`"
                                 @change="toggleProduct(o.code)"
                             />
-                            <span class="truncate">{{ o.name }}</span>
+                            <span
+                                class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted"
+                            >
+                                <img
+                                    v-if="o.image"
+                                    :src="o.image"
+                                    alt=""
+                                    class="size-full object-cover"
+                                />
+                                <IconPackage
+                                    v-else
+                                    class="size-4 text-muted-foreground"
+                                />
+                            </span>
+                            <span class="grid min-w-0 gap-0.5">
+                                <span class="truncate">{{
+                                    o.linked && o.cart_name
+                                        ? o.cart_name
+                                        : o.name
+                                }}</span>
+                                <span
+                                    v-if="o.linked"
+                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                                >
+                                    <span class="truncate">{{
+                                        o.cart_title ?? o.name
+                                    }}</span>
+                                    <span
+                                        v-if="o.auto_attached"
+                                        class="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] font-medium text-foreground"
+                                        title="Giỏ này do máy tự gắn theo lựa chọn trong hub"
+                                        >Máy tự gắn</span
+                                    >
+                                </span>
+                                <span
+                                    v-else
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    Chưa gắn giỏ trên kênh này ·
+                                    <Link
+                                        :href="
+                                            o.cart_href ??
+                                            `/auto/gio-hang?kenh=${account.id}`
+                                        "
+                                        class="font-medium text-primary-text underline-offset-4 hover:underline"
+                                        @click.stop
+                                        >Giỏ hàng</Link
+                                    >
+                                </span>
+                            </span>
                         </label>
                     </div>
                     <span

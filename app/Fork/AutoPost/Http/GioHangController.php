@@ -14,6 +14,7 @@ use App\Fork\AutoPost\Models\ShopProduct;
 use App\Fork\AutoPost\Persona\Hashtags;
 use App\Fork\AutoPost\Shop\CartRefresh;
 use App\Fork\AutoPost\Shop\CartRules;
+use App\Fork\AutoPost\Shop\HubCartAttach;
 use App\Fork\AutoPost\Shop\ProductNaming;
 use App\Fork\AutoPost\Shop\ShopSync;
 use App\Fork\AutoPost\VideoLibrary;
@@ -63,6 +64,7 @@ final class GioHangController extends Controller
             'products' => fn (): array => $channel()['products'] ?? [],
             'rows' => fn (): array => $channel()['rows'] ?? [],
             'sample_hidden' => fn (): bool => $channel()['sample_hidden'] ?? false,
+            'auto_attach' => HubCartAttach::enabled(),
             'name_short_max' => ProductNaming::SHORT_MAX,
             'name_max' => CartRules::NAME_MAX,
             // Cá nhân hoá theo mã sản phẩm hub: ảnh bìa của KÊNH đang chọn (mỗi kênh một bộ), hashtag riêng của sản phẩm; và hashtag mặc định chung.
@@ -70,6 +72,16 @@ final class GioHangController extends Controller
             'personalise_default' => fn (): array => Hashtags::defaults(),
             'sync_ttl_minutes' => intdiv(ShopSync::REQUEST_TTL, 60),
         ]);
+    }
+
+    /** Bật/tắt việc máy tự gắn giỏ theo sản phẩm Shop đã chọn trong hub (liên kết đã có không bị đụng tới). */
+    public function setAutoAttach(Request $request): RedirectResponse
+    {
+        $this->authorizeOwner($request);
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        HubCartAttach::setEnabled((bool) $data['enabled']);
+
+        return back()->with('flash.success', $data['enabled'] ? 'Đã bật tự gắn giỏ theo lựa chọn trong hub.' : 'Đã tắt tự gắn giỏ. Giỏ đã gắn rồi vẫn giữ nguyên.');
     }
 
     /** Bấm "Lấy sản phẩm từ shop": mỗi lần bấm cấp một yêu cầu MỚI; tiện ích Chrome của kênh sẽ thấy ở lần hỏi kế tiếp. */
@@ -276,7 +288,7 @@ final class GioHangController extends Controller
             return 'Sản phẩm này đang bị ẩn, hãy hiện lại trước khi chọn.';
         }
 
-        $values = ['shop_product_id' => $shop->product_id, 'display_name' => $displayName, 'paused_reason' => null];
+        $values = ['shop_product_id' => $shop->product_id, 'display_name' => $displayName, 'paused_reason' => null, 'auto_attached' => false];
         $existing = ProductLink::slot($account->id, $product->code, $quyCach)->first();
         $oldName = $existing?->display_name;
 
@@ -410,7 +422,7 @@ final class GioHangController extends Controller
         }
 
         ProductLink::query()->where('auto_product_id', $product->code)->delete();
-        $product->update(['enabled' => false]);
+        $product->update(['enabled' => false, 'disabled_reason' => AutoProduct::OFF_DELETED]);
         app(VideoLibrary::class)->syncProducts();
 
         return back()->with('flash.success', 'Đã xoá sản phẩm "'.$product->short_name.'" (hồ sơ nằm trong Thùng rác của Windows nếu anh cần lấy lại).');
@@ -508,6 +520,7 @@ final class GioHangController extends Controller
                         'shop_product_id' => (string) $link->shop_product_id,
                         'display_name' => (string) $link->display_name,
                         'paused_reason' => $link->paused_reason,
+                        'auto_attached' => (bool) $link->auto_attached,
                         'problem' => $rules->problem($card) ?? ($card?->hidden ? 'sản phẩm đang bị ẩn' : null),
                         'product' => $card ? $this->shopRow($card) : null,
                     ] : null,

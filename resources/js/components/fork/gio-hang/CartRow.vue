@@ -80,7 +80,9 @@ const stateText = computed(() => {
         case 'bad':
             return props.row.link?.paused_reason ? 'Tạm dừng' : 'Đang bị giữ';
         case 'ok':
-            return 'Sẵn sàng';
+            return props.row.link?.auto_attached
+                ? 'Sẵn sàng · Máy tự gắn'
+                : 'Sẵn sàng';
         default:
             return 'Chưa chọn giỏ';
     }

@@ -63,7 +63,7 @@ function onOpenChange(open: boolean): void {
                         <DialogTitle>{{ state.title }}</DialogTitle>
                         <DialogDescription
                             v-if="state.description"
-                            class="text-sm break-words text-muted-foreground"
+                            class="text-sm break-words whitespace-pre-line text-muted-foreground"
                         >
                             {{ state.description }}
                         </DialogDescription>

@@ -77,7 +77,7 @@ function makeVideo(array $attrs = []): AutoVideo
 it('đồng bộ sản phẩm, bỏ qua thư mục bắt đầu bằng gạch dưới và giữ cấu hình đã gắn', function (): void {
     expect(library()->syncProducts())->toBe(2);
 
-    AutoProduct::find('nano-dong')->update(['enabled' => false, 'shop_product_id' => '123']);
+    AutoProduct::find('nano-dong')->update(['enabled' => false, 'disabled_reason' => AutoProduct::OFF_USER, 'shop_product_id' => '123']);
     library()->syncProducts();
 
     $p = AutoProduct::find('nano-dong');

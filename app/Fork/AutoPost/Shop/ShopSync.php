@@ -41,9 +41,9 @@ final class ShopSync
     public const int REQUEST_TTL = 600;
 
     /** Chủ app bấm "Lấy sản phẩm từ shop": luôn cấp request_id MỚI (bấm lại thì thay yêu cầu cũ), tiện ích thấy ở lần hỏi /api/ext/tasks kế tiếp. */
-    public function requestSync(string $socialAccountId): string
+    public function requestSync(string $socialAccountId, bool $opportunistic = false): string
     {
-        $id = (string) Str::uuid();
+        $id = ($opportunistic ? self::AUTO_PREFIX : '').Str::uuid();
         Cache::forget(self::progressKey($socialAccountId));
 
         AutoAccount::query()->updateOrCreate(['social_account_id' => $socialAccountId], [
@@ -53,6 +53,46 @@ final class ShopSync
         ]);
 
         return $id;
+    }
+
+    /** Tiền tố request_id của yêu cầu tự động (không do chủ app bấm): nhường chỗ cho job đăng bài. */
+    public const string AUTO_PREFIX = 'auto-';
+
+    /** Quá ngần này giờ kể từ lần lấy thành công thì lần đăng bài / Chrome mở lên kế tiếp sẽ kèm một lần lấy lại. */
+    public const int STALE_HOURS = 6;
+
+    /** Kênh để yên cả ngày: Chrome có mặt thì vẫn lấy lại, nhưng tối đa mỗi ngày một lần. */
+    public const int IDLE_HOURS = 24;
+
+    /** Lần yêu cầu tự động thất bại / chưa xong: đợi ngần này phút mới yêu cầu lại. */
+    public const int RETRY_MINUTES = 60;
+
+    /**
+     * Lấy lại sản phẩm shop nhân lúc Chrome đang chạy cho kênh: chỉ khi kênh bật Chrome, lần lấy thành công gần nhất
+     * cũ hơn $hours giờ, không có yêu cầu nào đang chờ và chưa yêu cầu trong $RETRY_MINUTES phút qua. Trả true nếu đã xếp yêu cầu.
+     */
+    public function requestIfStale(string $socialAccountId, int $hours = self::STALE_HOURS): bool
+    {
+        if (! ChromeAccount::query()->where('social_account_id', $socialAccountId)->where('enabled', true)->exists()) {
+            return false;
+        }
+
+        $auto = AutoAccount::query()->find($socialAccountId);
+        $now = CarbonImmutable::now();
+
+        if ($auto !== null) {
+            if ($auto->products_synced_at !== null && $auto->products_synced_at->gt($now->subHours($hours))) {
+                return false;
+            }
+
+            if ($auto->products_sync_requested_at !== null && $auto->products_sync_requested_at->gt($now->subMinutes(self::RETRY_MINUTES))) {
+                return false;
+            }
+        }
+
+        $this->requestSync($socialAccountId, true);
+
+        return true;
     }
 
     /** request_id đang chờ tiện ích xử lý; null nếu không có hoặc đã hết hạn (10 phút). */

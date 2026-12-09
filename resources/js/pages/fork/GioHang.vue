@@ -2,6 +2,7 @@
 // Trang riêng của bản Việt hoá: chọn sản phẩm TikTok Shop cho từng sản phẩm của hub, từng quy cách, trên từng kênh.
 // Phần thân (thanh kênh, lấy sản phẩm shop, tóm tắt, bảng, hộp thoại) nằm ở CartTable — dùng chung với bàn Chủ quầy.
 // Chữ trên trang viết thẳng bằng tiếng Việt (không qua lang/en).
+import { router } from '@inertiajs/vue3';
 import { IconCopy, IconHash, IconPlus } from '@tabler/icons-vue';
 import { ref } from 'vue';
 
@@ -16,7 +17,7 @@ import type {
 import AutoShell from '@/components/fork/shared/AutoShell.vue';
 import { Button } from '@/components/ui/button';
 
-defineProps<{
+const props = defineProps<{
     channels: {
         id: string;
         username: string | null;
@@ -33,7 +34,17 @@ defineProps<{
     personalise_default?: PersonaDefault;
     sample_hidden?: boolean;
     name_short_max?: number;
+    /** Máy tự gắn giỏ theo sản phẩm Shop chọn trong hub (mặc định bật). */
+    auto_attach?: boolean;
 }>();
+
+const setAutoAttach = (on: boolean) => {
+    router.patch(
+        '/auto/gio-hang/tu-gan',
+        { enabled: on },
+        { preserveScroll: true, only: ['auto_attach'] },
+    );
+};
 
 const table = ref<InstanceType<typeof CartTable> | null>(null);
 </script>
@@ -71,6 +82,26 @@ const table = ref<InstanceType<typeof CartTable> | null>(null);
                 Thêm sản phẩm
             </Button>
         </template>
+
+        <label
+            class="mb-3 flex w-fit cursor-pointer items-center gap-2 text-sm"
+            data-testid="fork-gio-hang-auto-attach"
+        >
+            <input
+                type="checkbox"
+                class="size-4 accent-[var(--primary)]"
+                :checked="props.auto_attach !== false"
+                @change="
+                    setAutoAttach(($event.target as HTMLInputElement).checked)
+                "
+            />
+            <span
+                >Máy tự gắn giỏ theo sản phẩm Shop đã chọn trong hub
+                <span class="text-muted-foreground"
+                    >(tắt thì chỉ giỏ anh tự chọn mới được dùng)</span
+                ></span
+            >
+        </label>
 
         <CartTable
             ref="table"

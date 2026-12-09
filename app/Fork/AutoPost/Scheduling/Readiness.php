@@ -6,6 +6,7 @@ namespace App\Fork\AutoPost\Scheduling;
 
 use App\Enums\SocialAccount\Platform;
 use App\Enums\SocialAccount\Status as AccountStatus;
+use App\Fork\AutoPost\HubText;
 use App\Fork\AutoPost\Models\AutoAccount;
 use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
@@ -98,7 +99,11 @@ final class Readiness
      *
      * @param  array<int, array{code: string, severity: string, reason: string, next_slot: ?string}>  $assessments
      * @param  Collection<int, AutoVideo>  $videos
-     * @return list<array{code: string, severity: string, count: int, message: string, action: string, href: ?string}>
+     * Mỗi nhóm có filter_href: trang Kho (tab chờ) lọc đúng các video của nhóm (ly_do = code, kèm product khi nhóm theo sản phẩm).
+     * href là nút hành động (Giỏ hàng, Kênh...); nhóm không có nút riêng thì href = filter_href. product_code chỉ có với nhóm
+     * theo sản phẩm (NO_CART, CART_BROKEN, PRODUCT_OFF); với PRODUCT_OFF giao diện dùng nó để hiện "Bật lại".
+     *
+     * @return list<array{code: string, severity: string, count: int, message: string, action: string, href: ?string, filter_href: string, product_code: ?string}>
      */
     public function summarize(array $assessments, Collection $videos): array
     {
@@ -112,7 +117,8 @@ final class Readiness
             }
 
             $key = $a['code'].'|'.($a['code'] === self::NO_CAPTION || $a['code'] === self::NO_FILE || $a['code'] === self::CHANNEL_OFF || $a['code'] === self::NO_CHANNEL ? '' : (string) $v->product_code);
-            $groups[$key] ??= ['code' => $a['code'], 'severity' => $a['severity'], 'count' => 0, 'product' => $this->productName($v->product_code), 'reasons' => []];
+            $byProduct = in_array($a['code'], [self::NO_CART, self::CART_BROKEN, self::PRODUCT_OFF], true);
+            $groups[$key] ??= ['code' => $a['code'], 'severity' => $a['severity'], 'count' => 0, 'product' => $this->productName($v->product_code), 'product_code' => $byProduct ? (string) $v->product_code : null];
             $groups[$key]['count']++;
         }
 
@@ -126,10 +132,15 @@ final class Readiness
                 self::CHANNEL_OFF => ["{$g['count']} video đang chờ vì kênh đang tắt tự động đăng hoặc chưa bật Chrome", 'Xem kênh', route('fork.auto.index')],
                 self::NO_CAPTION => ["{$g['count']} video thiếu caption từ hub nên chưa đăng được", 'Chờ hub bổ sung', null],
                 self::NO_FILE => ["{$g['count']} video chưa thấy file mp4 trong hub", 'Quét kho', null],
-                default => ["{$g['count']} video {$g['product']} đang chờ vì sản phẩm đang tắt", 'Xem sản phẩm', route('fork.auto.index')],
+                default => ["{$g['count']} video đang chờ vì sản phẩm {$g['product']} đang bị tắt trong app (không phải do hub)", 'Xem sản phẩm', route('fork.auto.index')],
             };
 
-            $out[] = ['code' => $g['code'], 'severity' => $g['severity'], 'count' => $g['count'], 'message' => $message, 'action' => $action, 'href' => $href];
+            $filter = route('fork.auto.kho.index', array_filter(['tab' => 'cho', 'ly_do' => $g['code'], 'product' => $g['product_code']], fn ($x): bool => $x !== null), false);
+
+            $out[] = [
+                'code' => $g['code'], 'severity' => $g['severity'], 'count' => $g['count'], 'message' => $message, 'action' => $action,
+                'href' => $href ?? $filter, 'filter_href' => $filter, 'product_code' => $g['product_code'],
+            ];
         }
 
         usort($out, fn (array $a, array $b): int => $b['count'] <=> $a['count']);
@@ -152,11 +163,23 @@ final class Readiness
         $product = $this->products()[$v->product_code] ?? null;
 
         if ($product === null || ! $product->enabled) {
-            return $this->result(self::PRODUCT_OFF, 'error', 'Sản phẩm '.$this->productName($v->product_code).' đang tắt hoặc không còn trong hub');
+            $name = $this->productName($v->product_code);
+
+            return $this->result(
+                self::PRODUCT_OFF,
+                'error',
+                $product === null
+                    ? "Sản phẩm {$name} không còn trong app (chưa thấy hồ sơ sản phẩm này từ hub)"
+                    : "Sản phẩm {$name} đang bị tắt trong app (lý do: {$product->disabledReasonText()})",
+                null,
+                ['product_code' => (string) $v->product_code],
+            );
         }
 
         if (! filled($v->caption)) {
-            return $this->result(self::NO_CAPTION, 'error', 'Thiếu caption từ hub'.(filled($v->skip_reason) ? ' ('.$v->skip_reason.')' : ''));
+            $extra = filled($v->skip_reason) && $v->skip_reason !== HubText::REASON_MISSING ? ' ('.$v->skip_reason.')' : '';
+
+            return $this->result(self::NO_CAPTION, 'error', 'Thiếu caption từ hub'.$extra);
         }
 
         if ($v->files_deleted_at !== null) {
@@ -177,6 +200,18 @@ final class Readiness
         $qc = filled($v->quy_cach) ? (string) $v->quy_cach : null;
         $matching = [];
 
+        // Chỉ xét kênh được đăng sản phẩm này (product_codes rỗng = mọi sản phẩm). Kênh nào chưa có giỏ thì chỉ là không bán
+        // sản phẩm này: không phải lỗi, miễn còn kênh khác dùng được.
+        $eligible = array_filter($eligible, function (array $c) use ($v): bool {
+            $codes = $c['auto']->product_codes;
+
+            return ! is_array($codes) || $codes === [] || in_array((string) $v->product_code, array_map('strval', $codes), true);
+        });
+
+        if ($eligible === []) {
+            return $this->result(self::NO_CART, 'error', "Chưa kênh nào được chọn đăng {$label} → vào Chỉnh kênh để tích sản phẩm này", null, ['product_code' => (string) $v->product_code]);
+        }
+
         foreach ($eligible as $id => $_) {
             $allowed = $this->cartFor((string) $id)['allowed'][$v->product_code] ?? [];
 
@@ -193,7 +228,7 @@ final class Readiness
                 ->exists();
 
             if (! $linked) {
-                return $this->result(self::NO_CART, 'error', "Chưa chọn giỏ cho {$label} trên kênh nào → vào Giỏ hàng");
+                return $this->result(self::NO_CART, 'error', "Chưa chọn giỏ cho {$label} trên kênh nào → vào Giỏ hàng", null, ['product_code' => (string) $v->product_code]);
             }
 
             $warning = null;
@@ -207,7 +242,7 @@ final class Readiness
                 }
             }
 
-            return $this->result(self::CART_BROKEN, 'error', 'Giỏ đã chọn nhưng chưa dùng được'.($warning ? ': '.$warning : '').' → vào Giỏ hàng');
+            return $this->result(self::CART_BROKEN, 'error', 'Giỏ đã chọn nhưng chưa dùng được'.($warning ? ': '.$warning : '').' → vào Giỏ hàng', null, ['product_code' => (string) $v->product_code]);
         }
 
         $next = null;
@@ -231,9 +266,9 @@ final class Readiness
     }
 
     /** @return array{code: string, severity: string, reason: string, next_slot: ?string} */
-    private function result(string $code, string $severity, string $reason, ?CarbonImmutable $slot = null): array
+    private function result(string $code, string $severity, string $reason, ?CarbonImmutable $slot = null, array $extra = []): array
     {
-        return ['code' => $code, 'severity' => $severity, 'reason' => $reason, 'next_slot' => $slot?->toIso8601String()];
+        return ['code' => $code, 'severity' => $severity, 'reason' => $reason, 'next_slot' => $slot?->toIso8601String()] + $extra;
     }
 
     /** @return array<string, array{auto: AutoAccount, name: string}> */

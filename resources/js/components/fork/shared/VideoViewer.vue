@@ -23,10 +23,12 @@ import {
     IconShoppingCart,
 } from '@tabler/icons-vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 
 import {
     copyCaption,
     coverUrl,
+    fmtDate,
     fmtTime,
     severityTone,
     videoUrl,
@@ -45,7 +47,6 @@ import {
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import {
     Dialog,
     DialogContent,
@@ -53,6 +54,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 
 const entry = computed(() => viewer.cache[viewer.ids[viewer.index]]);
@@ -200,6 +203,116 @@ const timeRow = computed<[string, string] | null>(() => {
 
     return null;
 });
+
+// Video chờ đăng chưa có caption (hub chưa gửi): chủ app tự nhập caption + hashtag, hub không ghi đè lại.
+const xsrf = () =>
+    decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+const canWriteCaption = computed(() => {
+    const v = video.value;
+
+    return (
+        !!v &&
+        !v.rieng &&
+        v.status === 'new' &&
+        (!v.caption || !!v.caption_owner)
+    );
+});
+const editingCaption = ref(false);
+const capText = ref('');
+const capTags = ref('');
+const capError = ref('');
+const capSaving = ref(false);
+const showCaptionEditor = computed(
+    () => canWriteCaption.value && (!video.value?.caption || editingCaption.value),
+);
+
+watch(
+    () => [video.value?.id, editingCaption.value] as const,
+    () => {
+        capText.value = video.value?.caption ?? '';
+        capTags.value = (video.value?.hashtags ?? []).join(' ');
+        capError.value = '';
+    },
+    { immediate: true },
+);
+
+const saveCaption = async () => {
+    const v = video.value;
+
+    if (!v || capSaving.value) {
+        return;
+    }
+
+    if (!capText.value.trim()) {
+        capError.value = 'Hãy nhập caption.';
+
+        return;
+    }
+
+    capSaving.value = true;
+    capError.value = '';
+
+    try {
+        const r = await fetch(`/auto/kho/video/${v.id}/caption`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-XSRF-TOKEN': xsrf(),
+            },
+            body: JSON.stringify({
+                caption: capText.value,
+                hashtags: capTags.value.split(/[\s,]+/).filter(Boolean),
+            }),
+        });
+
+        if (!r.ok) {
+            const j = await r.json().catch(() => null);
+            capError.value =
+                j?.errors?.caption?.[0] ??
+                j?.message ??
+                'Không lưu được caption.';
+
+            return;
+        }
+
+        editingCaption.value = false;
+        toast.success('Đã lưu caption. Video sẽ được xếp lịch khi đủ điều kiện.');
+        await loadVideo(v.id, true);
+        router.reload({
+            only: ['videos', 'blockers', 'counts', 'products', 'matrix'],
+        });
+    } catch {
+        capError.value = 'Không lưu được caption, thử lại sau.';
+    } finally {
+        capSaving.value = false;
+    }
+};
+
+// Sản phẩm đang tắt: bật lại ngay trong khung xem.
+const enablingProduct = ref(false);
+const enableProduct = () => {
+    const v = video.value;
+
+    if (!v?.product_code || enablingProduct.value) {
+        return;
+    }
+
+    enablingProduct.value = true;
+    router.patch(
+        `/auto/products/${v.product_code}`,
+        { enabled: true },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onFinish: () => {
+                enablingProduct.value = false;
+                void loadVideo(v.id, true);
+            },
+        },
+    );
+};
 
 const statLine = computed(() => {
     const s = video.value?.stats;
@@ -481,6 +594,21 @@ const statLine = computed(() => {
                         data-testid="fork-kho-dialog-readiness"
                     >
                         {{ video.readiness.reason }}
+                        <Button
+                            v-if="
+                                video.readiness.code === 'product_off' &&
+                                video.product_code
+                            "
+                            size="sm"
+                            variant="outline"
+                            class="mt-2 bg-background text-foreground"
+                            :disabled="enablingProduct"
+                            data-testid="fork-viewer-enable-product"
+                            @click="enableProduct"
+                        >
+                            <Spinner v-if="enablingProduct" class="size-4" />
+                            Bật lại sản phẩm
+                        </Button>
                     </div>
                     <div
                         v-else-if="video.reason && !failure"
@@ -553,14 +681,22 @@ const statLine = computed(() => {
                             class="flex min-w-0 items-center gap-1.5 font-medium"
                         >
                             <Avatar
+                                v-if="video.channel"
                                 :src="video.channel_avatar ?? null"
-                                :name="video.channel?.replace(/^@+/, '') || '?'"
+                                :name="video.channel.replace(/^@+/, '')"
                                 class="size-5 rounded-full"
                                 fallback-class="bg-secondary text-xs font-medium"
                             />
-                            <span class="truncate">{{
-                                video.channel ?? '—'
-                            }}</span>
+                            <span
+                                :class="
+                                    cn(
+                                        'truncate',
+                                        !video.channel &&
+                                            'font-normal text-muted-foreground',
+                                    )
+                                "
+                                >{{ video.channel ?? 'Chưa xếp kênh' }}</span
+                            >
                         </dd>
                         <template v-if="timeRow">
                             <dt class="text-muted-foreground">
@@ -578,8 +714,11 @@ const statLine = computed(() => {
                             }}
                         </dt>
                         <dd class="font-medium">
-                            {{ (video.rieng ? video.folder : video.goc) ?? '—' }}
-                            · {{ video.ngay_lam ?? '—' }}
+                            {{
+                                (video.rieng ? video.folder : video.goc) ??
+                                (video.rieng ? '—' : 'Không rõ góc')
+                            }}
+                            · {{ fmtDate(video.ngay_lam) ?? '—' }}
                         </dd>
                     </dl>
 
@@ -736,6 +875,20 @@ const statLine = computed(() => {
                                 >Caption và hashtag</span
                             >
                             <Button
+                                v-if="
+                                    !showCaptionEditor &&
+                                    canWriteCaption &&
+                                    video.caption
+                                "
+                                size="sm"
+                                variant="outline"
+                                data-testid="fork-viewer-caption-edit"
+                                @click="editingCaption = true"
+                            >
+                                <IconPencil class="size-4" />
+                                Sửa
+                            </Button>
+                            <Button
                                 v-if="video.caption || video.hashtags.length"
                                 size="sm"
                                 variant="outline"
@@ -745,8 +898,58 @@ const statLine = computed(() => {
                                 Chép
                             </Button>
                         </div>
+                        <div
+                            v-if="showCaptionEditor"
+                            class="flex flex-col gap-2"
+                            data-testid="fork-viewer-caption-form"
+                        >
+                            <p class="text-xs text-muted-foreground">
+                                Hub chưa gửi caption. Anh nhập tay ở đây: video
+                                sẽ tự được xếp lịch, và hub không ghi đè lại
+                                caption anh đã nhập.
+                            </p>
+                            <textarea
+                                v-model="capText"
+                                rows="4"
+                                maxlength="2200"
+                                class="min-h-24 w-full resize-y rounded-md border bg-background px-3 py-2 text-sm leading-relaxed shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                placeholder="Caption cho video này"
+                                data-testid="fork-viewer-caption-input"
+                            />
+                            <Input
+                                v-model="capTags"
+                                placeholder="Hashtag, cách nhau bằng dấu cách: #nongnghiep #raucu"
+                                data-testid="fork-viewer-hashtags-input"
+                            />
+                            <p
+                                v-if="capError"
+                                class="text-sm text-destructive"
+                                role="alert"
+                            >
+                                {{ capError }}
+                            </p>
+                            <div class="flex gap-2">
+                                <Button
+                                    size="sm"
+                                    :disabled="capSaving"
+                                    data-testid="fork-viewer-caption-save"
+                                    @click="saveCaption"
+                                >
+                                    <Spinner v-if="capSaving" class="size-4" />
+                                    Lưu caption
+                                </Button>
+                                <Button
+                                    v-if="editingCaption"
+                                    size="sm"
+                                    variant="outline"
+                                    @click="editingCaption = false"
+                                >
+                                    Huỷ
+                                </Button>
+                            </div>
+                        </div>
                         <p
-                            v-if="video.caption"
+                            v-else-if="video.caption"
                             class="max-h-40 overflow-y-auto rounded-lg bg-muted p-3 text-sm leading-relaxed whitespace-pre-wrap"
                         >
                             {{ video.caption }}

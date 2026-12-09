@@ -6,6 +6,7 @@ namespace App\Fork\AutoPost\Models;
 
 use App\Fork\AutoPost\Scheduling\Planner;
 use App\Models\SocialAccount;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -68,6 +69,15 @@ class AutoAccount extends Model
         $codes = is_array($this->gu_codes) ? array_values(array_unique(array_filter(array_map('strval', $this->gu_codes), fn (string $c): bool => $c !== ''))) : [];
 
         return $codes === [] ? [$default] : $codes;
+    }
+
+    /** Kênh đã xoá khỏi app (social_accounts.archived_at) không còn xuất hiện ở bất cứ truy vấn thường nào. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('notArchived', fn (Builder $q) => $q->whereNotIn(
+            'fork_auto_accounts.social_account_id',
+            SocialAccount::query()->withoutGlobalScopes()->whereNotNull('archived_at')->select('id'),
+        ));
     }
 
     protected $table = 'fork_auto_accounts';

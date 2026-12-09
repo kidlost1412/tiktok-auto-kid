@@ -100,6 +100,11 @@ final class VideoLibrary
             if ($code === 'video-vuon') {
                 // Kho cảnh của hub, không bao giờ ra video bán.
                 $product->enabled = false;
+            } elseif (! $product->enabled && in_array($product->disabled_reason, [AutoProduct::OFF_MISSING_FOLDER, null], true)) {
+                // Thư mục đã có lại: bật lại sản phẩm mà lượt đồng bộ trước đã tắt (tắt tay / đã xoá thì giữ nguyên).
+                // null = tắt từ trước khi có cột lý do: khi đó chỉ đồng bộ tắt (xoá thì thư mục đã vào Thùng rác, không quay lại).
+                $product->enabled = true;
+                $product->disabled_reason = null;
             }
 
             $product->save();
@@ -109,7 +114,18 @@ final class VideoLibrary
 
         // Mã hub đã bỏ (thư mục biến mất) → tắt, để trang Giỏ hàng không còn hiện và không đăng nhầm.
         if ($seen !== []) {
-            AutoProduct::query()->whereNotIn('code', $seen)->where('enabled', true)->update(['enabled' => false]);
+            $busy = AutoVideo::query()->whereIn('status', [AutoVideo::NEW, AutoVideo::RESERVED, AutoVideo::SCHEDULED])->select('product_code');
+
+            foreach (AutoProduct::query()->whereNotIn('code', $seen)->where('enabled', true)->get() as $gone) {
+                // Còn video đang chờ / đã xếp lịch thì không tắt (tắt là video kẹt trong kho): để bật, ghi nhật ký.
+                if ((clone $busy)->where('product_code', $gone->code)->exists()) {
+                    Log::warning('Hub: không thấy thư mục sản phẩm nhưng còn video chờ đăng nên giữ sản phẩm đang bật.', ['code' => $gone->code]);
+
+                    continue;
+                }
+
+                $gone->update(['enabled' => false, 'disabled_reason' => AutoProduct::OFF_MISSING_FOLDER]);
+            }
         }
 
         $this->prefixMap = null;
@@ -325,6 +341,12 @@ final class VideoLibrary
             AutoVideo::query()->create($attributes);
 
             return 'new';
+        }
+
+        // Caption chủ app tự nhập tay (caption_source = owner): hub không bao giờ ghi đè.
+        if ($existing->caption_source === 'owner' && filled($existing->caption)) {
+            unset($attributes['caption'], $attributes['hashtags'], $attributes['caption_source']);
+            $attributes['skip_reason'] = $present ? null : 'chưa thấy file mp4 trong hub';
         }
 
         $existing->forceFill($attributes)->save();
@@ -942,6 +964,11 @@ final class VideoLibrary
         $this->hubReport = ['updated' => 0, 'waiting' => 0];
 
         AutoVideo::query()->notRieng()->where('status', AutoVideo::NEW)->orderBy('id')->each(function (AutoVideo $v): void {
+            // Caption chủ app tự nhập tay: hub không bao giờ ghi đè.
+            if ($v->caption_source === 'owner' && filled($v->caption)) {
+                return;
+            }
+
             // Video từ API hub: chữ do API cấp, không đọc .txt/.csv cạnh file.
             if ($v->hub_id !== null || ! is_file($v->path)) {
                 return;

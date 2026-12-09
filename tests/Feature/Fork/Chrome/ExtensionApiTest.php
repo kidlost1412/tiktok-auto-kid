@@ -468,7 +468,8 @@ function shopBody(array $override = []): array
 test('tasks returns the sync request flag for the bound account only', function () {
     $token = cartHello($this);
 
-    $this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->assertExactJson(['sync_products' => null, 'delete_scheduled' => null]);
+    // Hello đầu phiên của kênh chưa từng lấy sản phẩm: app tự xếp một yêu cầu lấy (tiền tố auto-).
+    expect($this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->json('sync_products'))->toStartWith(ShopSync::AUTO_PREFIX);
 
     $id = app(ShopSync::class)->requestSync($this->social->id);
     $this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->assertExactJson(['sync_products' => $id, 'delete_scheduled' => null]);
@@ -691,4 +692,48 @@ test('a private-video cover (src rieng) is served from rieng-covers, not from th
 
     File::deleteDirectory($tmp);
     $this->get('/api/ext/cover?id='.$job->id, extHeaders($token))->assertStatus(404);
+});
+
+test('auto shop refresh: queued only when stale, never while a job is open, and the manual request still works', function () {
+    $token = cartHello($this);
+    $shop = app(ShopSync::class);
+    $auto = AutoAccount::query()->find($this->social->id);
+    expect($auto->products_sync_request)->toStartWith(ShopSync::AUTO_PREFIX);
+
+    // Vừa lấy xong 1 giờ trước: không xếp thêm.
+    $auto->forceFill(['products_sync_request' => null, 'products_synced_at' => now()->subHour(), 'products_sync_requested_at' => now()->subHours(2)])->save();
+    expect($shop->requestIfStale($this->social->id))->toBeFalse();
+
+    // Cũ hơn 6 giờ: xếp một yêu cầu tự động; gọi lại ngay thì không xếp lần hai (đang chờ / vừa yêu cầu).
+    $auto->forceFill(['products_synced_at' => now()->subHours(7)])->save();
+    expect($shop->requestIfStale($this->social->id))->toBeTrue()
+        ->and($shop->requestIfStale($this->social->id))->toBeFalse();
+    $rid = $auto->refresh()->products_sync_request;
+    expect($rid)->toStartWith(ShopSync::AUTO_PREFIX);
+
+    // Còn job đăng bài đang chờ thì yêu cầu tự động nằm im, job xong mới giao.
+    $job = makeQueuedJob($this, 'queued', ['mode' => 'scheduled']);
+    $this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->assertJsonPath('sync_products', null);
+    $job->forceFill(['state' => 'posted'])->save();
+    $this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->assertJsonPath('sync_products', $rid);
+
+    // Nút "Lấy lại sản phẩm" (thủ công) luôn giao được, kể cả khi có job.
+    $manual = $shop->requestSync($this->social->id);
+    ChromeJob::query()->where('id', $job->id)->update(['state' => 'queued']);
+    $this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->assertJsonPath('sync_products', $manual);
+});
+
+test('a posted job queues a shop refresh only when the last one is older than 6 hours', function () {
+    cartHello($this);
+    $auto = AutoAccount::query()->find($this->social->id);
+    $auto->forceFill(['products_sync_request' => null, 'products_synced_at' => now()->subHour(), 'products_sync_requested_at' => now()->subHours(3)])->save();
+
+    $fresh = makeQueuedJob($this, 'authorized', ['mode' => 'now']);
+    $this->chrome->ingestResult($fresh->id, ['outcome' => 'posted']);
+    expect($auto->refresh()->products_sync_request)->toBeNull();
+
+    $auto->forceFill(['products_synced_at' => now()->subHours(8)])->save();
+    $stale = makeQueuedJob($this, 'authorized', ['mode' => 'now']);
+    $this->chrome->ingestResult($stale->id, ['outcome' => 'posted']);
+    expect($auto->refresh()->products_sync_request)->toStartWith(ShopSync::AUTO_PREFIX);
 });

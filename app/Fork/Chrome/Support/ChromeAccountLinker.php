@@ -38,7 +38,8 @@ final class ChromeAccountLinker
             return null;
         }
 
-        $exists = SocialAccount::query()
+        // Kênh đã xoá khỏi app (archived_at) vẫn tính là "đã có": Chrome còn mở không tự dựng lại kênh.
+        $exists = SocialAccount::query()->withoutGlobalScopes()
             ->whereIn('workspace_id', Workspace::query()->where('account_id', $workspace->account_id)->pluck('id'))
             ->where('platform', Platform::TikTok->value)
             ->where('platform_user_id', $userId)
@@ -55,6 +56,11 @@ final class ChromeAccountLinker
     public static function create(Workspace $workspace, string $userId, string $username): SocialAccount
     {
         return DB::transaction(function () use ($workspace, $userId, $username): SocialAccount {
+            // Thêm tay lại đúng kênh đã xoá: hiện lại (kênh vẫn tắt tự động đăng cho tới khi anh bật).
+            SocialAccount::query()->withoutGlobalScopes()
+                ->where('workspace_id', $workspace->id)->where('platform', Platform::TikTok->value)->where('platform_user_id', $userId)
+                ->update(['archived_at' => null]);
+
             $account = $workspace->socialAccounts()->updateOrCreate(
                 ['platform' => Platform::TikTok->value, 'platform_user_id' => $userId],
                 [

@@ -95,6 +95,8 @@ final class ExtensionController
             ? $this->intOf($body['protocol'])
             : AuthenticateExtension::protocolOf($request);
 
+        $firstOfSession = $client->last_seen_at === null || $client->last_seen_at->lt(now()->subMinutes(10));
+
         $this->chrome->touch($client, $protocol, [
             'tiktok_username' => $username,
             'tiktok_user_id' => $userId,
@@ -121,6 +123,15 @@ final class ExtensionController
         if ($social && $avatar !== '' && ChannelAvatars::needsRefresh($social)) {
             try {
                 app(ChannelAvatars::class)->store($social, $avatar);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        // Chrome vừa mở lên (hello đầu phiên): lấy lại sản phẩm shop nếu quá 6 giờ; còn lại tối đa mỗi ngày một lần.
+        if ($bound && ! $this->chrome->inConflict($client)) {
+            try {
+                $this->shop->requestIfStale((string) $bound->social_account_id, $firstOfSession ? ShopSync::STALE_HOURS : ShopSync::IDLE_HOURS);
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -191,8 +202,16 @@ final class ExtensionController
             $delete = null;
         }
 
+        $sync = $bound ? $this->shop->pendingRequest((string) $bound->social_account_id) : null;
+
+        // Yêu cầu tự động không được chen vào trước job đăng bài: còn job chờ / đang chạy thì để sau.
+        if ($sync !== null && str_starts_with($sync, ShopSync::AUTO_PREFIX)
+            && ChromeJob::query()->where('social_account_id', $bound->social_account_id)->whereIn('state', ChromeJob::OPEN)->exists()) {
+            $sync = null;
+        }
+
         return response()->json([
-            'sync_products' => $bound ? $this->shop->pendingRequest((string) $bound->social_account_id) : null,
+            'sync_products' => $sync,
             'delete_scheduled' => $delete,
         ]);
     }

@@ -7,6 +7,7 @@ namespace App\Fork\AutoPost\Http;
 use App\Fork\AutoPost\Hub\HubApi;
 use App\Fork\AutoPost\Hub\HubFiles;
 use App\Fork\AutoPost\Hub\HubOutboxItem;
+use App\Fork\AutoPost\HubText;
 use App\Fork\AutoPost\KhoStore;
 use App\Fork\AutoPost\Media\ProductImageLookup;
 use App\Fork\AutoPost\Media\ProductImages;
@@ -50,6 +51,15 @@ final class KhoController extends Controller
     use ScopesToOwner;
 
     private const int PER_PAGE = 30;
+
+    /** Mã lý do chờ (Readiness) dùng để lọc "video đang chờ vì ...". */
+    private const array LY_DO = [
+        Readiness::NO_CAPTION, Readiness::NO_CART, Readiness::CART_BROKEN, Readiness::PRODUCT_OFF, Readiness::CHANNEL_OFF,
+        Readiness::NO_CHANNEL, Readiness::NO_FILE, Readiness::NO_SLOT, Readiness::HELD,
+    ];
+
+    /** Nhóm chặn theo sản phẩm (cần mã sản phẩm để lọc đúng nhóm trên banner). */
+    private const array LY_DO_PRODUCT = [Readiness::NO_CART, Readiness::CART_BROKEN, Readiness::PRODUCT_OFF];
 
     /** Tab trạng thái → các trạng thái video. */
     private const array TABS = [
@@ -98,6 +108,10 @@ final class KhoController extends Controller
         $tab = is_string($tab) && ($tab === 'all' || isset(self::TABS[$tab])) ? $tab : 'cho';
         $product = $request->query('product');
         $product = is_string($product) ? $product : '';
+        $lyDo = $request->query('ly_do');
+        $lyDo = is_string($lyDo) && in_array($lyDo, self::LY_DO, true) ? $lyDo : '';
+        // Lọc theo lý do chờ chỉ có nghĩa với video `new` (tab "Chờ đăng").
+        $lyDo !== '' && $tab = 'cho';
         $showLegacy = $request->boolean('legacy');
         $sort = $request->query('sort') === 'sap-dang' ? 'sap-dang' : 'moi';
         $search = $request->query('q');
@@ -106,7 +120,9 @@ final class KhoController extends Controller
 
         // Bản ghi cũ (nguồn `ra`) ẩn mặc định.
         // Video riêng của chủ app có trang "Kho riêng" riêng, không lẫn vào kho hub.
-        $base = fn () => AutoVideo::query()->notRieng()->whereNull('trashed_at')->when(! $showLegacy, fn ($q) => $q->where('source', '!=', 'ra'));
+        // Video của kênh đã xoá chỉ xem ở trang "Kênh đã xoá", không lẫn vào kho.
+        $base = fn () => AutoVideo::query()->notRieng()->whereNull('trashed_at')->when(! $showLegacy, fn ($q) => $q->where('source', '!=', 'ra'))
+            ->where(fn ($q) => $q->whereNull('social_account_id')->orWhereNotIn('social_account_id', DB::table('social_accounts')->whereNotNull('archived_at')->select('id')));
         $day = $request->query('day');
         $day = is_string($day) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) === 1 ? $day : '';
         $dayExpr = $this->dayExpression($tab);
@@ -151,6 +167,7 @@ final class KhoController extends Controller
             ->tap(fn ($q) => $this->applyTab($q, $tab))
             ->when($day !== '', fn ($q) => $q->whereRaw($dayExpr.' = ?', [$day]))
             ->when($product !== '', fn ($q) => $q->where('product_code', $product))
+            ->when($lyDo !== '', fn ($q) => $q->whereIn('id', collect($assessed())->filter(fn (array $a): bool => $a['code'] === $lyDo)->keys()->all()))
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('caption', 'ilike', $like)
                 ->orWhere('file_name', 'ilike', $like)))
@@ -189,14 +206,14 @@ final class KhoController extends Controller
                 'image' => $images()->forCode($p->code),
                 'count' => (int) ($productCounts()[$p->code] ?? 0),
             ])->values()->all(),
-            'filters' => ['tab' => $tab, 'product' => $product, 'legacy' => $showLegacy, 'sort' => $sort, 'q' => $search, 'day' => $day],
+            'filters' => ['tab' => $tab, 'product' => $product, 'legacy' => $showLegacy, 'sort' => $sort, 'q' => $search, 'day' => $day, 'ly_do' => $lyDo],
             // Các ngày để chọn trong bộ lọc ngày (mặc định "Tất cả ngày" = không lọc).
             'days' => fn (): array => $base()->tap(fn ($q) => $this->applyTab($q, $tab))
                 ->selectRaw($dayExpr.' as d')->whereRaw($dayExpr.' is not null')->groupByRaw($dayExpr)->orderByRaw($dayExpr.' desc')->limit(120)->pluck('d')
                 ->map(fn ($d): string => (string) $d)->values()->all(),
             'counts' => $counts,
             'legacy_count' => fn (): int => AutoVideo::query()->where('source', 'ra')->count(),
-            'blockers' => fn (): array => $readiness->summarize($assessed(), $waiting()),
+            'blockers' => fn (): array => $this->blockers($readiness->summarize($assessed(), $waiting()), $assessed(), $waiting(), $products()),
             'videos' => function () use ($videos, $products, $assessed, $images, $readiness): array {
                 $page = $videos();
                 $where = ScheduleState::forVideos($page->getCollection());
@@ -322,6 +339,80 @@ final class KhoController extends Controller
         }
 
         return response()->json(['ok' => true, 'retried' => $done, 'refused' => $refused]);
+    }
+
+    /**
+     * Thêm vào mỗi dòng "chờ vì chưa đủ điều kiện": đường dẫn lọc đúng nhóm video đó và mã sản phẩm (nếu nhóm theo sản phẩm).
+     * Dùng `filter_href` / `product_code` do Readiness cấp nếu có, không thì tự suy từ các video đang chờ.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @param  array<int, array<string, mixed>>  $assessed
+     * @param  Collection<int, AutoVideo>  $waiting
+     * @param  Collection<string, AutoProduct>  $products
+     * @return list<array<string, mixed>>
+     */
+    private function blockers(array $items, array $assessed, $waiting, $products): array
+    {
+        return array_map(function (array $b) use ($assessed, $waiting, $products): array {
+            $code = (string) $b['code'];
+            $candidates = $waiting->filter(fn (AutoVideo $v): bool => ($assessed[$v->id]['code'] ?? null) === $code)->pluck('product_code')->filter()->unique()->values();
+            $product = $b['product_code'] ?? null;
+
+            if ($product === null && in_array($code, self::LY_DO_PRODUCT, true)) {
+                $product = $candidates->count() === 1
+                    ? $candidates->first()
+                    : $candidates->first(fn ($c): bool => str_contains((string) $b['message'], ' '.($products[$c]?->short_name ?? $c).' '));
+            }
+
+            $query = ['tab' => 'cho', 'ly_do' => $code] + (is_string($product) && $product !== '' ? ['product' => $product] : []);
+            $count = $waiting->filter(fn (AutoVideo $v): bool => ($assessed[$v->id]['code'] ?? null) === $code
+                && (! is_string($product) || $product === '' || $v->product_code === $product))->count();
+
+            return $b + [
+                'product_code' => $product,
+                'filter_href' => $b['filter_href'] ?? '/auto/kho?'.http_build_query($query),
+                'filter_count' => $count,
+            ];
+        }, $items);
+    }
+
+    /**
+     * Chủ app tự nhập caption + hashtag cho video `new` đang thiếu caption. Lưu với caption_source = owner:
+     * hub (đọc lại chữ / nạp lại từ API) không bao giờ ghi đè. Có caption rồi thì bộ xếp lịch tự lấy video này (Readiness chỉ kiểm filled(caption)).
+     */
+    public function saveCaption(Request $request, AutoVideo $video): JsonResponse
+    {
+        $this->authorizeOwner($request);
+
+        abort_if($video->isRieng() || $video->trashed_at !== null || $video->status !== AutoVideo::NEW, SymfonyResponse::HTTP_CONFLICT, 'Chỉ nhập caption cho video đang chờ đăng.');
+        abort_if(filled($video->caption) && $video->caption_source !== 'owner', SymfonyResponse::HTTP_CONFLICT, 'Video này đã có caption từ hub.');
+
+        $in = $request->validate([
+            'caption' => ['required', 'string', 'max:'.HubText::MAX_CHARS],
+            'hashtags' => ['nullable', 'array', 'max:60'],
+            'hashtags.*' => ['string', 'max:100'],
+        ]);
+
+        $caption = trim(str_replace("\r\n", "\n", $in['caption']));
+        $tags = PostEdits::cleanTags((array) ($in['hashtags'] ?? []));
+
+        if ($caption === '') {
+            return response()->json(['message' => 'Caption không được để trống.', 'errors' => ['caption' => ['Caption không được để trống.']]], 422);
+        }
+
+        if (mb_strlen(HubText::compose($caption, $tags)) > HubText::MAX_CHARS) {
+            return response()->json(['message' => 'Caption và hashtag dài quá '.HubText::MAX_CHARS.' ký tự (giới hạn TikTok).', 'errors' => ['caption' => ['Caption và hashtag dài quá '.HubText::MAX_CHARS.' ký tự (giới hạn TikTok).']]], 422);
+        }
+
+        $reason = mb_strtolower((string) $video->skip_reason);
+        $video->forceFill([
+            'caption' => $caption,
+            'hashtags' => $tags,
+            'caption_source' => 'owner',
+            'skip_reason' => str_contains($reason, 'caption') ? null : $video->skip_reason,
+        ])->save();
+
+        return response()->json(['ok' => true, 'caption' => $video->caption, 'hashtags' => $tags]);
     }
 
     /** Phát video cho khung xem trước. Chỉ phục vụ file nằm dưới thư mục hub, tra bằng id trong DB. */
@@ -610,6 +701,7 @@ final class KhoController extends Controller
             'source' => $v->source,
             'held' => PostEdits::isHeld($v),
             'caption' => $v->caption,
+            'caption_owner' => $v->caption_source === 'owner',
             'hashtags' => array_values(array_filter((array) $v->hashtags, 'is_string')),
             'cart_name' => filled($cartName) ? (string) $cartName : null,
             'channel' => $channel,
