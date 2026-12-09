@@ -1409,3 +1409,18 @@ test('mix on: a batch of 3 + 3 videos of two products gets times that alternate 
         // Cùng lựa chọn thì bước đề xuất và bước đăng cho cùng giờ.
         ->and(collect($again['rows'])->pluck('at', 'id')->all())->toBe(collect($mixed['rows'])->pluck('at', 'id')->all());
 });
+
+it('đếm trạng thái theo đúng thư mục đang xem', function () {
+    ($this->rieng)('a.mp4');
+    ($this->rieng)('sub/b.mp4', null, ['status' => 'scheduled']);
+    ($this->rieng)('c.mp4', null, ['status' => 'scheduled', 'meta' => ['folder_id' => 2, 'rel_path' => 'c.mp4']]);
+    ($this->rieng)('d.mp4', null, ['meta' => ['folder_id' => 2, 'rel_path' => 'd.mp4']]);
+    ($this->rieng)('e.mp4', null, ['meta' => ['folder_id' => 2, 'rel_path' => 'e.mp4']]);
+
+    $this->actingAs(ownerUser())->get('/auto/kho/rieng')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('counts.all', 5)->where('counts.chua', 3)->where('counts.hen', 2)->etc());
+    $this->actingAs(ownerUser())->get('/auto/kho/rieng?folder=1')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('counts.all', 2)->where('counts.chua', 1)->where('counts.hen', 1)->etc());
+    $this->actingAs(ownerUser())->get('/auto/kho/rieng?folder=2&status=chua')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('counts.all', 3)->where('counts.chua', 2)->where('counts.hen', 1)->etc());
+});
