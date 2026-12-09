@@ -6,6 +6,7 @@ namespace App\Fork\AutoPost\Rieng\Ai;
 
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Rieng\RiengBatch;
+use App\Fork\AutoPost\Rieng\RiengInfo;
 use App\Models\SocialAccount;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
@@ -126,6 +127,11 @@ class RiengAutoPoster
 
         if (filled($meta['auto_error_at'] ?? null) && CarbonImmutable::parse($meta['auto_error_at'])->addHours(self::ERROR_PAUSE_HOURS)->greaterThan($now)) {
             return 'Lần đăng trước lỗi: '.($meta['auto_error'] ?? '');
+        }
+
+        // Trùng với video ĐÃ gửi TikTok (hẹn giờ/đã đăng): không tự đăng lại dù cài đặt trùng là "cứ đăng", trừ khi anh bấm "Vẫn đăng".
+        if (! ($meta['dup_ok'] ?? false) && (is_numeric($meta['duplicate_of'] ?? null) || is_array($meta['sent_print'] ?? null)) && ($sent = (new RiengInfo)->sentDuplicate($v)) !== null) {
+            return $sent['text'].', chờ anh bấm "Vẫn đăng"';
         }
 
         if (is_numeric($meta['duplicate_of'] ?? null) && $settings['duplicates'] === 'ask' && ! ($meta['dup_ok'] ?? false)) {

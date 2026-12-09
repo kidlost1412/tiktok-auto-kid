@@ -240,7 +240,8 @@ test('a duplicate is still taken in, flagged with its original, and the unique h
     // Đã đăng thì ghi "đã đăng" kèm liên kết.
     $hub->forceFill(['status' => 'posted', 'posted_at' => now()->subHour(), 'stats' => ['link' => 'https://www.tiktok.com/@a/video/1']])->save();
     $info = (new RiengInfo)->duplicates([$hubCopy->refresh()]);
-    expect($info[$hubCopy->id]['text'])->toBe('Trùng video #'.$hub->id.' · Kho Xưởng Video · đã đăng')
+    expect($info[$hubCopy->id]['text'])->toStartWith('Đã đăng trên TikTok · ')
+        ->and($info[$hubCopy->id]['sent'])->toBeTrue()
         ->and($info[$hubCopy->id]['link'])->toBe('https://www.tiktok.com/@a/video/1');
 });
 

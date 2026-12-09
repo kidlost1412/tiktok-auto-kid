@@ -558,7 +558,10 @@ const initial = (name: string) =>
 
                 <!-- Video trùng -->
                 <section
-                    v-if="video.duplicate && settings?.duplicates === 'ask'"
+                    v-if="
+                        video.duplicate &&
+                        (settings?.duplicates === 'ask' || video.duplicate.sent)
+                    "
                     class="flex items-center justify-between gap-3 rounded-lg border border-l-4 border-l-warning bg-card p-3 text-foreground"
                 >
                     <span class="text-sm font-medium"

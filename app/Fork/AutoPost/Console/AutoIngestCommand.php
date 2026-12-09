@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Fork\AutoPost\Console;
 
 use App\Fork\AutoPost\Hub\HubApi;
+use App\Fork\AutoPost\SentArchive;
 use App\Fork\AutoPost\Hub\HubReporter;
 use App\Fork\AutoPost\Rieng\RiengScanner;
 use App\Fork\AutoPost\Shop\HubCartAttach;
@@ -47,6 +48,15 @@ final class AutoIngestCommand extends Command
             $this->line("Kho riêng: mới {$r['new']}, chờ ghi xong {$r['waiting']}, trùng {$r['duplicate']}, mất file {$r['gone']}.");
         } catch (Throwable $e) {
             Log::warning('Kho riêng: quét lỗi.', ['error' => $e->getMessage()]);
+        }
+
+        // Video hub đã hẹn giờ xong trên TikTok mà chưa dời vào da-dang (máy tắt lúc Chrome báo xong...): dời bù.
+        try {
+            if (! HubApi::enabled() && ($moved = app(SentArchive::class)->sweep(['kho'])) > 0) {
+                $this->line("Da-dang: dời bù {$moved} video đã hẹn trên TikTok.");
+            }
+        } catch (Throwable $e) {
+            Log::warning('Da-dang: dời bù lỗi.', ['error' => $e->getMessage()]);
         }
 
         $result = $library->ingest();

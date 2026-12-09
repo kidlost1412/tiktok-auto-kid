@@ -85,10 +85,14 @@ export type RiengPageProps = {
 
 export interface Duplicate {
     id: number;
-    where: 'hub' | 'rieng' | 'gone';
+    where: 'hub' | 'rieng' | 'gone' | 'print';
     state: string;
     text: string;
     link: string | null;
+    /** Video gốc đã nằm trên TikTok (hẹn giờ hoặc đã đăng): thẻ hiện "Đã đăng trên @kênh · giờ" và không tự đăng lại. */
+    sent?: boolean;
+    channel?: string | null;
+    at?: string | null;
 }
 
 export interface RiengProduct {

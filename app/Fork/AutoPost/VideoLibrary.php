@@ -853,7 +853,7 @@ final class VideoLibrary
 
         // Chế độ API: hub tự dọn file của nó (30 ngày), TikTok Auto Kid không chuyển hay xoá file nào.
         // Kho chuẩn mới: da-dang/<ngày> + .ket-qua.json + lưu giữ theo cài đặt. Kiểu cũ: ra/_da-dang/.
-        // Video riêng của chủ app: file nằm trong thư mục của chủ, KHÔNG bao giờ chuyển hay xoá.
+        // Video riêng của chủ app: xử lý riêng bên dưới (SentArchive chỉ dời, không xoá).
         if (! HubApi::enabled() && ! $v->isRieng()) {
             if ($v->source === 'kho') {
                 $this->kho->archive($v);
@@ -863,6 +863,12 @@ final class VideoLibrary
         }
 
         $v->save();
+
+        // Video riêng của chủ app: chỉ DỜI vào "Đã đăng" (không bao giờ xoá); chưa dời được thì lượt quét sau thử lại.
+        if ($v->isRieng()) {
+            app(SentArchive::class)->archive($v);
+        }
+
         app(HubReporter::class)->posted($v);
     }
 

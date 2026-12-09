@@ -138,7 +138,11 @@ final class KhoStore
         return $result;
     }
 
-    /** Dời video đã đăng vào da-dang/<ngày đăng>/, ghi .ket-qua.json, rồi xoá mp4/json nếu cài đặt là xoa_ngay. */
+    /**
+     * Dời video đã gửi lên TikTok vào da-dang/<ngày>/ (ngày đăng; chưa có thì ngày hẹn giờ), ghi .ket-qua.json,
+     * rồi xoá mp4/json nếu cài đặt là xoa_ngay. Gọi ngay khi TikTok nhận lịch hẹn và gọi lại khi bài lên thật:
+     * file đã nằm trong da-dang thì không dời lần nữa, chỉ cập nhật .ket-qua.json.
+     */
     public function archive(AutoVideo $v): void
     {
         // Video riêng của chủ app: không bao giờ dời/xoá file.
@@ -146,8 +150,9 @@ final class KhoStore
             return;
         }
 
-        $postedAt = CarbonImmutable::instance($v->posted_at ?? now())->setTimezone('Asia/Ho_Chi_Minh');
-        $dir = $this->donePath().'/'.$postedAt->format('Y-m-d');
+        $postedAt = CarbonImmutable::instance($v->posted_at ?? $v->scheduled_for ?? now())->setTimezone('Asia/Ho_Chi_Minh');
+        $inDone = str_starts_with(Paths::slash((string) $v->path), $this->donePath().'/');
+        $dir = $inDone ? dirname((string) $v->path) : $this->donePath().'/'.$postedAt->format('Y-m-d');
 
         if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
             Log::warning('AutoPost: không tạo được thư mục da-dang', ['dir' => $dir]);
@@ -157,7 +162,7 @@ final class KhoStore
 
         $name = basename($v->path);
 
-        if (dirname($v->path) !== $dir) {
+        if (! $inDone && dirname($v->path) !== $dir) {
             if (! is_file($v->path)) {
                 Log::warning('AutoPost: không thấy file để chuyển sang da-dang', ['path' => $v->path]);
             } else {
@@ -193,6 +198,7 @@ final class KhoStore
             'tiktok_video_id' => $v->tiktok_video_id,
             'tiktok_link' => $stats['link'] ?? null,
             'dang_luc' => $postedAt->toIso8601String(),
+            'trang_thai' => $v->status === AutoVideo::POSTED && ! $v->posted_at?->isFuture() ? 'da_dang' : 'da_hen',
             'goc' => $v->goc,
             'ngay_lam' => $v->batch_date?->format('Y-m-d'),
         ];

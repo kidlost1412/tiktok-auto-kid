@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Fork\Chrome;
 
+use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Persona\CoverStore;
+use App\Fork\AutoPost\SentArchive;
 use App\Fork\AutoPost\Shop\CartRules;
 use App\Fork\AutoPost\Shop\ShopSync;
 use App\Fork\Chrome\Models\ChromeAccount;
@@ -926,6 +928,7 @@ final class ChromeJobs
             }
 
             if ($new === 'posted' && $job->mode === 'scheduled') {
+                $this->archiveSent($job->post_id);
                 $this->dispatchNext((string) $job->social_account_id);
             }
 
@@ -947,6 +950,20 @@ final class ChromeJobs
     {
         try {
             app(ShopSync::class)->requestIfStale($accountId, ShopSync::STALE_HOURS);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** Job hẹn giờ vừa xong (TikTok đã nhận video): dời file video của bài vào thư mục "Đã đăng". Lỗi ở đây không được làm hỏng việc lưu kết quả. */
+    private function archiveSent(mixed $postId): void
+    {
+        if ($postId === null) {
+            return;
+        }
+
+        try {
+            AutoVideo::query()->where('post_id', $postId)->get()->each(fn (AutoVideo $v) => app(SentArchive::class)->archive($v));
         } catch (\Throwable $e) {
             report($e);
         }
