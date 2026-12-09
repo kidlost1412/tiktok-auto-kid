@@ -80,7 +80,9 @@ final class PlanPreview
             $out['note'] = 'Chưa có sản phẩm nào được chọn giỏ hàng hợp lệ nên chưa xếp được video.';
         }
 
-        $pool = $cart['allowed'] === [] ? collect() : $this->candidates($cart['allowed'], $taken);
+        // Kênh "Chỉ Kho riêng" không bao giờ lấy video Xưởng (giống Planner): giờ trống dành cho video riêng tự đăng theo khung.
+        $hubOk = $auto->usesHub() && $cart['allowed'] !== [];
+        $pool = $hubOk ? $this->candidates($cart['allowed'], $taken) : collect();
         $recent = $this->recentOf($id);
         $today = $this->doneToday($id, $tz);
         $links = $this->linksOf($id);
@@ -90,7 +92,12 @@ final class PlanPreview
             $video = $this->pick($pool, $recent, $today);
 
             if ($video === null) {
-                $out['slots'][] = ['at' => $slot->toIso8601String(), 'video' => null, 'reason' => $cart['allowed'] === [] ? 'chưa chọn giỏ hàng' : 'hết video có giỏ'];
+                $reason = match (true) {
+                    ! $auto->usesHub() => 'dành cho video Kho riêng',
+                    $cart['allowed'] === [] => 'chưa chọn giỏ hàng',
+                    default => 'hết video có giỏ',
+                };
+                $out['slots'][] = ['at' => $slot->toIso8601String(), 'video' => null, 'reason' => $reason];
 
                 continue;
             }
