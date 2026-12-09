@@ -42,6 +42,7 @@ final class Trash
 
                 return [
                     'id' => $v->id,
+                    'path' => $v->path,
                     'file_name' => $v->file_name,
                     'source' => $v->source,
                     'product_label' => $v->product_code ? CartRules::label($hub[$v->product_code] ?? null, (string) $v->product_code, $v->quy_cach) : null,

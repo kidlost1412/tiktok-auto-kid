@@ -20,6 +20,7 @@ export type KpiKey =
 
 export interface StatVideo {
     id: number;
+    path?: string | null;
     file_name: string;
     /** hub | kho | ra (Xưởng Video, AI) hoặc rieng (Kho riêng). */
     source?: string | null;

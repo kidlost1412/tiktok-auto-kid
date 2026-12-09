@@ -583,6 +583,7 @@ final class AutoController extends Controller
 
                 return [
                     'id' => $v->id,
+                    'path' => $v->path,
                     'state' => $state,
                     'at' => $at?->toIso8601String(),
                     'day' => $at?->setTimezone($tz)->format('Y-m-d'),
@@ -709,6 +710,7 @@ final class AutoController extends Controller
             ->get()
             ->map(fn (AutoVideo $v): array => [
                 'id' => $v->id,
+                'path' => $v->path,
                 'file_name' => $v->file_name,
                 'source' => $v->source,
                 'product_code' => $v->product_code,
@@ -735,6 +737,7 @@ final class AutoController extends Controller
             ->get()
             ->map(fn (AutoVideo $v): array => [
                 'id' => $v->id,
+                'path' => $v->path,
                 'file_name' => $v->file_name,
                 'source' => $v->source,
                 'product_code' => $v->product_code,
@@ -771,6 +774,7 @@ final class AutoController extends Controller
 
                 return [
                     'id' => $v->id,
+                    'path' => $v->path,
                     'source' => $v->source,
                     'product_code' => $v->product_code,
                     'product_image' => $images->forSlot((string) $v->social_account_id, $v->product_code, $v->quy_cach),

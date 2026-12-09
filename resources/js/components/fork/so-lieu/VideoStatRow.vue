@@ -11,6 +11,7 @@ import {
 import { computed } from 'vue';
 
 import CoverThumb from '@/components/fork/shared/CoverThumb.vue';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import SourceBadge from '@/components/fork/shared/SourceBadge.vue';
 import { fmtCompact, fmtNum } from '@/components/fork/shared/status';
 import type { StatVideo } from '@/components/fork/so-lieu/types';
@@ -80,6 +81,12 @@ const rate = computed(() =>
                     >{{ video.quy_cach }}</span
                 >
                 <SourceBadge :source="video.source" />
+                <OpenFolderButton
+                    :id="video.id"
+                    :path="video.path"
+                    icon
+                    class="size-6 bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
+                />
             </div>
             <div class="truncate text-[0.75rem] text-muted-foreground">
                 {{ dayjs(video.posted_at).format('HH:mm DD/MM')

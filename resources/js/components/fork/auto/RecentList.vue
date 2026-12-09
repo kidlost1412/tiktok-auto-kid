@@ -10,6 +10,7 @@ import type { FailedRow, RecentRow } from '@/components/fork/auto/types';
 import CoverThumb from '@/components/fork/shared/CoverThumb.vue';
 import SourceBadge from '@/components/fork/shared/SourceBadge.vue';
 import { cardCls, fmtCompact } from '@/components/fork/shared/status';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import { openVideo } from '@/components/fork/viewer';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -183,10 +184,14 @@ const when = (iso: string | null) => {
             v-else
             class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1.5"
         >
-            <li v-for="r in recent.slice(0, limit)" :key="r.id">
+            <li
+                v-for="r in recent.slice(0, limit)"
+                :key="r.id"
+                class="flex items-center rounded-lg transition-colors hover:bg-accent/50"
+            >
                 <button
                     type="button"
-                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring"
+                    class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
                     :data-testid="`fork-auto-recent-${r.id}`"
                     @click="open(r.id)"
                 >
@@ -226,6 +231,12 @@ const when = (iso: string | null) => {
                         {{ r.views === null ? '—' : fmtCompact(r.views) }}
                     </span>
                 </button>
+                <OpenFolderButton
+                    :id="r.id"
+                    :path="r.path"
+                    icon
+                    class="mr-2 bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
+                />
             </li>
         </ul>
         <div
