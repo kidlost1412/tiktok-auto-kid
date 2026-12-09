@@ -9,6 +9,7 @@ import { toast } from 'vue-sonner';
 import ConfirmRetryDialog from '@/components/fork/auto/ConfirmRetryDialog.vue';
 import type { FailedPostRow } from '@/components/fork/auto/types';
 import CoverThumb from '@/components/fork/shared/CoverThumb.vue';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import { openVideo } from '@/components/fork/viewer';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -191,6 +192,12 @@ const when = (iso: string | null) => {
                         </p>
                     </div>
                 </button>
+                <OpenFolderButton
+                    :id="r.id"
+                    :path="r.path"
+                    icon
+                    class="bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
+                />
                 <Button
                     v-if="r.can_retry"
                     size="sm"

@@ -107,7 +107,7 @@ final class StatsController extends Controller
 
             // Chỉ lấy các cột trang này dùng (bảng video rất rộng).
             $base = fn () => AutoVideo::query()
-                ->select(['id', 'file_name', 'source', 'posted_at', 'social_account_id', 'product_code', 'quy_cach', 'product_name', 'goc', 'giong', 'nhac', 'meta', 'duration', 'caption', 'post_id', 'tiktok_video_id', 'stats'])
+                ->select(['id', 'path', 'file_name', 'source', 'posted_at', 'social_account_id', 'product_code', 'quy_cach', 'product_name', 'goc', 'giong', 'nhac', 'meta', 'duration', 'caption', 'post_id', 'tiktok_video_id', 'stats'])
                 ->with('socialAccount:id,username,display_name,timezone')
                 ->where('status', AutoVideo::POSTED)
                 ->whereNotNull('posted_at')
@@ -362,6 +362,7 @@ final class StatsController extends Controller
 
         return [
             'id' => $v->id,
+            'path' => $v->path,
             'file_name' => $v->file_name,
             'source' => $v->source,
             'posted_at' => $v->posted_at->toIso8601String(),

@@ -17,6 +17,7 @@ import {
     type KhoVideo,
     videoUrl,
 } from '@/components/fork/kho/kho';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import ProductThumb from '@/components/fork/shared/ProductThumb.vue';
 import { toneClasses } from '@/components/fork/shared/status';
 import StatusChip from '@/components/fork/shared/StatusChip.vue';
@@ -175,6 +176,13 @@ const retry = () => {
             <StatusChip
                 :status="video.status"
                 class="absolute top-2 left-2 bg-background/90 shadow-sm"
+            />
+
+            <OpenFolderButton
+                :id="video.id"
+                :path="video.path"
+                icon
+                class="absolute bottom-2 left-2"
             />
 
             <span

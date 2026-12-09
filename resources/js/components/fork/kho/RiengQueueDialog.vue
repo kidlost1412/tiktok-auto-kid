@@ -5,6 +5,7 @@ import { ref } from 'vue';
 
 import { fmtDuration } from '@/components/fork/kho/kho';
 import type { QueueItem } from '@/components/fork/kho/rieng';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -58,6 +59,7 @@ const failed = ref<Record<number, boolean>>({});
                             </span>
                         </span>
                     </button>
+                    <OpenFolderButton :id="q.id" icon class="bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground" />
                     <Button size="icon" variant="ghost" class="size-8 shrink-0" :aria-label="`Bỏ ${q.file_name} khỏi giỏ`" title="Bỏ khỏi giỏ" @click="emit('remove', q.id)">
                         <IconX class="size-4" />
                     </Button>

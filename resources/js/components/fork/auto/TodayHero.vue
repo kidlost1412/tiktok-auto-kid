@@ -23,6 +23,7 @@ import {
     lichStatus,
 } from '@/components/fork/shared/status';
 import StatusChip from '@/components/fork/shared/StatusChip.vue';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import { openVideo } from '@/components/fork/viewer';
 import dayjs from '@/dayjs';
 import { cn } from '@/lib/utils';
@@ -422,6 +423,13 @@ const label = 'text-xs font-medium text-muted-foreground';
                         {{ next.caption }}
                     </div>
                 </div>
+                <OpenFolderButton
+                    v-if="next.id ?? next.video_id"
+                    :id="(next.id ?? next.video_id)!"
+                    :path="next.path"
+                    icon
+                    class="self-start border bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
+                />
             </template>
             <div v-else class="min-w-0">
                 <div :class="label">Bài kế tiếp</div>

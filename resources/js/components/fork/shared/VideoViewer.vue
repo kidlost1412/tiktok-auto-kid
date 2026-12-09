@@ -46,6 +46,7 @@ import {
 } from '@/components/fork/viewer';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -443,6 +444,17 @@ const statLine = computed(() => {
                             </p>
                         </div>
                         <StatusChip :status="video.status" class="mt-0.5" />
+                    </div>
+
+                    <!-- Mở thư mục chứa file (File Explorer) -->
+                    <div class="flex min-w-0 items-center gap-2">
+                        <OpenFolderButton :id="video.id" :path="video.path" />
+                        <span
+                            v-if="video.path"
+                            class="min-w-0 truncate text-xs text-muted-foreground"
+                            :title="video.path"
+                            >{{ video.path }}</span
+                        >
                     </div>
 
                     <!-- Việc chính của video riêng -->

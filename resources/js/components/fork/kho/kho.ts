@@ -12,6 +12,8 @@ export interface Readiness {
 
 export interface KhoVideo {
     id: number;
+    /** Đường dẫn file trên máy (cho nút "Mở thư mục"). */
+    path?: string | null;
     file_name: string;
     product: string | null;
     product_code: string | null;

@@ -92,6 +92,7 @@ final class FailedPosts
             $rows[] = [
                 ...$row,
                 'id' => $v->id,
+                'path' => $v->path,
                 'username' => $accounts->firstWhere('id', $v->social_account_id)?->username,
                 'product_code' => $v->product_code,
                 'product_label' => CartRules::label($hub[$v->product_code] ?? null, (string) $v->product_code, $v->quy_cach),
