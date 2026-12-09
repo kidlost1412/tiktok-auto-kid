@@ -364,6 +364,7 @@ const onClick = (e: MouseEvent) => {
             <div
                 v-if="video.duplicate"
                 class="mt-1 flex items-start gap-1.5 rounded-md border border-l-2 border-l-warning bg-secondary px-2 py-1.5 text-xs leading-snug text-foreground"
+                :class="video.duplicate.sent ? 'font-medium' : ''"
                 :data-testid="`fork-rieng-dup-${video.id}`"
             >
                 <IconAlertTriangle class="mt-px size-3.5 shrink-0" />

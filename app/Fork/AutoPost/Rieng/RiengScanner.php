@@ -7,6 +7,7 @@ namespace App\Fork\AutoPost\Rieng;
 use App\Fork\AutoPost\KhoStore;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Paths;
+use App\Fork\AutoPost\SentArchive;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
@@ -21,7 +22,7 @@ use Throwable;
  * Quét các thư mục "Kho riêng": mỗi video (mp4, mov, m4v, webm; đệ quy, bỏ thư mục bắt đầu bằng `_`) thành một AutoVideo nguồn `rieng`,
  * trạng thái `new`, chưa có sản phẩm/caption. File mới được nhận NGAY khi ghi xong (RiengReady: kích thước đứng yên giữa hai lần đo
  * trong cùng lượt quét và đọc được thời lượng). Video trùng nội dung với video đã có vẫn được nhận, kèm cờ `meta.duplicate_of`.
- * App chỉ ĐỌC: không dời, không xoá, không sửa file.
+ * Việc dời video đã gửi TikTok vào `Đã đăng/` do SentArchive làm (chỉ dời, không bao giờ xoá); quét bỏ qua hẳn thư mục đó.
  */
 final class RiengScanner
 {
@@ -68,6 +69,13 @@ final class RiengScanner
             }
 
             $out['gone'] = $this->markGone();
+
+            // Video đã gửi TikTok mà lần trước chưa dời được vào "Đã đăng" (file đang mở...): thử lại.
+            try {
+                app(SentArchive::class)->sweep([AutoVideo::SOURCE_RIENG]);
+            } catch (Throwable $e) {
+                report($e);
+            }
         } finally {
             $lock->release();
         }
@@ -227,6 +235,8 @@ final class RiengScanner
                     'file_mtime' => $when->toIso8601String(),
                     'kich_thuoc' => $size,
                     ...($original !== null ? ['duplicate_of' => (int) $original->id] : []),
+                    // Video gốc không còn trong DB nhưng dấu vân tay (json) còn: vẫn nhận ra "đã đăng rồi".
+                    ...($original === null && ($print = SentArchive::lookup($hash)) !== null ? ['sent_print' => $print] : []),
                 ],
             ]);
         } catch (UniqueConstraintViolationException) {
@@ -290,19 +300,26 @@ final class RiengScanner
     }
 
     /**
-     * Video (mp4, mov, m4v, webm) dưới $root (đệ quy), bỏ thư mục bắt đầu bằng `_` và file tạm của trình tải; đường dẫn dùng '/'.
+     * Video (mp4, mov, m4v, webm) dưới $root (đệ quy), bỏ thư mục bắt đầu bằng `_`, thư mục `Đã đăng` ngay dưới gốc và file tạm của trình tải; đường dẫn dùng '/'.
      *
      * @return list<string>
      */
     public function videoFiles(string $root, int &$skipped = 0): array
     {
         $files = [];
+        $top = rtrim(Paths::slash($root), '/');
 
         try {
             $dirs = new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS);
             $it = new RecursiveIteratorIterator(
-                new RecursiveCallbackFilterIterator($dirs, function (SplFileInfo $f): bool {
-                    return ! ($f->isDir() && str_starts_with($f->getFilename(), '_'));
+                new RecursiveCallbackFilterIterator($dirs, function (SplFileInfo $f) use ($top): bool {
+                    if (! $f->isDir()) {
+                        return true;
+                    }
+
+                    // `Đã đăng/` ngay dưới thư mục gốc là nơi app cất video đã gửi TikTok: không nhận, không đếm.
+                    return ! str_starts_with($f->getFilename(), '_')
+                        && ! (SentArchive::isDirName($f->getFilename()) && Paths::slash($f->getPath()) === $top);
                 }),
                 RecursiveIteratorIterator::LEAVES_ONLY,
                 RecursiveIteratorIterator::CATCH_GET_CHILD,

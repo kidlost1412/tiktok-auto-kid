@@ -56,6 +56,9 @@ final class RiengController extends Controller
 
     private const int PER_PAGE = 24;
 
+    /** Đường dẫn con của video bỏ tiền tố `Đã đăng/` (video đã gửi TikTok được dời vào đó), dùng cho chip thư mục con và bộ lọc. */
+    private const string REL = "regexp_replace(meta->>'rel_path', '^Đã đăng/', '', 'i')";
+
     /** Quét nhanh: tối đa một lượt quét thật mỗi ngần này giây. */
     private const int QUICK_SECONDS = 8;
 
@@ -130,7 +133,9 @@ final class RiengController extends Controller
                     return [];
                 }
 
-                $dir = "case when meta->>'rel_path' like '%/%' then regexp_replace(meta->>'rel_path', '/[^/]*$', '') else '' end";
+                // Video đã dời vào "Đã đăng/" vẫn tính theo thư mục con cũ: không có chip "Đã đăng".
+                $rel = self::REL;
+                $dir = "case when {$rel} like '%/%' then regexp_replace({$rel}, '/[^/]*$', '') else '' end";
 
                 return $base()->where('meta->folder_id', (string) $folderId)
                     ->selectRaw("{$dir} as dir, count(*) as total")->groupByRaw($dir)->orderByRaw($dir)->get()
@@ -204,8 +209,8 @@ final class RiengController extends Controller
         return AutoVideo::query()->where('source', AutoVideo::SOURCE_RIENG)->whereNull('trashed_at')
             ->when($folderId > 0, fn ($q) => $q->where('meta->folder_id', (string) $folderId))
             // Thư mục con: ':' = chỉ video nằm ngay thư mục gốc; tên thư mục con = video trong nó (kể cả con của nó).
-            ->when($sub === ':', fn ($q) => $q->whereRaw("meta->>'rel_path' not like '%/%'"))
-            ->when($sub !== '' && $sub !== ':', fn ($q) => $q->whereRaw("meta->>'rel_path' like ?", [addcslashes($sub, '%_'.chr(92)).'/%']))
+            ->when($sub === ':', fn ($q) => $q->whereRaw(self::REL." not like '%/%'"))
+            ->when($sub !== '' && $sub !== ':', fn ($q) => $q->whereRaw(self::REL.' like ?', [addcslashes($sub, '%_'.chr(92)).'/%']))
             ->when($day !== '', fn ($q) => $q->whereDate('batch_date', $day))
             ->when($search !== '', fn ($q) => $q->where('file_name', 'ilike', '%'.addcslashes($search, '%_'.chr(92)).'%'))
             ->tap(fn ($q) => $this->applyStatus($q, $status));
