@@ -66,6 +66,7 @@ Route::middleware(['web', 'auth'])->prefix('auto')->name('fork.auto.')->group(fu
     Route::delete('accounts/{socialAccount}/links/{code}', [GioHangController::class, 'clearLink'])->name('accounts.links.clear');
     // "Lưu tất cả" (nhiều dòng một giao dịch) và "Sao chép giỏ sang kênh khác".
     Route::put('accounts/{socialAccount}/links', [GioHangController::class, 'saveLinks'])->middleware('throttle:30,1')->name('accounts.links.save-all');
+    Route::post('accounts/{socialAccount}/links/bo', [GioHangController::class, 'clearLinks'])->middleware('throttle:20,1')->name('accounts.links.clear-many');
     Route::post('accounts/{socialAccount}/links/copy', [GioHangController::class, 'copyLinks'])->middleware('throttle:20,1')->name('accounts.links.copy');
     Route::patch('accounts/{socialAccount}/shop-products/{productId}', [GioHangController::class, 'setHidden'])
         ->where('productId', '[0-9]{6,25}')->name('accounts.shop-products.hide');
