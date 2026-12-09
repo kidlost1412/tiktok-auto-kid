@@ -219,7 +219,7 @@ class RiengAutoPoster
 
     /**
      * Quy cách gắn giỏ trên kênh: video đã chọn thì phải nằm trong danh sách; chưa chọn mà kênh chỉ có một lựa chọn thì dùng nó.
-     * false = không xác định được (kênh có nhiều quy cách mà video chưa chọn, hoặc quy cách đã chọn không có giỏ).
+     * false = không xác định được (sản phẩm chưa có giỏ trên kênh, hoặc kênh có nhiều quy cách mà video chưa chọn quy cách nào của kênh này).
      *
      * @param  array<string, list<string|null>>  $allowed
      */
@@ -235,8 +235,10 @@ class RiengAutoPoster
             return filled($v->quy_cach) ? (string) $v->quy_cach : null;
         }
 
-        if (filled($v->quy_cach)) {
-            return in_array((string) $v->quy_cach, $options, true) ? (string) $v->quy_cach : false;
+        // Quy cách đã lưu nằm trong danh sách của kênh này thì dùng. Không nằm trong đó (lưu từ kênh khác / AI) thì bỏ qua,
+        // không chặn: xét như video chưa chọn quy cách (kênh chỉ có một lựa chọn thì dùng nó, nhiều thì bắt chọn).
+        if (filled($v->quy_cach) && in_array((string) $v->quy_cach, $options, true)) {
+            return (string) $v->quy_cach;
         }
 
         if (in_array(null, $options, true)) {

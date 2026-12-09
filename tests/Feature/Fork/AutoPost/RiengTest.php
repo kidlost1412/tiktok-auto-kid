@@ -1267,6 +1267,64 @@ test('a shared product that differs from what the AI found must be confirmed, ro
     expect($ok['done'])->toBe(2)->and($v->fresh()->product_code)->toBe('nano-dong');
 });
 
+test('a quy cach saved from another channel never blocks this channel: one option is used, several ask for a quy cach', function () {
+    $a = ($this->account)();
+    $b = ($this->account)();
+    $dam = AutoProduct::create(['code' => 'dam-ca', 'name' => 'Đạm cá', 'short_name' => 'Đạm cá', 'facts' => [], 'enabled' => true, 'quy_cach' => [['ma' => '1l', 'ten' => 'Chai 1L'], ['ma' => '5l', 'ten' => 'Can 5L']]]);
+    $link = function (SocialAccount $acc, ?string $qc) {
+        $pid = '17293847562'.random_int(10000000, 99999999);
+        ShopProduct::create(['social_account_id' => $acc->id, 'product_id' => $pid, 'source' => 'my_shop', 'title' => 'Đạm cá', 'stock_num' => 5, 'synced_at' => now()]);
+        ProductLink::create(['social_account_id' => $acc->id, 'auto_product_id' => 'dam-ca', 'quy_cach' => $qc, 'shop_product_id' => $pid, 'display_name' => 'Đạm cá']);
+    };
+    // Kênh A có 1L; kênh B chỉ có 5L (kênh C ở dưới có cả hai).
+    $link($a, '1l');
+    $link($b, '5l');
+    $c = ($this->account)();
+    $link($c, '1l');
+    $link($c, '5l');
+
+    // Video AI nhận ra Đạm cá, quy cách 1L (lưu từ kênh A).
+    $v = ($this->rieng)('dam.mp4', null, ['product_code' => 'dam-ca', 'quy_cach' => '1l', 'meta' => ['folder_id' => 1, 'ai' => ['state' => 'ok', 'product_code' => 'dam-ca']]]);
+    $poster = app(\App\Fork\AutoPost\Rieng\Ai\RiengAutoPoster::class);
+
+    expect($poster->quyCachFor($v, ['dam-ca' => ['1l']]))->toBe('1l')
+        ->and($poster->quyCachFor($v, ['dam-ca' => ['5l']]))->toBe('5l')
+        ->and($poster->quyCachFor($v, ['dam-ca' => ['1l', '5l']]))->toBe('1l')
+        ->and($poster->quyCachFor($v, ['dam-ca' => ['2l', '5l']]))->toBeFalse()
+        ->and($poster->quyCachFor($v, []))->toBeFalse();
+
+    // Kênh B: dùng 5L, không báo "chưa chọn giỏ hàng".
+    $vp = ($this->batch)()->videoProducts([$v->id], (string) $b->id);
+    expect($vp[$v->id])->toMatchArray(['code' => 'dam-ca', 'quy_cach' => '5l', 'cart' => true]);
+    $done = ($this->batch)()->commit(($this->input)($b, [$v], ['product_code' => RiengBatch::PER_VIDEO, 'caption' => '', 'hashtags' => '']), false, $this->now);
+    expect($done['done'])->toBe(1)->and($v->fresh()->quy_cach)->toBe('5l');
+
+    // Kênh có nhiều quy cách mà video chưa chọn quy cách nào của kênh: hỏi quy cách, không bảo "chọn sản phẩm khác".
+    $w = ($this->rieng)('dam2.mp4', null, ['product_code' => 'dam-ca', 'quy_cach' => '9l', 'meta' => ['folder_id' => 1]]);
+    $plan = ($this->batch)()->preview(($this->input)($c, [$w], ['product_code' => RiengBatch::PER_VIDEO]), $this->now);
+    expect($plan['rows'][0]['status'])->toBe('error')
+        ->and($plan['rows'][0]['messages'][0])->toContain('Hãy chọn quy cách')->not->toContain('chọn sản phẩm khác');
+});
+
+test('the same product on another channel never raises a product mismatch, whatever the quy cach or the cart', function () {
+    $a = ($this->account)();
+    $b = ($this->account)();
+    AutoProduct::create(['code' => 'dam-ca', 'name' => 'Đạm cá', 'short_name' => 'Đạm cá', 'facts' => [], 'enabled' => true, 'quy_cach' => [['ma' => '1l', 'ten' => 'Chai 1L'], ['ma' => '5l', 'ten' => 'Can 5L']]]);
+    foreach ([[$a, '1l'], [$b, '5l']] as [$acc, $qc]) {
+        $pid = '17293847563'.random_int(10000000, 99999999);
+        ShopProduct::create(['social_account_id' => $acc->id, 'product_id' => $pid, 'source' => 'my_shop', 'title' => 'Đạm cá', 'stock_num' => 5, 'synced_at' => now()]);
+        ProductLink::create(['social_account_id' => $acc->id, 'auto_product_id' => 'dam-ca', 'quy_cach' => $qc, 'shop_product_id' => $pid, 'display_name' => 'Đạm cá']);
+    }
+    $v = ($this->rieng)('dam.mp4', null, ['product_code' => 'dam-ca', 'quy_cach' => '1l', 'meta' => ['folder_id' => 1, 'ai' => ['state' => 'ok', 'product_code' => 'dam-ca']]]);
+
+    // Chủ app chọn đúng giỏ Đạm cá của kênh B (5L) làm sản phẩm chung: không cảnh báo, không lẫn quy cách.
+    $plan = ($this->batch)()->preview(($this->input)($b, [$v], ['product_code' => 'dam-ca', 'quy_cach' => '5l']), $this->now);
+    expect($plan['ok'])->toBeTrue()
+        ->and($plan['rows'][0]['status'])->toBe('ok')
+        ->and($plan['rows'][0])->not->toHaveKey('product_mismatch')
+        ->and($plan['rows'][0]['product'])->toMatchArray(['code' => 'dam-ca', 'quy_cach' => '5l']);
+});
+
 test('owner can swap the music of a scheduled private video: remixed from the original, old upload file removed', function () {
     $ffmpeg = app(RiengThumbs::class)->ffmpegPath();
 
