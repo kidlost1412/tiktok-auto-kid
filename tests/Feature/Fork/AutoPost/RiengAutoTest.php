@@ -20,6 +20,7 @@ use App\Fork\AutoPost\Rieng\RiengFolder;
 use App\Fork\AutoPost\Rieng\RiengReady;
 use App\Fork\AutoPost\Rieng\RiengThumbs;
 use App\Fork\AutoPost\Scheduling\Planner;
+use App\Fork\AutoPost\Scheduling\PlanPreview;
 use App\Fork\Chrome\Models\ChromeAccount;
 use App\Models\Account;
 use App\Models\Post;
@@ -131,6 +132,11 @@ test('a channel set to "only kho riêng" never takes hub videos, and "only Xư�
     $hub = AutoVideo::create(['hash' => 'h1', 'path' => $this->own.'/h.mp4', 'source' => 'hub', 'batch_date' => '2026-11-09', 'file_name' => 'NanoĐồng_x_MIXKIT_1.mp4', 'status' => 'new', 'product_code' => 'nano-dong', 'caption' => 'hub cap', 'hashtags' => []]);
     file_put_contents($this->own.'/h.mp4', 'h');
     RiengAutoSettings::update(['enabled' => true]);
+
+    // Lịch dự kiến cũng không lấy video Xưởng cho kênh chỉ Kho riêng.
+    $preview = app(PlanPreview::class)->forAccount(AutoAccount::query()->findOrFail($account->id), $this->now);
+    expect(collect($preview['slots'])->pluck('video')->filter()->all())->toBe([])
+        ->and($preview['slots'][0]['reason'] ?? null)->toBe('dành cho video Kho riêng');
 
     app(Planner::class)->planAll($this->now);
     expect($v->refresh()->status)->toBe('scheduled')->and($hub->refresh()->status)->toBe('new');

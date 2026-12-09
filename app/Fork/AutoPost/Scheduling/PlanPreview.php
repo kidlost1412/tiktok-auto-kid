@@ -84,10 +84,12 @@ final class PlanPreview
 
         $default = $this->gu->default();
         $guSet = $auto->guSet($default);
-        $pool = $cart['allowed'] === [] ? collect() : $this->candidates($cart['allowed'], $taken, $guSet, $default);
+        // Kênh "Chỉ Kho riêng" không bao giờ lấy video Xưởng (giống Planner): giờ trống dành cho video riêng tự đăng theo khung.
+        $hubOk = $auto->usesHub() && $cart['allowed'] !== [];
+        $pool = $hubOk ? $this->candidates($cart['allowed'], $taken, $guSet, $default) : collect();
 
         // Mọi video đủ điều kiện kể cả gu khác: còn video chưa ghép mà kênh không lấy được = thiếu đúng gu (không mượn gu khác).
-        $anyGu = $cart['allowed'] === [] ? collect() : $this->candidates($cart['allowed'], $taken);
+        $anyGu = $hubOk ? $this->candidates($cart['allowed'], $taken) : collect();
         $recent = $this->recentOf($id);
         $today = $this->doneToday($id, $tz);
         $links = $this->linksOf($id);
@@ -99,7 +101,13 @@ final class PlanPreview
             if ($video === null) {
                 $short = $anyGu->contains(fn (AutoVideo $v): bool => ! isset($taken[$v->id]));
                 $short && $out['gu_shortage'] = $guSet;
-                $out['slots'][] = ['at' => $slot->toIso8601String(), 'video' => null, 'reason' => $cart['allowed'] === [] ? 'chưa chọn giỏ hàng' : ($short ? 'thiếu video gu '.implode(', ', $guSet) : 'hết video có giỏ')];
+                $reason = match (true) {
+                    ! $auto->usesHub() => 'dành cho video Kho riêng',
+                    $cart['allowed'] === [] => 'chưa chọn giỏ hàng',
+                    $short => 'thiếu video gu '.implode(', ', $guSet),
+                    default => 'hết video có giỏ',
+                };
+                $out['slots'][] = ['at' => $slot->toIso8601String(), 'video' => null, 'reason' => $reason];
 
                 continue;
             }
