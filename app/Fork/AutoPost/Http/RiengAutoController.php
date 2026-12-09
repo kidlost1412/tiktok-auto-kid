@@ -46,7 +46,7 @@ final class RiengAutoController extends Controller
             'empty_caption_ok' => ['sometimes', 'boolean'],
             'approve_first' => ['sometimes', 'boolean'],
             'duplicates' => ['sometimes', 'in:ask,allow'],
-            'model' => ['sometimes', 'string', 'in:'.implode(',', array_keys(RiengAutoSettings::MODELS + self::accountModels($accounts)))],
+            'model' => ['sometimes', 'string', 'in:'.implode(',', RiengAutoSettings::LADDER)],
             'effort' => ['sometimes', 'string', 'in:'.implode(',', array_keys(RiengAutoSettings::EFFORTS))],
             'fast' => ['sometimes', 'boolean'],
             'folder_channels' => ['sometimes', 'array'],
@@ -342,21 +342,32 @@ final class RiengAutoController extends Controller
         return $out;
     }
 
-    /** Model app thật sự dùng khi model đã chọn không có ở tài khoản nào (null = dùng đúng model đã chọn). */
-    private function effectiveModel(ChatGptAccounts $accounts, array $known): ?string
+    /**
+     * Chỉ Luna và Terra (bản mới nhất tài khoản có), mức nghĩ tối đa High. Chưa biết danh sách thì dùng danh sách cố định.
+     *
+     * @param  array<string, array<string, mixed>>  $known
+     * @return array<string, array<string, mixed>>
+     */
+    private static function ladderModels(array $known): array
     {
-        $want = RiengAutoSettings::get()['model'];
+        $out = [];
 
-        if ($known === [] || isset($known[$want])) {
-            return null;
-        }
+        foreach (['luna', 'terra'] as $family) {
+            $id = RiengAnalyzer::family($known, $family);
 
-        foreach ($accounts->all() as $a) {
-            if ($a['ready'] && $accounts->knownModels($a['id']) !== null) {
-                return $accounts->modelFor($a['id'], $want)[0];
+            if ($id !== null) {
+                $out[$id] = $known[$id];
+                $out[$id]['efforts'] = array_values(array_intersect((array) $known[$id]['efforts'], array_keys(RiengAutoSettings::EFFORTS)));
             }
         }
 
+        return $out === [] ? RiengAutoSettings::MODELS : $out;
+    }
+
+    /** Model app thật sự dùng khi model đã chọn không có ở tài khoản nào (null = dùng đúng model đã chọn). */
+    private function effectiveModel(ChatGptAccounts $accounts, array $known): ?string
+    {
+        // Bậc thang cố định Luna → Terra: không còn "model đã chọn bị thay thế".
         return null;
     }
 
@@ -371,7 +382,7 @@ final class RiengAutoController extends Controller
 
         return [
             'settings' => RiengAutoSettings::get(),
-            'models' => ($known = self::accountModels($accounts)) === [] ? RiengAutoSettings::MODELS : $known,
+            'models' => self::ladderModels($known = self::accountModels($accounts)),
             // Model tài khoản dùng được đã biết: model đã chọn không có thì app dùng model mặc định của tài khoản.
             'models_from_accounts' => $known !== [],
             'model_effective' => $this->effectiveModel($accounts, $known),
