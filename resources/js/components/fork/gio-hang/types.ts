@@ -31,6 +31,14 @@ export interface Row {
     /** Sản phẩm ví dụ hub tạo sẵn cho người mới. */
     is_sample?: boolean;
     new_videos: number;
+    /** Bài đã xếp lịch / giữ chỗ chưa đăng xong. */
+    scheduled_videos?: number;
+    /** Sản phẩm đã bị xoá ở Xưởng (khác tắt tay). */
+    gone?: boolean;
+    /** Dòng giải thích của sản phẩm tắt/xoá, vd "Đã xoá trong Xưởng · còn 4 bài đã xếp lịch sẽ đăng nốt". */
+    off_note?: string | null;
+    /** Tên các sản phẩm khác có tên gần giống (gợi ý "Có thể trùng với …"). */
+    similar?: string[];
     link: {
         shop_product_id: string;
         display_name: string;
