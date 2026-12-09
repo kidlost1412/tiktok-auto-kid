@@ -175,6 +175,8 @@ export interface LichChannel {
     /** Dữ liệu sản phẩm shop của kênh đã cũ: app chưa kiểm được giỏ của bài sắp đăng. */
     cart_stale?: string | null;
     blocked: BlockedGroup[];
+    /** Tên gu mà kênh đang thiếu video (hub cần dựng thêm); null = đủ hàng. */
+    gu_shortage?: string[] | null;
     warnings: string[];
     today: { planned: number; posted: number; cap: number };
 }

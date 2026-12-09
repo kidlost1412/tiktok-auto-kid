@@ -6,7 +6,7 @@ import {createContext, useContext} from 'react';
 
 type Tri = number | string | boolean;
 export type HieuUng = Record<string, Record<string, Tri>>;
-type Ctx = {hu?: HieuUng; an?: number[]};
+type Ctx = {hu?: HieuUng; an?: number[]; kb?: Record<string, unknown>};   // kb: hiệu ứng chữ gói tự khai báo (props.khai_bao, ChuKhaiBao.tsx)
 export const HuCtx = createContext<Ctx>({});
 
 export const useHu = <T extends Record<string, Tri>>(ten: string, mac: T): T => ({...mac, ...(useContext(HuCtx).hu?.[ten] ?? {})}) as T;
@@ -14,3 +14,4 @@ export const useAn = (): [number, number] => {
   const a = useContext(HuCtx).an;
   return [a?.[0] ?? 230, a?.[1] ?? 1590];
 };
+export const useKb = (ten: string): unknown => useContext(HuCtx).kb?.[ten];

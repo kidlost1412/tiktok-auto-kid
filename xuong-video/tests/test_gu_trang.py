@@ -194,6 +194,27 @@ class GuTrangTest(unittest.TestCase):
         self.assertEqual(self._vao_cu(), [])
         self.assertTrue(gu_goi.nhap_zip(z, "moi", "khoi-dau-ban-khac")["ok"])
 
+    def test_ten_trung_them_ma_goi(self):
+        r = gu_goi.nhap_zip(_zip({"goi.json": _goi_json("kid", "Gu Kid")}), "moi", "kid-2")
+        self.assertEqual(r["ten"], "Gu Kid (kid-2)")
+        self.assertEqual(json.loads((self.data / "gu" / "kid-2" / "goi.json").read_text(encoding="utf-8"))["ten"], "Gu Kid (kid-2)")
+        gu_goi.nhan_ban("kid", "kid-3", "Gu Kid")
+        self.assertEqual(gu_goi.kiem("kid-3")["goi"]["ten"], "Gu Kid (kid-3)")
+        gu_goi.nhan_ban("kid", "kid-4", "Tên riêng")
+        self.assertEqual(gu_goi.kiem("kid-4")["goi"]["ten"], "Tên riêng")
+
+    def test_dem_video_gu_chua_dang(self):
+        sys.path.insert(0, str(GOC / "app"))
+        import cong_trypost
+        ra = self.data / "ra" / "2026-12-09"
+        for ten, g in (("a", "kid"), ("b", "kid"), ("c", "khac"), ("d", None)):
+            _ghi(ra / f"{ten}.mp4", "x")
+            _ghi(ra / f"{ten}.json", {"gu": {"id": g}} if g else {})
+        with mock.patch.object(cong_trypost, "cfg", lambda: {"duong_dan": {"ra": str(self.data / "ra")}}), \
+             mock.patch.object(cong_trypost, "trang_thai_dang", lambda: {"b": {"trang_thai": "da_dang"}}), \
+             mock.patch.object(cong_trypost, "kem", lambda v, d: v.with_suffix(d)):
+            self.assertEqual(cong_trypost.dem_video_gu("kid"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

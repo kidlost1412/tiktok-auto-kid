@@ -1246,5 +1246,50 @@
    "_ghi_chu": "Thanh tiến độ trên cùng (chỉ khi đạo diễn bật): cao = độ dày px.",
    "cao": 12
   }
+ },
+ "hieu_ung_khai_bao": {
+  "_mo": true,
+  "_ghi_chu": "Hiệu ứng chữ vào do GÓI tự khai báo (không có mã): mỗi mục = một kiểu vào mới cho chữ 'Theo lời'. Chỉ DÙNG khi tên mục được ghi trong chu_theo_loi.kieu_vao.<vai> (mặc định không ai ghi nên video không đổi). tung = chạy theo chu (từng chữ cái) / tu (từng từ) / dong (cả từ chính) / ca_khoi (cả khối); tu → den = trạng thái lúc đầu → lúc xong; giua = các mốc chen giữa (t từ 0 đến 1, tăng dần); ease = tên đường cong; dai_s = giây mỗi đơn vị; so_le_s = giây lệch giữa hai đơn vị; ra = hiệu ứng ra cuối khối (tuỳ chọn); am = tiếng đi kèm (fade im lặng / slam tiếng đập); toi_da = số lần tối đa mỗi video. Thuộc tính cho phép: scale, x, y, rotate, opacity, blur, mau (#RRGGBB). Xem gu/HUONG-DAN-SUA-GU.md.",
+  "troi_len": {
+   "tung": "tu",
+   "tu": {
+    "y": 60,
+    "opacity": 0,
+    "blur": 8
+   },
+   "den": {
+    "y": 0,
+    "opacity": 1,
+    "blur": 0
+   },
+   "ease": "expo.out",
+   "dai_s": 0.45,
+   "so_le_s": 0.08,
+   "am": "fade",
+   "toi_da": 3
+  },
+  "bung_chu": {
+   "tung": "chu",
+   "tu": {
+    "scale": 0.4,
+    "opacity": 0
+   },
+   "giua": [
+    {
+     "t": 0.6,
+     "scale": 1.15,
+     "opacity": 1
+    }
+   ],
+   "den": {
+    "scale": 1,
+    "opacity": 1
+   },
+   "ease": "power2.out",
+   "dai_s": 0.3,
+   "so_le_s": 0.03,
+   "am": "fade",
+   "toi_da": 2
+  }
  }
 }

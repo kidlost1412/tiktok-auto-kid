@@ -63,3 +63,14 @@ def _khoang_hieu_ung():
 
 
 KHOANG.update(_khoang_hieu_ung())
+
+
+# Hiệu ứng chữ do gói KHAI BÁO bằng JSON (chu.json › hieu_ung_khai_bao): máy chỉ nhận danh sách thuộc tính + tên ease dưới đây, không có mã trong gói.
+# Cùng danh sách ở remotion/src/hub/ChuKhaiBao.tsx (tests/test_khai_bao.py so hai bên).
+MODE_GOC = ("slam", "type", "fade", "dau", "nay", "quet", "glitch", "roi")      # kiểu vào có sẵn trong ChuTheoLoi.tsx: tên khai báo không được trùng
+KB_TUNG = ("chu", "tu", "dong", "ca_khoi")                                       # chạy theo từng chữ cái / từng từ / cả dòng từ chính / cả khối (chữ dẫn + từ chính + đuôi)
+KB_AM = ("fade", "slam")                                                         # tiếng đi kèm: fade = im lặng, slam = tiếng đập (sfx.py)
+KB_HO_EASE = ("power1", "power2", "power3", "power4", "expo", "sine", "circ", "back")
+KB_EASE = ("none",) + tuple(f"{h}.{c}" for h in KB_HO_EASE for c in ("in", "out", "inOut"))
+KB_NUT = {"scale": (0.2, 4), "x": (-600, 600), "y": (-600, 600), "rotate": (-180, 180), "opacity": (0, 1), "blur": (0, 40)}   # px / độ; thêm "mau": #RRGGBB
+KB_SO = {"dai_s": (0.05, 2.0), "so_le_s": (0, 0.5), "toi_da": (1, 10)}           # giây · giây giữa hai đơn vị · số lần tối đa mỗi video

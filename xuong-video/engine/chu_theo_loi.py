@@ -3,6 +3,7 @@ Mỗi cụm ý của lời = 1 khối: chữ DẪN nhỏ thường (hiện từn
 Màu theo ĐOẠN câu chuyện (vấn đề / tên hàng / kết quả / giá trị-chốt), không theo từng từ; bảng màu đổi theo video, đồng điệu, không chói (Kid 23/11).
 Khối xen kẽ trên/dưới theo chỗ trống từng cảnh (né mặt người, né nhãn chai). Một chữ khổng lồ vàng kim ở hook (lần vàng kim duy nhất).
 Tài liệu: P:/Quan ly tikttok/thu-kol-vip2/BAN-GIAO_khung-dung-chu-theo-loi.md. Không gọi AI."""
+import copy
 import re
 
 from phu_de import cat_cum
@@ -20,6 +21,8 @@ KHUNG = ("the_do_hoa", "chu_theo_loi")       # the_do_hoa = khung thẻ + phụ 
 BANG_MAU = {k: dict(v) for k, v in _G.bang_mau.items()}
 TOI_DA_GO = _L.tran_kieu_vao["type"]
 TRAN_MODE = dict(_L.tran_kieu_vao)     # gõ phím dày thành ồn (v10); nhiễu/đóng dấu là gia vị, ít mới mạnh
+KHAI_BAO = copy.deepcopy(_G.hieu_ung_khai_bao)     # hiệu ứng vào do gói khai báo (đã kiểm ở gu.nap); chỉ được bốc khi tên có trong kieu_vao
+TRAN_MODE.update({k: v["toi_da"] for k, v in KHAI_BAO.items()})
 FONT_CHINH = tuple(_G.font_chinh)     # font phải có đủ dấu tiếng Việt viết hoa
 
 SO = re.compile(r"\d|^(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|lăm|mốt|trăm|nghìn|ngàn|triệu|nửa|rưỡi|chục)$", re.I)
@@ -396,7 +399,7 @@ def lich_am(loi):
         h = loi["hook"]
         bl.append({"loai": "loi_hook_" + h["kieu"], "f0": h["f0"], "f1": h["f1"], "text": h["text"]})
     for x in (loi or {}).get("khoi", []):
-        bl.append({"loai": f"loi_{x['mode']}", "f0": x["kf"], "f1": x["f1"], "text": x["key"], "vai": x["vai"], "deco": x.get("deco"), "n": 1})
+        bl.append({"loai": f"loi_{KHAI_BAO[x['mode']]['am'] if x['mode'] in KHAI_BAO else x['mode']}", "f0": x["kf"], "f1": x["f1"], "text": x["key"], "vai": x["vai"], "deco": x.get("deco"), "n": 1})
     if loi and loi.get("het_loi_f"):             # v10: chuông khép video lúc hết lời
         bl.append({"loai": "loi_khep", "f0": loi["het_loi_f"], "f1": loi["het_loi_f"] + 30, "text": ""})
     return bl

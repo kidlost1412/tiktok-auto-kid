@@ -9,11 +9,13 @@ use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Models\ProductLink;
 use App\Fork\AutoPost\Models\ShopProduct;
+use App\Fork\AutoPost\Scheduling\PlanPreview;
 use App\Fork\AutoPost\VideoLibrary;
 use App\Models\Account;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Cache;
@@ -218,4 +220,73 @@ it('đổi gu kênh: ghi gu_changed_at, giữ nguyên video đã giữ chỗ; l�
 
     $this->actingAs($owner)->get('/auto')->assertInertia(fn ($p) => $p
         ->where('accounts.0.gu_default', 'khoi-dau')->where('accounts.0.gu_options.1.id', 'kid')->has('stock.by_gu'));
+});
+
+it('PlanPreview: kênh chỉ ghép video đúng gu (gu null = mặc định), không mượn gu khác, báo thiếu gu', function (): void {
+    guFake(guHub());
+    $std = guChannel(['daily_cap' => 2, 'window_start' => 0, 'window_end' => 24]);
+    $kid = guChannel(['daily_cap' => 3, 'window_start' => 0, 'window_end' => 24, 'gu_codes' => ['kid']]);
+    guLink($std, 'tc01');
+    guLink($kid, 'tc01');
+    $old = guVideo('o', null);
+    $k1 = guVideo('k1', 'kid');
+    guVideo('d', 'khoi-dau', ['batch_date' => '2026-12-02']);
+    guVideo('e', 'khoi-dau', ['batch_date' => '2026-12-03']);
+
+    $preview = app(PlanPreview::class);
+    $ids = fn (array $r) => collect($r['slots'])->pluck('video.id')->all();
+    $taken = [];
+    $s = $preview->forAccount(AutoAccount::find($std->id), CarbonImmutable::now(), 1, $taken);
+    $k = $preview->forAccount(AutoAccount::find($kid->id), CarbonImmutable::now(), 1, $taken);
+
+    expect(array_filter($ids($s)))->toContain($old->id)->not->toContain($k1->id)
+        ->and(count(array_filter($ids($s))))->toBe(2)
+        ->and(array_filter($ids($k)))->toBe([$k1->id])
+        ->and($k)->toHaveKey('gu_shortage')->and($k['gu_shortage'])->toBe(['kid'])
+        ->and(collect($k['slots'])->whereNull('video')->first()['reason'])->toBe('thiếu video gu kid')
+        ->and($s)->not->toHaveKey('gu_shortage')
+        ->and(AutoVideo::where('status', 'new')->count())->toBe(4);
+});
+
+it('PlanPreview: video "chờ giỏ" chỉ tính trong gu của kênh', function (): void {
+    guFake(guHub());
+    $kid = guChannel(['gu_codes' => ['kid'], 'window_start' => 0, 'window_end' => 24]);
+    guLink($kid, 'tc01');
+    guVideo('a', 'kid', ['product_code' => 'tc02']);
+    guVideo('b', 'khoi-dau', ['product_code' => 'tc02']);
+
+    $r = app(PlanPreview::class)->forAccount(AutoAccount::find($kid->id), CarbonImmutable::now(), 1);
+
+    expect(collect($r['blocked'])->sum('count'))->toBeLessThanOrEqual(1);
+});
+
+it('kho theo gu: đếm new đủ điều kiện (gu null = mặc định)', function (): void {
+    guFake(guHub());
+    guVideo('1', null);
+    guVideo('2', 'khoi-dau');
+    guVideo('3', 'kid');
+    guVideo('4', 'kid', ['status' => 'reserved']);
+    guVideo('5', 'kid', ['caption' => null]);
+
+    expect(app(GuDemand::class)->newByGu('khoi-dau'))->toBe(['khoi-dau' => 2, 'kid' => 1]);
+});
+
+it('trang Tự động đăng: new theo gu, đếm video gu đã xoá, báo kênh thiếu gu', function (): void {
+    guFake(guHub());
+    $account = Account::factory()->create();
+    $owner = User::factory()->create(['account_id' => $account->id]);
+    $account->update(['owner_id' => $owner->id]);
+    $workspace = Workspace::factory()->create(['account_id' => $account->id, 'user_id' => $owner->id]);
+    $owner->update(['current_workspace_id' => $workspace->id]);
+    $sa = SocialAccount::factory()->tiktok()->create(['workspace_id' => $workspace->id]);
+    AutoAccount::create(['social_account_id' => $sa->id, 'enabled' => true, 'daily_cap' => 4, 'gu_codes' => ['kid']]);
+    guLink($sa, 'tc01');
+    guVideo('d', 'khoi-dau');
+    guVideo('x', 'da-xoa');
+    guVideo('y', 'da-xoa');
+
+    $this->actingAs($owner)->get('/auto')->assertInertia(fn ($p) => $p
+        ->where('stock.gu_orphans', 2)
+        ->where('stock.by_gu', fn ($g) => collect($g)->firstWhere('gu', 'khoi-dau')['new'] === 1)
+        ->where("lich.channels.{$sa->id}.gu_shortage", ['Kid']));
 });

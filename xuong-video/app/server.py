@@ -1687,6 +1687,9 @@ class H(BaseHTTPRequestHandler):
                 return self._json(gg.ds())
             if u.path == "/api/gu/kiem":
                 return self._json(gg.kiem(ma))
+            if u.path == "/api/gu/con-video":
+                from cong_trypost import dem_video_gu
+                return self._json({"ok": True, "so": dem_video_gu(ma)})
             if u.path == "/api/gu/xuat":
                 z = gg.xuat_zip(ma) if re.fullmatch(r"[a-z0-9-]{1,40}", ma) else None
                 if z is None:

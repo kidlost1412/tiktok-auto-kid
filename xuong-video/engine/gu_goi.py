@@ -112,13 +112,18 @@ def nhan_ban(id_nguon, id_moi, ten):
     tam = Path(tempfile.mkdtemp(prefix="_tam-", dir=kho)) / id_moi        # chép xong hẳn mới đổi tên: không để gói nửa vời
     try:
         shutil.copytree(nguon, tam, ignore=shutil.ignore_patterns(*gu.BO_VAN_TAY))
-        _ghi_goi_json(tam, id=id_moi, ten=ten, phien_ban=1, goc_tu={"id": goc["id"], "phien_ban": goc["phien_ban"]})
+        _ghi_goi_json(tam, id=id_moi, ten=_ten_khong_trung(ten, id_moi), phien_ban=1, goc_tu={"id": goc["id"], "phien_ban": goc["phien_ban"]})
         tam.rename(_dich(id_moi))
     except OSError as e:
         return _loi(f"Không nhân bản được: {e}")
     finally:
         shutil.rmtree(tam.parent, ignore_errors=True)
     return {"ok": True, "id": id_moi}
+
+
+def _ten_khong_trung(ten, id_goi):
+    """Tên trùng gói đã có → thêm mã gói vào sau, để ô chọn gu không có hai dòng giống nhau."""
+    return f"{ten} ({id_goi})" if any(g["ten"] == ten for g in gu.ds_goi()) else ten
 
 
 # ---------- xoá / mặc định
@@ -256,7 +261,8 @@ def _dat_vao(tam, bo_qua, che_do, id_moi):
         id_dat = id_moi
         if not MA_ID.match(str(id_dat or "")) or _co(id_dat):
             return _loi("Mã gói mới không dùng được (sai dạng hoặc đã có).")
-        _ghi_goi_json(tam, id=id_dat)
+        tt["ten"] = _ten_khong_trung(j["ten"], id_dat)
+        _ghi_goi_json(tam, id=id_dat, ten=tt["ten"])
     else:
         id_dat = id_zip
     dich = _dich(id_dat)

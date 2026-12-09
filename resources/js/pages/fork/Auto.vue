@@ -50,6 +50,8 @@ const props = defineProps<{
         scheduled_total?: number;
         waiting_total?: number;
         blocked_total?: number;
+        /** Video chờ có gu không còn trong danh sách gói của hub. */
+        gu_orphans?: number;
         daily_cap: number;
         days_left: number | null;
         low: boolean;
@@ -124,6 +126,16 @@ const blocked = computed(() => {
 
     return best;
 });
+
+// Kênh đang bật mà kho hết video đúng gu của kênh (hub cần dựng thêm).
+const guShort = computed(() =>
+    channelsOn.value
+        .map((a) => ({
+            name: a.display_name || a.username || a.id,
+            gu: props.lich.channels[a.id]?.gu_shortage ?? null,
+        }))
+        .filter((c) => c.gu?.length),
+);
 
 const blockedOf = (id: string) =>
     (props.lich.channels[id]?.blocked ?? []).reduce((s, g) => s + g.count, 0);
@@ -351,6 +363,25 @@ onBeforeUnmount(() => {
                         >
                     </Button>
                 </template>
+            </Callout>
+            <Callout
+                v-if="guShort.length"
+                tone="warn"
+                data-testid="fork-auto-gu-shortage"
+            >
+                <div v-for="c in guShort" :key="c.name">
+                    Kênh <b>{{ c.name }}</b> thiếu video gu
+                    <b>{{ c.gu?.join(', ') }}</b> — hub đang dựng thêm.
+                </div>
+            </Callout>
+            <Callout
+                v-if="(stock.gu_orphans ?? 0) > 0"
+                tone="warn"
+                data-testid="fork-auto-gu-orphans"
+            >
+                Còn {{ stock.gu_orphans }} video của gu đã xoá. Kênh nào còn
+                chọn gu đó vẫn đăng bình thường; kênh dùng gu mặc định sẽ không
+                lấy các video này.
             </Callout>
             <Callout
                 v-if="stock.low"

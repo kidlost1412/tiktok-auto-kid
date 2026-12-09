@@ -186,6 +186,9 @@ def chuan_bi(plan, voice, shots, kho, work_dir, music=None):
                            do_mat=lambda a, b: tim_mat.tam_mat(base, a, max(0.3, b - a)), nhan_o=lambda a, b: NN.hop_trong(doan, a, b),
                            qua_txt=(qua or {}).get("dong1"), bang=st.get("loi_bang") if st.get("loi_bang") in CTL.BANG_MAU else None)
         props["loi"] = loi
+        kb = {m: CTL.KHAI_BAO[m] for m in {x["mode"] for x in loi["khoi"]} if m in CTL.KHAI_BAO}
+        if kb:                              # chỉ truyền hiệu ứng khai báo THẬT SỰ được bốc (mặc định không có → props y như cũ)
+            props["khai_bao"] = kb
         _chuyen_manh(base, info, loi, plan)
         _hook_sau_nguoi(base, work_dir, loi)       # sau chuyển cảnh mạnh: camera lùi + cắt người phải tính trên nền cuối cùng
     else:

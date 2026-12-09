@@ -155,6 +155,17 @@ def luu_nhu_cau(b):
                                        "nhu_cau": b["nhu_cau"], "ton": b["ton"], "moi_chon": b["moi_chon"]}, indent=1)
 
 
+def dem_video_gu(id_goi):
+    """Số video của gói gu này chưa đăng (xoá gói vẫn đăng được, gu chỉ là nhãn — để trang Gói gu báo trước)."""
+    tt = trang_thai_dang(); n = 0
+    for v in Path(cfg()["duong_dan"]["ra"]).glob("*/*.mp4"):
+        if v.parent.name.startswith("_") or v.name.endswith(".part.mp4") or tt.get(v.stem, {}).get("trang_thai") == "da_dang":
+            continue
+        g = _doc(kem(v, ".json"), {}).get("gu")
+        n += isinstance(g, dict) and g.get("id") == id_goi
+    return n
+
+
 def ds_video(status="ung", may=None):
     ra = Path(cfg()["duong_dan"]["ra"])
     dg = _doc(LS / "danh-gia.json", {})

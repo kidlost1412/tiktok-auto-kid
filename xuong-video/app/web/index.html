@@ -1748,7 +1748,9 @@ $('#ggDs').onclick = async e => {
     g.canh_bao = r.canh_bao; g.van_tay = r.van_tay; GG.mo.add(id); ggVe();
     toast(r.canh_bao.length ? `Có ${r.canh_bao.length} cảnh báo — xem ngay trên gói` : 'Gói đọc sạch, không cảnh báo');
   } else if (b.dataset.gg === 'xoa') {
-    if (!await hoi({tieuDe: `Xoá gói "${ten}"?`, noiDung: 'Gói được cất vào thư mục gu/_cu (không mất hẳn), muốn lấy lại thì chép về.', nutCo: 'Xoá gói', nguyHiem: true})) return;
+    const con = (await api('/api/gu/con-video?id=' + encodeURIComponent(id))).so || 0;
+    const nhac = con ? ` Kho còn ${con} video của gói này chưa đăng — vẫn đăng bình thường cho kênh đang chọn gu này, kênh dùng gu khác không lấy.` : '';
+    if (!await hoi({tieuDe: `Xoá gói "${ten}"?`, noiDung: 'Gói được cất vào thư mục gu/_cu (không mất hẳn), muốn lấy lại thì chép về.' + nhac, nutCo: 'Xoá gói', nguyHiem: true})) return;
     const r = await api('/api/gu/xoa', {id}); toast(r.ok ? 'Đã cất gói vào _cu' : r.loi); if (r.ok) taiGoiGu();
   } else if (b.dataset.gg === 'dung-thu') {
     const sp = $('#ggSp').value, o = $('#ggSp').selectedOptions[0]; if (!sp) return toast('Chọn sản phẩm để dựng thử trước đã anh');

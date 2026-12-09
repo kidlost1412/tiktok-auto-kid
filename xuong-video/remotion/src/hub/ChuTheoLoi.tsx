@@ -6,6 +6,7 @@ import {fitText} from '@remotion/layout-utils';
 import React from 'react';
 import {AbsoluteFill, Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Kim} from './ChuLon';
+import {KhoiKb, TuChinhKb, useKbMode} from './ChuKhaiBao';
 import {ChuKhongLoG, KhoiG} from './ChuTheoLoiG';
 import {useHu} from './thamSo';
 
@@ -13,8 +14,9 @@ loadFont({family: 'BVP Bold', url: staticFile('BeVietnamPro-Bold.ttf'), weight: 
 loadFont({family: 'Anton', url: staticFile('Anton-Regular.ttf'), weight: '400'});
 
 type Dan = {w: string; f: number; m?: string};     // m: màu riêng của chữ dẫn mang nghĩa nặng (héo, thối…) hoặc con số
+// mode: chuỗi ngoài 8 kiểu có sẵn = hiệu ứng gói khai báo (ChuKhaiBao.tsx)
 export type LoiKhoi = {f0: number; f1: number; dan: Dan[]; key: string; kf: number; duoi?: string; vai: string; mau: string; co: number;
-  mode: 'slam' | 'type' | 'fade' | 'dau' | 'nay' | 'quet' | 'glitch' | 'roi'; deco?: 'shake' | 'under' | null; font: string;
+  mode: 'slam' | 'type' | 'fade' | 'dau' | 'nay' | 'quet' | 'glitch' | 'roi' | (string & {}); deco?: 'shake' | 'under' | null; font: string;
   look: 'flat' | 'gloss' | 'hop' | 'vien'; icon?: 'gio' | null; vt: 'tren' | 'duoi'; y: number; nghieng?: number};
 export type Loi = {khoi: LoiKhoi[]; hook?: {text: string; f0: number; f1: number; kieu: 'flicker' | 'flash' | 'drop'; top?: number;
   nguoi?: {dir: string; n: number; f0: number}} | null;     // nguoi: chuỗi PNG người đã tách (public/<dir>/frame_000001.png…) vẽ ĐÈ lên chữ khổng lồ → chữ nằm sau người
@@ -72,8 +74,13 @@ const TuChinh: React.FC<{b: LoiKhoi; px: number; t: number}> = ({b, px, t}) => {
   const P = useHu('loi_chu', {roi_nhip_max: 2, roi_nhip_min: 0.4, roi_damping: 11, roi_stiffness: 210, roi_cao: 0.55, dau_f: 4, dau_to: 2.3, dau_rung: 5, dau_rung_den_f: 10, dau_goc: -7, dau_goc_them: 3,
     dau_vien: 0.05, dau_bo: 0.14, dau_pad: 0.16, nay_damping: 7, nay_stiffness: 230, nay_mass: 0.8, quet_f: 8, quet_nghieng: 14, glitch_f: 10, go_nhip_max: 1, go_nhip_min: 0.3, go_vao_f: 3,
     go_cao: 0.12, go_to_dau: 0.7, go_them: 0.3, mo_damping: 14, mo_stiffness: 190, mo_bay: 0.45, mo_f: 5, mo_nhoe: 5, va_to: 1.22, va_f: 5, va_nhoe: 6, va_nhoe_toc: 1.4});
+  const kb = useKbMode(b.mode);       // kiểu do gói khai báo; sai/thiếu → null → rơi xuống 'slam' ở cuối
   const base: React.CSSProperties = {fontFamily: b.font, fontWeight: 900, fontSize: px, lineHeight: LH, whiteSpace: 'nowrap', ...matChu(b, px, t, M)};
   if (t < 0) return <div style={{...base, opacity: 0}}>{b.key}</div>;
+  if (kb) {
+    const {khung, mat} = tachMat(base);
+    return <TuChinhKb b={b} kb={kb} base={base} khung={khung} mat={mat} t={t}/>;
+  }
   // NFC: dấu tiếng Việt dạng tổ hợp không bị tách thành chữ riêng; nhịp từng chữ co lại khi từ dài để chữ cuối kịp hiện trước khi khối hết
   const chu = Array.from(b.key.normalize('NFC'));
   const con = Math.max(1, b.f1 - b.kf - 8);
@@ -155,6 +162,7 @@ const Khoi: React.FC<{b: LoiKhoi; danMau: string}> = ({b, danMau}) => {
   const lac = b.deco === 'shake' && t >= 0 ? Math.sin(t * 1.7) * P.lac_bien * Math.exp(-t / P.lac_tan) : 0;
   return <div style={{position: 'absolute', left: (1080 - RONG) / 2 - 40, width: RONG + 80, top, display: 'flex', flexDirection: 'column', alignItems: 'center',
     transform: b.nghieng ? `rotate(${b.nghieng}deg)` : undefined}}>
+    <KhoiKb b={b}>
     <div style={{position: 'absolute', left: -60, right: -60, top: -50, bottom: -60, zIndex: -1,          // lót tối rất mềm: chữ sáng luôn có nền tối hơn (thử ảnh xám)
       background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0.18) 45%, rgba(0,0,0,0) 72%)'}}/>
     {pdan > 0 && <div style={{fontFamily: 'BVP Bold', fontWeight: 700, fontSize: pdan, lineHeight: 1.25, color: danMau, textShadow: BONG, whiteSpace: 'nowrap',
@@ -174,6 +182,7 @@ const Khoi: React.FC<{b: LoiKhoi; danMau: string}> = ({b, danMau}) => {
     </div>
     {b.duoi && t >= P.duoi_tu_f && <div style={{fontFamily: 'BVP Bold', fontWeight: 700, fontSize: Math.round(px * P.duoi_ti_le), lineHeight: 1.25, color: danMau, textShadow: BONG,
       whiteSpace: 'nowrap', opacity: clamp((t - P.duoi_tu_f) / P.duoi_vao_f, 0, 1)}}>{b.duoi}</div>}
+    </KhoiKb>
   </div>;
 };
 
@@ -235,10 +244,11 @@ export const DongQua: React.FC<{q: NonNullable<Loi['qua']>}> = ({q}) => {
 export const ChuTheoLoi: React.FC<{loi: Loi; gsap?: boolean}> = ({loi, gsap}) => {   // gsap: chữ do GSAP dựng (01/12), nhịp + kiểu hiện + màu giữ nguyên
   const f = useCurrentFrame();
   const b = loi.khoi.find(k => f >= k.f0 && f < k.f1);       // cắt cứng: một khối mỗi lúc
+  const kbB = useKbMode(b?.mode ?? '');                      // khối dùng kiểu do gói khai báo → luôn vẽ bằng Khoi (không GSAP)
   return <AbsoluteFill>
     {loi.hook && (gsap ? <ChuKhongLoG h={loi.hook}/> : <ChuKhongLo h={loi.hook}/>)}
     {loi.hook?.nguoi && <NguoiHook h={loi.hook}/>}
-    {b && (gsap ? <KhoiG key={b.f0} b={b} danMau={loi.dan_mau}/> : <Khoi key={b.f0} b={b} danMau={loi.dan_mau}/>)}
+    {b && (gsap && !kbB ? <KhoiG key={b.f0} b={b} danMau={loi.dan_mau}/> : <Khoi key={b.f0} b={b} danMau={loi.dan_mau}/>)}
     {loi.qua && <DongQua q={loi.qua}/>}
   </AbsoluteFill>;
 };

@@ -4,7 +4,7 @@ Nạp một gói: mặc định của máy (gu/_mac_dinh, chỉ được THÊM k
 sai kiểu dùng mặc định, schema nếu mảng có) → kẹp theo sàn chuẩn (san_chuan.KHOANG) → đối tượng chỉ đọc.
     G = gu.hien_tai();  G.am.mat_do_10s;  G.goi.van_tay;  G.canh_bao
 Mỗi lỗi của gói chỉ thành cảnh báo + dùng mặc định: gói hỏng một chỗ không được làm hỏng video."""
-import copy, hashlib, json, os
+import copy, hashlib, json, os, re
 from pathlib import Path
 
 import jsonschema
@@ -126,6 +126,115 @@ def _kep(ra, cb):
             d[k] = moi
 
 
+_TEN_KB = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
+_MAU_KB = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def _kb_nut(d, duong, cb, mau=True):
+    """Một bộ thuộc tính (tu/den/giữa/ra): chỉ thuộc tính trong danh sách máy; số ngoài khoảng bị kẹp. Sai → None (bỏ cả hiệu ứng)."""
+    if not isinstance(d, dict):
+        cb.append(f"{duong}: cần nhóm khoá, bỏ hiệu ứng")
+        return None
+    ra = {}
+    for k, v in d.items():
+        if k == "mau" and mau and isinstance(v, str) and _MAU_KB.match(v):
+            ra[k] = v
+        elif k in san_chuan.KB_NUT and _so(v):
+            thap, cao = san_chuan.KB_NUT[k]
+            ra[k] = min(max(v, thap), cao)
+            if ra[k] != v:
+                cb.append(f"{duong}.{k}: {v} vượt giới hạn máy cho phép → dùng {ra[k]}")
+        else:
+            cb.append(f"{duong}.{k}: thuộc tính không có trong danh sách của máy (scale, x, y, rotate, opacity, blur, mau) hoặc sai kiểu, bỏ hiệu ứng")
+            return None
+    return ra
+
+
+def _kb_so(d, k, mac, duong, cb):
+    v = d.get(k, mac)
+    if not _so(v):
+        cb.append(f"{duong}.{k}: cần số, bỏ hiệu ứng")
+        return None
+    thap, cao = san_chuan.KB_SO[k]
+    moi = min(max(v, thap), cao)
+    if moi != v:
+        cb.append(f"{duong}.{k}: {v} vượt giới hạn máy cho phép → dùng {moi}")
+    return moi
+
+
+def _kiem_mot_kb(ten, kb, cb):
+    """Một hiệu ứng khai báo → dict sạch, hoặc None kèm cảnh báo (gói hỏng một hiệu ứng không làm hỏng video)."""
+    duong = f"chu.hieu_ung_khai_bao.{ten}"
+    if not _TEN_KB.match(ten) or ten in san_chuan.MODE_GOC:
+        cb.append(f"{duong}: tên phải là chữ thường/số/gạch dưới (≤ 24 ký tự) và không trùng kiểu có sẵn {san_chuan.MODE_GOC}, bỏ hiệu ứng")
+        return None
+    if not isinstance(kb, dict):
+        cb.append(f"{duong}: cần nhóm khoá, bỏ hiệu ứng")
+        return None
+    for k in kb:
+        if k not in ("tung", "tu", "den", "giua", "ease", "dai_s", "so_le_s", "ra", "am", "toi_da"):
+            cb.append(f"{duong}.{k}: khoá lạ, bỏ hiệu ứng")
+            return None
+    ra = {"tung": kb.get("tung"), "ease": kb.get("ease", "power3.out"), "am": kb.get("am", "fade")}
+    for k, ds in (("tung", san_chuan.KB_TUNG), ("ease", san_chuan.KB_EASE), ("am", san_chuan.KB_AM)):
+        if ra[k] not in ds:
+            cb.append(f"{duong}.{k}: {json.dumps(ra[k], ensure_ascii=False)[:30]} không nằm trong {list(ds)}, bỏ hiệu ứng")
+            return None
+    for k, mac in (("dai_s", 0.3), ("so_le_s", 0), ("toi_da", 2)):
+        ra[k] = _kb_so(kb, k, mac, duong, cb)
+    for k in ("tu", "den"):
+        if k in kb:
+            ra[k] = _kb_nut(kb[k], f"{duong}.{k}", cb)
+    if None in ra.values():
+        return None
+    giua = kb.get("giua", [])
+    if not isinstance(giua, list) or len(giua) > 4:
+        cb.append(f"{duong}.giua: cần danh sách tối đa 4 mốc, bỏ hiệu ứng")
+        return None
+    ra["giua"], truoc = [], 0
+    for i, m in enumerate(giua):
+        t = m.get("t") if isinstance(m, dict) else None
+        if not _so(t) or not truoc < t < 1:
+            cb.append(f"{duong}.giua[{i}].t: cần số tăng dần trong khoảng 0…1 (không gồm hai đầu), bỏ hiệu ứng")
+            return None
+        truoc = t
+        nut = _kb_nut({k: v for k, v in m.items() if k != "t"}, f"{duong}.giua[{i}]", cb)
+        if nut is None:
+            return None
+        ra["giua"].append({"t": t, **nut})
+    if not (ra.get("tu") or ra.get("den") or ra["giua"]):
+        cb.append(f"{duong}: không có thuộc tính nào trong tu/den/giua, bỏ hiệu ứng")
+        return None
+    if "ra" in kb:
+        r = kb["ra"]
+        if not isinstance(r, dict) or not set(r) <= {"den", "dai_s", "ease"} or r.get("ease", "none") not in san_chuan.KB_EASE:
+            cb.append(f"{duong}.ra: cần {{den, dai_s?, ease?}} với ease hợp lệ, bỏ hiệu ứng")
+            return None
+        den = _kb_nut(r.get("den"), f"{duong}.ra.den", cb, mau=False)
+        dai = _kb_so(r, "dai_s", 0.2, f"{duong}.ra", cb)
+        if not den or dai is None:
+            return None
+        ra["ra"] = {"den": den, "dai_s": dai, "ease": r.get("ease", "power3.in")}
+    return ra
+
+
+def _kiem_khai_bao(chu, cb):
+    """Hiệu ứng chữ khai báo: bỏ cái sai (cảnh báo), rồi bỏ tên không phải kiểu có thật khỏi các danh sách kiểu vào (chu_theo_loi.kieu_vao)."""
+    if "hieu_ung_khai_bao" not in chu:                    # gói thử nghiệm/mặc định tối giản không có phần chữ
+        return
+    ok = {}
+    for ten, kb in chu["hieu_ung_khai_bao"].items():
+        kq = _kiem_mot_kb(ten, kb, cb)
+        if kq is not None:
+            ok[ten] = kq
+    chu["hieu_ung_khai_bao"] = ok
+    for vai, ds in chu.get("chu_theo_loi", {}).get("kieu_vao", {}).items():
+        co = [m for m in ds if m in san_chuan.MODE_GOC or m in ok]
+        if co != ds:
+            cb.append(f"chu.chu_theo_loi.kieu_vao.{vai}: {[m for m in ds if m not in co]} không phải kiểu vào có sẵn hay hiệu ứng khai báo hợp lệ, bỏ")
+            chu["chu_theo_loi"]["kieu_vao"][vai] = co
+
+
 def _phien_ban_app():
     try:
         return tuple(int(x) for x in (GOC.parents[1] / "VERSION").read_text().strip().split("."))
@@ -212,6 +321,7 @@ def nap(goi):
         gia_tri = _sach(_tron(md, _doc_json(thu_muc / f"{mang}.json", cb), mang, cb))
         ra[mang.replace("-", "_")] = _kiem_schema(mang, gia_tri, _sach(md), cb)
     _kep(ra, cb)
+    _kiem_khai_bao(ra["chu"], cb)
     ra["goi"] = {**ly_lich, "van_tay": van_tay(thu_muc), "thu_muc": str(thu_muc)}
     ra["canh_bao"] = cb
     return _doc(ra)

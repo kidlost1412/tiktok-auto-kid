@@ -39,6 +39,7 @@ export type HubProps = {
   dong_chu?: string;              // 01/12: 'gsap' = khối chữ lớn chuyển động bằng GSAP (ChuGsap.tsx)
   loi?: Loi;                      // khung "chữ theo lời" (v10): thay thẻ + phụ đề
   hieu_ung?: HieuUng;             // tham số gu của từng viên gạch (chu.json › hieu_ung), Python truyền; thiếu → giá trị mặc định ghi trong từng component
+  khai_bao?: Record<string, unknown>;   // hiệu ứng chữ vào do gói khai báo, CHỈ những cái video này dùng (ChuKhaiBao.tsx); thiếu = không có
   vung_an_toan?: number[];        // [trên, dưới] — vùng an toàn của máy (san_chuan.VUNG_AN_TOAN)
 };
 
@@ -226,7 +227,7 @@ const Progress: React.FC<{p: HubProps}> = ({p}) => {
 };
 
 // Lớp chữ trong suốt: FFmpeg dựng nền video, rồi ghép lớp này lên trên.
-export const HubOverlay: React.FC<HubProps> = (p) => <HuCtx.Provider value={{hu: p.hieu_ung, an: p.vung_an_toan}}><HubLop {...p}/></HuCtx.Provider>;
+export const HubOverlay: React.FC<HubProps> = (p) => <HuCtx.Provider value={{hu: p.hieu_ung, an: p.vung_an_toan, kb: p.khai_bao}}><HubLop {...p}/></HuCtx.Provider>;
 const HubLop: React.FC<HubProps> = (p) => p.loi ? <AbsoluteFill style={{backgroundColor: 'transparent'}}>
   {p.atmos && <Atmos {...p.atmos}/>}
   <ChuTheoLoi loi={p.loi} gsap={p.dong_chu === 'gsap'}/>

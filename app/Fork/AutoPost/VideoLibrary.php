@@ -546,7 +546,7 @@ final class VideoLibrary
         $candidates = AutoVideo::query()
             ->eligibleNew()
             ->whereIn('product_code', AutoProduct::query()->where('enabled', true)->select('code'))
-            ->where(fn ($w) => $gu === $default ? $w->where('gu', $gu)->orWhereNull('gu') : $w->where('gu', $gu))
+            ->ofGus([$gu], $default)
             ->when($map !== null, fn ($q) => $q->where(function ($q) use ($map): void {
                 foreach ($map as $code => $quyCaches) {
                     $q->orWhere(function ($w) use ($code, $quyCaches): void {

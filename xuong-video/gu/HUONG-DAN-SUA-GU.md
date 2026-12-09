@@ -56,9 +56,54 @@ Giữ `id` đúng bằng tên thư mục. Đổi `id` mà không đổi tên th�
 
 ## 6. Bảng mở: thêm kiểu mới
 
-Phần lớn bảng trong gói chỉ cho đổi giá trị của khoá có sẵn. Riêng vài bảng được đánh dấu là bảng mở (trong mặc định của máy có `"_mo": true`), gói được thêm mục mới vào. Hiện có bốn bảng: `chu.json` mục `bang_mau` (thêm bộ màu mới, mỗi bộ đủ `warn`, `val`, `res`, `brand`, `dan`); `dao-dien.json` mục `phong_cach` (thêm một phong cách đạo diễn, phải đủ mọi khoá như các phong cách có sẵn); `nhac.json` mục `xac_suat_co_nhac` (thêm khung dựng mới với xác suất riêng); `am.json` mục `cach` (thêm một kiểu nhấn tiếng). Mục thêm vào phải đúng dạng của các mục có sẵn trong cùng bảng; cách an toàn nhất là chép một mục gần giống rồi sửa số.
+Phần lớn bảng trong gói chỉ cho đổi giá trị của khoá có sẵn. Riêng vài bảng được đánh dấu là bảng mở (trong mặc định của máy có `"_mo": true`), gói được thêm mục mới vào. Hiện có năm bảng: `chu.json` mục `bang_mau` (thêm bộ màu mới, mỗi bộ đủ `warn`, `val`, `res`, `brand`, `dan`); `dao-dien.json` mục `phong_cach` (thêm một phong cách đạo diễn, phải đủ mọi khoá như các phong cách có sẵn); `nhac.json` mục `xac_suat_co_nhac` (thêm khung dựng mới với xác suất riêng); `am.json` mục `cach` (thêm một kiểu nhấn tiếng); `chu.json` mục `hieu_ung_khai_bao` (tự khai báo một kiểu chữ vào, xem mục 6.1). Mục thêm vào phải đúng dạng của các mục có sẵn trong cùng bảng; cách an toàn nhất là chép một mục gần giống rồi sửa số.
 
 Chỗ nào không phải bảng mở mà gói ghi khoá lạ thì khoá đó bị bỏ qua và báo cảnh báo; thêm bố cục, hiệu ứng hay kiểu chuyển cảnh mà máy chưa biết cách vẽ thì không có tác dụng, vì phần vẽ là của máy.
+
+### 6.1. Tự khai báo một kiểu chữ vào (không cần code)
+
+Chữ của khung "Chữ theo lời" hiện ra theo một trong tám kiểu có sẵn (`slam`, `type`, `fade`, `dau`, `nay`, `quet`, `glitch`, `roi`). Gói có thể tự thêm kiểu thứ chín, thứ mười bằng cách mô tả chuyển động bằng JSON: chữ bắt đầu ở trạng thái nào, kết thúc ở trạng thái nào, nhanh hay chậm. Máy lo phần vẽ. Gói không mang mã, chỉ mang mô tả, và máy chỉ hiểu những thuộc tính nằm trong danh sách bên dưới.
+
+Một khai báo nằm trong `chu.json`, mục `hieu_ung_khai_bao`, với tên do anh đặt (chữ thường không dấu, số, gạch dưới, tối đa 24 ký tự, không trùng tám kiểu có sẵn):
+
+- `tung`: chuyển động chạy theo đơn vị nào. `chu` là từng chữ cái, `tu` là từng từ, `dong` là cả từ chính như một khối, `ca_khoi` là cả khối gồm chữ dẫn, từ chính và đuôi (khối chạy từ lúc khối bắt đầu, các kiểu còn lại chạy từ lúc từ chính hiện).
+- `tu` và `den`: trạng thái lúc đầu và lúc xong. Mỗi trạng thái là một nhóm thuộc tính: `scale` (phóng to, 0,2 đến 4), `x` và `y` (dời theo px, âm 600 đến 600), `rotate` (xoay theo độ, âm 180 đến 180), `opacity` (độ đậm, 0 đến 1), `blur` (nhoè theo px, 0 đến 40) và `mau` (màu `#RRGGBB`, chỉ ăn vào chữ màu trơn, chữ bóng kim loại hay chữ nhãn dán giữ màu của chúng). Thuộc tính nào chỉ ghi ở một đầu thì đầu kia lấy giá trị đứng yên (phóng 1, dời 0, xoay 0, đậm 1, nhoè 0, màu của khối).
+- `giua` (tuỳ chọn): tối đa bốn mốc chen giữa, mỗi mốc có `t` từ 0 đến 1 (không gồm hai đầu, phải tăng dần) cùng các thuộc tính. Dùng để làm chữ phóng quá rồi về, ví dụ mốc `t` 0,6 phóng 1,15.
+- `ease`: đường cong chuyển động, ghi theo tên GSAP quen thuộc: `none`, hoặc `<họ>.<chiều>` với họ là `power1`, `power2`, `power3`, `power4`, `expo`, `sine`, `circ`, `back` và chiều là `in`, `out`, `inOut`. Tên khác thì khai báo bị bỏ.
+- `dai_s`: số giây một đơn vị chạy từ `tu` sang `den` (0,05 đến 2; mặc định 0,3). `so_le_s`: số giây lệch giữa hai đơn vị liền nhau (0 đến 0,5; mặc định 0).
+- `ra` (tuỳ chọn): chuyển động ra cuối khối, `{"den": {...}, "dai_s": 0.2, "ease": "power3.in"}`, chạy trong `dai_s` giây cuối trước khi khối sau cắt vào. Ở đây không dùng `mau`. Không ghi `ra` thì khối bị cắt cứng như các kiểu khác.
+- `am` (tuỳ chọn): tiếng đi kèm, `fade` là im lặng (mặc định, an toàn nhất) hoặc `slam` là tiếng đập như chữ đập vào màn.
+- `toi_da` (tuỳ chọn): số lần tối đa kiểu này xuất hiện trong một video (1 đến 10; mặc định 2), để kiểu lạ không dày quá.
+
+Khai báo xong thì kiểu đó chưa được dùng. Muốn máy bốc nó, ghi tên vào danh sách kiểu vào của vai chữ trong `chu.json`, mục `chu_theo_loi`, `kieu_vao` (các vai là `brand_so`, `brand`, `nang`, `so`, `warn`, `val`, `res`). Máy bốc ngẫu nhiên trong danh sách như với kiểu có sẵn, vẫn không lặp hai khối liền nhau.
+
+Ví dụ: chữ cảnh báo trồi từ dưới lên từng từ, nhoè rồi nét, nhấn thêm một chút ở mốc giữa:
+
+```json
+{
+  "hieu_ung_khai_bao": {
+    "troi_nay": {
+      "tung": "tu",
+      "tu":  { "y": 70, "opacity": 0, "blur": 10 },
+      "giua": [ { "t": 0.7, "y": -8, "opacity": 1, "blur": 0 } ],
+      "den": { "y": 0, "opacity": 1, "blur": 0 },
+      "ease": "power3.out",
+      "dai_s": 0.4,
+      "so_le_s": 0.07,
+      "ra": { "den": { "opacity": 0, "blur": 6 }, "dai_s": 0.2 },
+      "am": "fade",
+      "toi_da": 3
+    }
+  },
+  "chu_theo_loi": {
+    "kieu_vao": {
+      "warn": ["slam", "fade", "quet", "troi_nay"]
+    }
+  }
+}
+```
+
+Lưu ý: danh sách `kieu_vao` là danh sách thay hẳn, nên phải ghi đủ các kiểu cũ muốn giữ, như trong ví dụ. Gói có hai file này đủ để dùng; máy kiểm từng khai báo, chỗ nào sai (thuộc tính lạ, tên ease lạ, mốc `giua` không tăng dần, sai kiểu dữ liệu, tên trùng kiểu có sẵn) thì khai báo đó bị bỏ kèm một dòng cảnh báo trong trang Gói gu, các khai báo còn lại và cả video vẫn dựng bình thường; tên kiểu vào không có thật cũng bị gỡ khỏi danh sách. Số ngoài khoảng cho phép được kẹp về mép khoảng và cũng có cảnh báo. Nếu lúc dựng hình mà khai báo vẫn hỏng (ví dụ file props sửa tay), chữ rơi về kiểu `slam` chứ video không dừng. Hai điểm cần biết: video dùng chữ GSAP vẫn vẽ các khối khai báo bằng bản vẽ thường (bản vẽ GSAP chỉ có tám kiểu cũ), và chữ chỉ giống nhau giữa các lần dựng vì chuyển động tính theo số khung chứ không dùng ngẫu nhiên.
 
 ## 7. Ghi đè đề bài AI bằng thư mục `ai/`
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Fork\AutoPost\Scheduling;
 
+use App\Fork\AutoPost\Hub\HubGu;
 use App\Fork\AutoPost\Models\AutoAccount;
 use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
@@ -22,11 +23,12 @@ final class PlanPreview
     public function __construct(
         private readonly Planner $planner,
         private readonly CartRules $cart,
+        private readonly HubGu $gu,
     ) {}
 
     /**
      * @param  iterable<AutoAccount>  $accounts
-     * @return array<string, array{slots: list<array<string, mixed>>, note: ?string, blocked: list<array<string, mixed>>, warnings: list<string>, allowed_count: int}> khoá là social_account_id
+     * @return array<string, array{slots: list<array<string, mixed>>, note: ?string, blocked: list<array<string, mixed>>, warnings: list<string>, allowed_count: int, gu_shortage?: list<string>}> khoá là social_account_id
      */
     public function forAccounts(iterable $accounts, ?CarbonImmutable $now = null, ?int $days = null): array
     {
@@ -43,7 +45,7 @@ final class PlanPreview
 
     /**
      * @param  array<int, true>  $taken
-     * @return array{slots: list<array<string, mixed>>, note: ?string, blocked: list<array<string, mixed>>, warnings: list<string>, allowed_count: int}
+     * @return array{slots: list<array<string, mixed>>, note: ?string, blocked: list<array<string, mixed>>, warnings: list<string>, allowed_count: int, gu_shortage?: list<string>}
      */
     public function forAccount(AutoAccount $auto, CarbonImmutable $now, ?int $days = null, array &$taken = []): array
     {
@@ -80,7 +82,12 @@ final class PlanPreview
             $out['note'] = 'Chưa có sản phẩm nào được chọn giỏ hàng hợp lệ nên chưa xếp được video.';
         }
 
-        $pool = $cart['allowed'] === [] ? collect() : $this->candidates($cart['allowed'], $taken);
+        $default = $this->gu->default();
+        $guSet = $auto->guSet($default);
+        $pool = $cart['allowed'] === [] ? collect() : $this->candidates($cart['allowed'], $taken, $guSet, $default);
+
+        // Mọi video đủ điều kiện kể cả gu khác: còn video chưa ghép mà kênh không lấy được = thiếu đúng gu (không mượn gu khác).
+        $anyGu = $cart['allowed'] === [] ? collect() : $this->candidates($cart['allowed'], $taken);
         $recent = $this->recentOf($id);
         $today = $this->doneToday($id, $tz);
         $links = $this->linksOf($id);
@@ -90,7 +97,9 @@ final class PlanPreview
             $video = $this->pick($pool, $recent, $today);
 
             if ($video === null) {
-                $out['slots'][] = ['at' => $slot->toIso8601String(), 'video' => null, 'reason' => $cart['allowed'] === [] ? 'chưa chọn giỏ hàng' : 'hết video có giỏ'];
+                $short = $anyGu->contains(fn (AutoVideo $v): bool => ! isset($taken[$v->id]));
+                $short && $out['gu_shortage'] = $guSet;
+                $out['slots'][] = ['at' => $slot->toIso8601String(), 'video' => null, 'reason' => $cart['allowed'] === [] ? 'chưa chọn giỏ hàng' : ($short ? 'thiếu video gu '.implode(', ', $guSet) : 'hết video có giỏ')];
 
                 continue;
             }
@@ -124,14 +133,16 @@ final class PlanPreview
      *
      * @param  array<string, list<?string>>  $allowed
      * @param  array<int, true>  $taken
+     * @param  ?list<string>  $guSet  null = không lọc gu
      * @return Collection<int, AutoVideo>
      */
-    private function candidates(array $allowed, array $taken): Collection
+    private function candidates(array $allowed, array $taken, ?array $guSet = null, string $default = ''): Collection
     {
         $enabled = AutoProduct::query()->where('enabled', true)->pluck('code')->all();
 
         return AutoVideo::query()
             ->eligibleNew()
+            ->when($guSet !== null, fn ($q) => $q->ofGus($guSet, $default))
             ->whereIn('product_code', $enabled)
             ->whereIn('product_code', array_keys($allowed))
             ->orderBy('batch_date')
@@ -244,6 +255,7 @@ final class PlanPreview
 
         return AutoVideo::query()
             ->notRieng()->notHeld()->where('status', AutoVideo::NEW)
+            ->ofGus($auto->guSet($this->gu->default()), $this->gu->default())
             ->whereIn('product_code', $hub->keys())
             ->selectRaw('product_code, quy_cach, count(*) as total')
             ->groupBy('product_code', 'quy_cach')

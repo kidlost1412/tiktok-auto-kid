@@ -149,15 +149,21 @@ final class AutoController extends Controller
             // Kho và số ngày còn đủ theo từng gu: tồn (new + giữ chỗ/hẹn giờ chưa đăng) chia cho nhu cầu/ngày của các kênh.
             $catalog = app(HubGu::class)->catalog();
             $names = collect($catalog['goi'])->pluck('ten', 'id');
-            $byGu = collect(GuDemand::byGu(app(GuDemand::class)->compute()))->map(function (array $g, string $id) use ($names): array {
+            $guNew = app(GuDemand::class)->newByGu($catalog['mac_dinh']);
+            $byGu = collect(GuDemand::byGu(app(GuDemand::class)->compute()))->map(function (array $g, string $id) use ($names, $guNew): array {
                 return [
                     'gu' => $id,
                     'name' => (string) ($names[$id] ?? $id),
+                    'new' => (int) ($guNew[$id] ?? 0),
                     'stock' => $g['ton'],
                     'daily' => round($g['daily'], 1),
                     'days_left' => $g['daily'] > 0 ? round($g['ton'] / $g['daily'], 1) : null,
                 ];
             })->sortBy('gu')->values()->all();
+
+            // Video còn chờ nhưng gu không còn trong danh sách gói của hub (chỉ báo khi hub trả được danh sách).
+            $guIds = $names->keys()->map(fn ($k): string => (string) $k)->all();
+            $guOrphans = $guIds === [] ? 0 : collect($guNew)->reject(fn ($n, $id): bool => in_array((string) $id, $guIds, true))->sum();
 
             return [
                 'new_total' => $newTotal,
@@ -165,6 +171,7 @@ final class AutoController extends Controller
                 'waiting_total' => $waitingTotal,
                 'blocked_total' => max(0, $waitingTotal - $newTotal),
                 'by_gu' => $byGu,
+                'gu_orphans' => (int) $guOrphans,
                 'daily_cap' => (int) $dailyCap,
                 'days_left' => $dailyCap > 0 ? round($pool / $dailyCap, 1) : null,
                 'low' => $dailyCap > 0 ? $pool < $dailyCap : $pool === 0,
@@ -520,6 +527,9 @@ final class AutoController extends Controller
         }
 
         $preview = app(PlanPreview::class)->forAccounts($autoAccounts->values(), $now, count($labels));
+        $guCatalog = app(HubGu::class)->catalog();
+        $guNames = collect($guCatalog['goi'])->pluck('ten', 'id');
+        $guNew = app(GuDemand::class)->newByGu($guCatalog['mac_dinh']);
         $hub = AutoProduct::query()->get()->keyBy('code');
         $window = DirectWindow::get();
         $channels = [];
@@ -628,9 +638,15 @@ final class AutoController extends Controller
                 ->whereRaw('COALESCE(scheduled_for, posted_at, updated_at) >= ? AND COALESCE(scheduled_for, posted_at, updated_at) < ?', [$start->utc(), $start->addDay()->utc()])
                 ->get(['id', 'status', 'posted_at']);
 
+            // Thiếu hàng đúng gu của kênh: preview báo (gu khác còn hàng) hoặc kho không còn video nào của cả bộ gu.
+            $guSet = $auto?->guSet($guCatalog['mac_dinh']) ?? [];
+            $guShort = $p['gu_shortage']
+                ?? ($auto?->enabled && $guSet !== [] && array_sum(array_map(fn (string $g): int => $guNew[$g] ?? 0, $guSet)) === 0 ? $guSet : null);
+
             $channels[$a->id] = [
                 'items' => $items,
                 'note' => $p['note'],
+                'gu_shortage' => $guShort === null ? null : array_map(fn (string $g): string => (string) ($guNames[$g] ?? $g), $guShort),
                 'cart_stale' => $cartStale,
                 'blocked' => collect($p['blocked'])->map(fn (array $b): array => [...$b, 'image' => $images->forCode($b['code'] ?? null)])->all(),
                 'warnings' => array_slice($p['warnings'], 0, 6),

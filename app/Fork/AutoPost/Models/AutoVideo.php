@@ -95,6 +95,18 @@ class AutoVideo extends Model
     }
 
     /**
+     * Chỉ video thuộc một trong các gu `$set` (video gu NULL tính là gu mặc định `$default`). Dùng chung cho
+     * reserveNext và PlanPreview để bộ lọc gu không lệch nhau.
+     *
+     * @param  Builder<static>  $q
+     * @param  list<string>  $set
+     */
+    public function scopeOfGus(Builder $q, array $set, string $default): Builder
+    {
+        return $q->where(fn ($w) => $w->whereIn('gu', $set)->when(in_array($default, $set, true), fn ($x) => $x->orWhereNull('gu')));
+    }
+
+    /**
      * Bỏ video chủ app vừa "Bỏ xếp lịch" để sửa (meta.owner_hold, xem PostEdits).
      *
      * @param  Builder<static>  $q

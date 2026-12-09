@@ -113,6 +113,29 @@ final class GuDemand
     }
 
     /**
+     * Video `new` đủ điều kiện giữ chỗ (cùng bộ lọc reserveNext) theo gu; gu NULL = gu mặc định.
+     *
+     * @return array<string, int>
+     */
+    public function newByGu(string $default): array
+    {
+        $out = [];
+
+        AutoVideo::query()
+            ->eligibleNew()
+            ->whereIn('product_code', AutoProduct::query()->where('enabled', true)->select('code'))
+            ->selectRaw('gu, count(*) as total')
+            ->groupBy('gu')
+            ->get()
+            ->each(function ($row) use (&$out, $default): void {
+                $g = $row->gu ?? $default;
+                $out[$g] = ($out[$g] ?? 0) + (int) $row->total;
+            });
+
+        return $out;
+    }
+
+    /**
      * Gộp theo gu cho trang Tự động đăng: nhu cầu/ngày và tồn.
      *
      * @param  array{nhu_cau: array<string, array<string, float>>, ton: array<string, array<string, int>>}  $c

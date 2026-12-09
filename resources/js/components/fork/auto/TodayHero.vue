@@ -41,6 +41,7 @@ const props = defineProps<{
         by_gu?: {
             gu: string;
             name: string;
+            new?: number;
             stock: number;
             days_left: number | null;
         }[];
@@ -488,9 +489,16 @@ const label = 'text-xs font-medium text-muted-foreground';
             >
                 Theo gu:
                 <template v-for="(g, i) in stock.by_gu" :key="g.gu"
-                    >{{ i ? ' · ' : '' }}{{ g.name }} {{ fmtNum(g.stock)
-                    }}<template v-if="g.days_left !== null">
-                        (~{{ g.days_left }} ngày)</template
+                    >{{ i ? ' · ' : '' }}{{ g.name }}
+                    {{ fmtNum(g.new ?? g.stock) }} chờ<template
+                        v-if="g.days_left !== null"
+                    >
+                        (~{{
+                            g.days_left.toLocaleString('vi-VN', {
+                                maximumFractionDigits: 1,
+                            })
+                        }}
+                        ngày)</template
                     ></template
                 >
             </div>
