@@ -95,12 +95,11 @@ class RiengAnalyzer
     /**
      * Cho AI xem một video và lưu kết quả vào meta.ai. Trả về meta.ai mới.
      *
-     * Đi theo bậc thang, dừng ngay khi AI chắc chắn sản phẩm:
-     *   1. model + mức nghĩ đã chọn, xem khung hình + ảnh sản phẩm mẫu;
-     *   2. nghe thêm lời nói trong video (Whisper trên máy);
-     *   3. cùng model, nâng mức nghĩ lên cao nhất model đó có;
-     *   4. lần lượt các model khác của tài khoản, mức nghĩ cao nhất.
+     * Đúng 2 bậc, dừng ngay khi AI chắc chắn sản phẩm (xem plan()):
+     *   1. Luna, mức nghĩ đã chọn (tối đa High), xem khung hình + ảnh mẫu + lời nói trong video;
+     *   2. Terra 6.1, High, như trên.
      * Bậc nào lỗi (trả sai định dạng...) thì sang bậc kế ngay, không đợi. Hết bậc vẫn không chắc thì giữ kết quả tốt nhất.
+     * Thử lại sau (tries, next_try_at, "Thử lại ngay") cũng chỉ lặp lại đúng 2 bậc này, không bao giờ leo thang.
      *
      * @return array<string, mixed>
      */
@@ -139,34 +138,21 @@ class RiengAnalyzer
             $best = null;
             $lastError = null;
 
-            // Bộ nghe đã cài thì nghe ngay từ bậc 1 (miễn phí, chạy trên máy): tránh AI nhìn chai giống nhau mà đoán sai.
-            $hearFirst = $loi !== null || $this->speech()->ready();
+            // Lời nói nghe một lần (Whisper trên máy, miễn phí) rồi dùng cho cả 2 bậc; chưa có bộ nghe thì chỉ xem hình.
+            $listened = $loi !== null;
 
             foreach ($plan as $i => $step) {
                 if ($i > 0 && microtime(true) - $started > $budgetSeconds) {
                     break;
                 }
 
-                if ($hearFirst) {
-                    if ($step['chi_loi']) {
-                        continue; // bậc 1 đã nghe rồi: bậc "nghe thêm" thừa
-                    }
-
-                    $step['loi'] = true;
-                    $step['ten'] = str_replace(' · xem hình', ' · xem hình + nghe lời nói', $step['ten']);
-                }
-
-                if ($step['loi'] && $loi === null) {
+                if ($step['loi'] && ! $listened) {
+                    $listened = true;
                     $this->progress($video, $prev, $i + 1, count($plan), 'Đang nghe lời nói trong video', $now);
                     $loi = $this->speech()->transcribe((string) $video->path);
 
                     if ($loi === null) {
                         $steps[] = ['buoc' => $step['ten'], 'ket_qua' => 'bỏ qua: bộ nghe lời nói chưa sẵn sàng'];
-
-                        // Không có lời nói thì bậc "nghe thêm" giống hệt bậc 1: bỏ qua, sang bậc kế.
-                        if ($step['chi_loi']) {
-                            continue;
-                        }
                     }
                 }
 
@@ -263,42 +249,66 @@ class RiengAnalyzer
     }
 
     /**
-     * Các bậc thử cho một video (xem analyze()).
+     * Đúng 2 bậc cho một video (xem analyze()): Luna (mức nghĩ đã chọn, tối đa High) rồi Terra 6.1 (High).
+     * Cả hai đều xem khung hình + ảnh mẫu + lời nói (nếu nghe được). Không model nào khác, không mức nào trên High.
      *
-     * @return list<array{ten: string, model: string, effort: string, loi: bool, chi_loi: bool}>
+     * @return list<array{ten: string, model: string, effort: string, loi: bool}>
      */
     public function plan(array $settings): array
     {
         $acct = $this->accounts->pick();
         $list = $acct !== null ? ($this->accounts->knownModels($acct) ?? $this->accounts->models($acct)) : null;
         $list = is_array($list) && $list !== [] ? $list : RiengAutoSettings::MODELS;
-        $base = $acct !== null ? $this->accounts->modelFor($acct, (string) $settings['model'])[0] : (string) $settings['model'];
-        $effortsOf = fn (string $m): array => array_values((array) ($list[$m]['efforts'] ?? RiengAutoSettings::MODELS[$m]['efforts'] ?? array_keys(RiengAutoSettings::EFFORTS)));
-        $top = function (string $m) use ($effortsOf): string {
-            $e = $effortsOf($m);
+        $cap = array_keys(RiengAutoSettings::EFFORTS);
+        $plan = [];
 
-            return (string) (end($e) ?: 'high');
-        };
-        $name = fn (string $m): string => (string) ($list[$m]['name'] ?? RiengAutoSettings::MODELS[$m]['name'] ?? $m);
-        $label = fn (string $e): string => RiengAutoSettings::EFFORTS[$e] ?? $e;
-        $effort = self::nearestEffort($effortsOf($base), (string) $settings['effort']);
+        // Bậc 1 = họ Luna (bản mới nhất của tài khoản; không có thì model mặc định của tài khoản);
+        // bậc 2 = họ Terra (không có thì dừng ở bậc 1, không đổi sang họ khác).
+        $luna = self::family($list, 'luna') ?? ($acct !== null ? $this->accounts->modelFor($acct, RiengAutoSettings::LADDER[0])[0] : RiengAutoSettings::LADDER[0]);
+        $terra = self::family($list, 'terra');
+        $models = [$luna];
 
-        $plan = [
-            ['ten' => "{$name($base)} · {$label($effort)} · xem hình", 'model' => $base, 'effort' => $effort, 'loi' => false, 'chi_loi' => false],
-            ['ten' => "{$name($base)} · {$label($effort)} · nghe thêm lời nói", 'model' => $base, 'effort' => $effort, 'loi' => true, 'chi_loi' => true],
-        ];
-
-        if ($top($base) !== $effort) {
-            $plan[] = ['ten' => "{$name($base)} · {$label($top($base))} (nghĩ kỹ nhất)", 'model' => $base, 'effort' => $top($base), 'loi' => true, 'chi_loi' => false];
+        if ($terra !== null && $terra !== $luna) {
+            $models[] = $terra;
         }
 
-        foreach (array_keys($list) as $m) {
-            if ($m !== $base) {
-                $plan[] = ['ten' => "Đổi model {$name((string) $m)} · {$label($top((string) $m))}", 'model' => (string) $m, 'effort' => $top((string) $m), 'loi' => true, 'chi_loi' => false];
-            }
+        foreach ($models as $i => $m) {
+            $efforts = array_values(array_intersect((array) ($list[$m]['efforts'] ?? RiengAutoSettings::MODELS[$m]['efforts'] ?? $cap), $cap));
+            $want = $i === 0 ? RiengAutoSettings::capEffort((string) $settings['effort']) : RiengAutoSettings::MAX_EFFORT;
+            $effort = self::nearestEffort($efforts, $want);
+            $name = (string) ($list[$m]['name'] ?? RiengAutoSettings::MODELS[$m]['name'] ?? $m);
+            $plan[] = ['ten' => "{$name} · ".(RiengAutoSettings::EFFORTS[$effort] ?? $effort).' · xem hình + nghe lời nói', 'model' => $m, 'effort' => $effort, 'loi' => true];
         }
 
         return $plan;
+    }
+
+    /**
+     * Model của họ $family (luna/terra) trong danh sách tài khoản, chọn bản số cao nhất (6.1 > 6 > 5.6); null nếu không có.
+     *
+     * @param  array<string, mixed>  $list
+     */
+    public static function family(array $list, string $family): ?string
+    {
+        $best = null;
+        $bestVer = '';
+
+        foreach ($list as $id => $m) {
+            $id = (string) $id;
+
+            if (! str_contains(mb_strtolower($id.' '.($m['name'] ?? '')), $family) || str_contains($id, 'sol')) {
+                continue;
+            }
+
+            $ver = preg_match('/\d+(?:\.\d+)*/', $id, $mm) === 1 ? $mm[0] : '0';
+
+            if ($best === null || version_compare($ver, $bestVer, '>')) {
+                $best = $id;
+                $bestVer = $ver;
+            }
+        }
+
+        return $best;
     }
 
     /** Ghi "AI đang xem, bậc mấy" để trang hiện tiến độ; không đụng kết quả cũ. */
@@ -431,9 +441,11 @@ class RiengAnalyzer
     /** Mức nghĩ model đó có; không có mức đã chọn thì lấy mức gần nhất thấp hơn. */
     private function effortFor(string $id, string $model, string $effort): string
     {
+        $effort = RiengAutoSettings::capEffort($effort);
         $efforts = $this->accounts->knownModels($id)[$model]['efforts'] ?? null;
 
-        return is_array($efforts) ? self::nearestEffort(array_values($efforts), $effort) : $effort;
+        // Luôn kẹp tối đa High, dù tài khoản có xhigh/max/ultra.
+        return is_array($efforts) ? self::nearestEffort(array_values(array_intersect($efforts, array_keys(RiengAutoSettings::EFFORTS))), $effort) : $effort;
     }
 
     /** @param  list<string>  $efforts */
@@ -456,6 +468,14 @@ class RiengAnalyzer
         return $best;
     }
 
+    /** Không bao giờ dùng model Sol (chủ app không muốn model quá cao), dù tài khoản chỉ có / mặc định là Sol. */
+    private static function refuseSol(string $model): void
+    {
+        if (str_contains($model, 'sol')) {
+            throw new NoAccount("Tài khoản không có Luna/Terra, app không dùng model {$model}.");
+        }
+    }
+
     private function askAny(string $model, string $effort, bool $fast, string $prompt, array $images, string $work): array
     {
         $tried = [];
@@ -466,6 +486,7 @@ class RiengAnalyzer
             try {
                 // Tài khoản không có model đã chọn (vd gói free) thì dùng model mặc định của tài khoản đó.
                 [$use, $canFast] = $this->accounts->modelFor($id, $model);
+                self::refuseSol($use);
 
                 try {
                     $answer = $this->codex->ask($id, $use, $this->effortFor($id, $use, $effort), $prompt, $images, $work, $fast && $canFast);
@@ -478,6 +499,7 @@ class RiengAnalyzer
                         }
 
                         [$use, $canFast] = $alt;
+                        self::refuseSol($use);
                         $answer = $this->codex->ask($id, $use, $this->effortFor($id, $use, $effort), $prompt, $images, $work, $fast && $canFast);
                     } else {
                         throw $e;
@@ -491,7 +513,9 @@ class RiengAnalyzer
             } catch (CodexLimited $e) {
                 $this->accounts->markLimited($id, $e->minutes !== null ? CarbonImmutable::now()->addMinutes($e->minutes) : null);
             } catch (RuntimeException $e) {
-                $this->accounts->markError($id, $e->getMessage());
+                if (! $e instanceof NoAccount) {
+                    $this->accounts->markError($id, $e->getMessage());
+                }
 
                 throw $e;
             }

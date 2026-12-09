@@ -28,20 +28,32 @@ final class RiengAutoSettings
      * @var array<string, array{name: string, note: string, efforts: list<string>}>
      */
     public const array MODELS = [
-        'gpt-6.1-terra' => ['name' => 'GPT-6.1 Terra', 'note' => 'Model Codex dòng 6.1', 'efforts' => ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']],
-        'gpt-6.1-sol' => ['name' => 'GPT-6.1-Sol', 'note' => 'Model chính mới nhất', 'efforts' => ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']],
-        'gpt-6-luna' => ['name' => 'GPT-6-Luna', 'note' => 'Nhanh, tiết kiệm, cho việc dễ', 'efforts' => ['low', 'medium', 'high', 'xhigh', 'max']],
+        'gpt-6-luna' => ['name' => 'GPT-6-Luna', 'note' => 'Nhanh, tiết kiệm, thử trước', 'efforts' => ['low', 'medium', 'high']],
+        'gpt-6.1-terra' => ['name' => 'GPT-6.1 Terra', 'note' => 'Thử sau nếu Luna chưa chắc', 'efforts' => ['low', 'medium', 'high']],
     ];
 
-    /** Mức nghĩ (reasoning effort) của Codex, tên như trong Codex. */
+    /** Bậc thang AI xem video: đúng 2 lần hỏi, Luna rồi Terra, không model nào khác. */
+    public const array LADDER = ['gpt-6-luna', 'gpt-6.1-terra'];
+
+    /** Mức nghĩ cao nhất được dùng (chủ app không muốn xhigh/max/ultra). */
+    public const string MAX_EFFORT = 'high';
+
+    /** Mức nghĩ (reasoning effort) của Codex, tên như trong Codex; chỉ tới High. */
     public const array EFFORTS = [
         'low' => 'Low',
         'medium' => 'Medium',
         'high' => 'High',
-        'xhigh' => 'Extra high',
-        'max' => 'Max',
-        'ultra' => 'Ultra',
     ];
+
+    /** Kẹp mức nghĩ về tối đa High: mức cao hơn (xhigh/max/ultra) hay mức lạ đều thành High / mặc định. */
+    public static function capEffort(string $effort): string
+    {
+        if (isset(self::EFFORTS[$effort])) {
+            return $effort;
+        }
+
+        return in_array($effort, ['xhigh', 'max', 'ultra'], true) ? self::MAX_EFFORT : self::DEFAULTS['effort'];
+    }
 
     public const array DEFAULTS = [
         'enabled' => false,
@@ -97,8 +109,8 @@ final class RiengAutoSettings
             }
         }
 
-        // Model có thể là model riêng của tài khoản (Codex trả về), không chỉ danh sách có sẵn.
-        $model = preg_match('/^[a-z0-9][a-z0-9.\-]{1,60}$/', (string) $s['model']) === 1 ? (string) $s['model'] : self::DEFAULTS['model'];
+        // Chỉ Luna / Terra (cũ lưu Sol hay model khác thì về Luna).
+        $model = in_array($s['model'], self::LADDER, true) ? (string) $s['model'] : self::DEFAULTS['model'];
 
         return [
             'enabled' => (bool) $s['enabled'],
@@ -107,7 +119,7 @@ final class RiengAutoSettings
             'approve_first' => (bool) $s['approve_first'],
             'duplicates' => in_array($s['duplicates'], ['ask', 'allow'], true) ? $s['duplicates'] : 'ask',
             'model' => $model,
-            'effort' => in_array((string) $s['effort'], self::MODELS[$model]['efforts'] ?? array_keys(self::EFFORTS), true) ? (string) $s['effort'] : self::DEFAULTS['effort'],
+            'effort' => self::capEffort((string) $s['effort']),
             'fast' => (bool) $s['fast'],
             'folder_channels' => $folders,
         ];

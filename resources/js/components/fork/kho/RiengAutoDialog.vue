@@ -409,9 +409,8 @@ onBeforeUnmount(() => {
 
 // ---- Model + mức nghĩ: chỉ hiện mức nghĩ model đó có.
 // Model đang dùng thật: model đã chọn, hoặc model app thay vào khi tài khoản không có model đã chọn.
-const curModel = computed(
-    () => data.value?.model_effective ?? s.value?.model ?? '',
-);
+// Mức nghĩ áp cho Luna (bậc 1, model đầu danh sách); Terra luôn High.
+const curModel = computed(() => Object.keys(data.value?.models ?? {})[0] ?? '');
 
 const modelEfforts = computed(() => {
     const m = data.value?.models[curModel.value];
@@ -456,14 +455,6 @@ const retryAll = async () => {
     } else {
         toast.error('Chưa thử lại được, anh bấm lại nhé');
     }
-};
-
-const pickModel = (key: string) => {
-    const efforts = data.value?.models[key]?.efforts ?? [];
-    const effort = efforts.includes(s.value?.effort ?? '')
-        ? s.value?.effort
-        : 'low';
-    save({ model: key, effort });
 };
 
 // ---- Kiểu chung: lựa chọn dạng thẻ, đang chọn = viền đậm + chấm tròn đầy.
@@ -869,46 +860,20 @@ const hintCls = 'text-sm leading-snug text-foreground/70';
 
                     <div class="flex flex-col gap-1.5">
                         <span class="font-medium">Model</span>
-                        <div class="grid gap-2 sm:grid-cols-2">
-                            <button
-                                v-for="(m, key) in data.models"
-                                :key="key"
-                                type="button"
-                                :class="optionCls(curModel === key)"
-                                :aria-pressed="curModel === key"
-                                :data-testid="`fork-rieng-model-${key}`"
-                                @click="pickModel(String(key))"
-                            >
-                                <span :class="dotCls(curModel === key)">
-                                    <span
-                                        v-if="curModel === key"
-                                        class="size-1.5 rounded-full bg-white dark:bg-primary-foreground"
-                                    />
-                                </span>
-                                <span class="min-w-0">
-                                    <span class="block font-semibold">{{
-                                        m.name
-                                    }}</span>
-                                    <span :class="hintCls">{{ m.note }}</span>
-                                </span>
-                            </button>
-                        </div>
-                        <span
-                            v-if="data.model_effective"
-                            class="text-sm text-warning"
-                            >Model chọn trước đây ({{ s.model }}) tài khoản của
-                            anh không dùng được, app tự dùng
-                            {{
-                                data.models[data.model_effective]?.name ??
-                                data.model_effective
-                            }}
-                            thay.</span
+                        <div
+                            class="rounded-xl border bg-muted/40 px-3 py-3 font-semibold"
+                            data-testid="fork-rieng-model-ladder"
                         >
-                        <span
-                            v-else-if="data.models_from_accounts"
-                            :class="hintCls"
-                            >Chỉ hiện model tài khoản ChatGPT của anh dùng
-                            được.</span
+                            {{
+                                Object.values(data.models)
+                                    .map((m) => m.name)
+                                    .join(' → ')
+                            }}
+                            (tối đa High)
+                        </div>
+                        <span :class="hintCls"
+                            >Mỗi video AI chỉ xem tối đa 2 lần: Luna trước, chưa
+                            chắc thì Terra 6.1. Không dùng model cao hơn.</span
                         >
                     </div>
 

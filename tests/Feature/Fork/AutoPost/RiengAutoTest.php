@@ -416,15 +416,28 @@ test('the app finds codex.exe it installed itself, without PATH or a global npm 
 });
 
 test('real Codex model names, efforts limited to what the model has, and the Fast switch', function () {
-    $r = $this->actingAs($this->owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-6-luna', 'effort' => 'xhigh', 'fast' => true])->assertOk()->json();
+    $r = $this->actingAs($this->owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-6-luna', 'effort' => 'high', 'fast' => true])->assertOk()->json();
 
-    expect($r['settings'])->toMatchArray(['model' => 'gpt-6-luna', 'effort' => 'xhigh', 'fast' => true])
-        ->and($r['models']['gpt-6.1-sol']['name'])->toBe('GPT-6.1-Sol')
-        ->and($r['models']['gpt-6-luna']['efforts'])->not->toContain('ultra')
-        ->and($r['efforts']['xhigh'])->toBe('Extra high');
+    expect($r['settings'])->toMatchArray(['model' => 'gpt-6-luna', 'effort' => 'high', 'fast' => true])
+        ->and(array_keys($r['models']))->toBe(['gpt-6-luna', 'gpt-6.1-terra'])
+        ->and($r['models']['gpt-6-luna']['efforts'])->toBe(['low', 'medium', 'high'])
+        ->and(array_keys($r['efforts']))->toBe(['low', 'medium', 'high']);
 
-    // Luna không có mức Ultra: về mức mặc định.
-    expect(RiengAutoSettings::update(['effort' => 'ultra'])['effort'])->toBe('low');
+    // Không có xhigh/max/ultra và không có Sol khi lưu từ trang.
+    $this->actingAs($this->owner)->patchJson('/auto/kho/rieng/tu-dong', ['effort' => 'xhigh'])->assertUnprocessable();
+    $this->actingAs($this->owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-6.1-sol'])->assertUnprocessable();
+});
+
+test('saved settings with Sol or Ultra are coerced on read: never above Terra/High', function () {
+    foreach ([['gpt-6.1-sol', 'ultra'], ['gpt-5.5', 'xhigh'], ['gpt-6-luna', 'max']] as [$model, $effort]) {
+        \App\Fork\AutoPost\Models\AutoSetting::write(RiengAutoSettings::KEY, json_encode(['model' => $model, 'effort' => $effort]));
+        $s = RiengAutoSettings::get();
+
+        expect($s['model'])->toBeIn(RiengAutoSettings::LADDER)->and($s['model'])->not->toContain('sol')->and($s['effort'])->toBe('high');
+    }
+
+    expect(RiengAutoSettings::update(['effort' => 'ultra'])['effort'])->toBe('high')
+        ->and(RiengAutoSettings::update(['effort' => 'zzz'])['effort'])->toBe('low');
 });
 
 // ---------------------------------------------------------------- Trang cài đặt + sửa video
@@ -435,11 +448,11 @@ test('settings save, folder channels keep only own channels and the cards carry 
     $folder = RiengFolder::create(['path' => $this->own, 'name' => 'Của tôi']);
 
     $r = $this->actingAs($owner)->patchJson('/auto/kho/rieng/tu-dong', [
-        'enabled' => true, 'caption_mode' => 'ai', 'approve_first' => true, 'model' => 'gpt-6.1-sol', 'effort' => 'high',
+        'enabled' => true, 'caption_mode' => 'ai', 'approve_first' => true, 'model' => 'gpt-6.1-terra', 'effort' => 'high',
         'folder_channels' => [(string) $folder->id => [$a->id, 'kenh-la'], '999' => [$a->id]],
     ])->assertOk()->json();
 
-    expect($r['settings']['model'])->toBe('gpt-6.1-sol')->and($r['settings']['folder_channels'])->toBe([(string) $folder->id => [$a->id]])
+    expect($r['settings']['model'])->toBe('gpt-6.1-terra')->and($r['settings']['folder_channels'])->toBe([(string) $folder->id => [$a->id]])
         ->and($r['channels'][0]['id'])->toBe($a->id)->and($r['products'])->toHaveCount(2);
 
     $this->actingAs($owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-4'])->assertUnprocessable();
@@ -564,7 +577,7 @@ test('retry now resets failed videos, clears account errors, and runs again afte
 
     // Đổi model: thử lại ngay.
     $err->forceFill(['meta' => ['ai' => ['state' => 'error', 'tries' => 2, 'next_try_at' => $later]] + (array) $err->meta])->save();
-    $this->actingAs($this->owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-6.1-sol', 'effort' => 'low'])->assertOk();
+    $this->actingAs($this->owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-6.1-terra', 'effort' => 'medium'])->assertOk();
     expect(data_get($err->refresh()->meta, 'ai.tries'))->toBe(0);
 
     // App lên bản mới: lượt AI đầu tiên cho video lỗi thử lại ngay (mỗi bản một lần).
@@ -609,9 +622,9 @@ test('the settings payload offers the models the signed-in accounts really have'
 
     $r = $this->actingAs($this->owner)->getJson('/auto/kho/rieng/tu-dong')->assertOk()->json();
     expect($r['models_from_accounts'])->toBeTrue()->and(array_keys($r['models']))->toBe(['gpt-6-luna', 'gpt-5.6-terra'])
-        ->and($r['model_effective'])->toBe('gpt-6-luna');
+        ->and($r['model_effective'])->toBeNull();
 
-    $this->actingAs($this->owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-5.6-terra'])->assertOk()->assertJsonPath('settings.model', 'gpt-5.6-terra')->assertJsonPath('model_effective', null);
+    $this->actingAs($this->owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-6.1-terra'])->assertOk()->assertJsonPath('settings.model', 'gpt-6.1-terra');
 });
 
 test('when ChatGPT says the model is not available the app switches to another model of that account and retries once', function () {
@@ -624,52 +637,110 @@ test('when ChatGPT says the model is not available the app switches to another m
     // Codex giả không trả lời gì: app dùng danh sách đã nhớ, bỏ model bị từ chối.
     file_put_contents($this->gpt.'/dummy-codex.cmd', "@echo off\r\nexit /b 1\r\n");
     config(['fork.auto.codex_path' => $this->gpt.'/dummy-codex.cmd']);
-    $codex = fakeCodex([new RuntimeException('Tài khoản ChatGPT không dùng được model gpt-6.1-terra.'), '{"ma":"nano-dong","chac":"cao","ly_do":"","tom_tat":"","caption":"c"}']);
+    $codex = fakeCodex([new RuntimeException('Tài khoản ChatGPT không dùng được model gpt-6-luna.'), '{"ma":"nano-dong","chac":"cao","ly_do":"","tom_tat":"","caption":"c"}']);
 
     $ai = fakeAnalyzer($codex)->analyze(($this->rieng)('f.mp4'));
 
-    expect($ai['state'])->toBe('ok')->and(array_column($codex->calls, 1))->toBe(['gpt-6.1-terra', 'gpt-6-luna'])
-        ->and(app(ChatGptAccounts::class)->knownModels('tk-aaaaaaaa'))->not->toHaveKey('gpt-6.1-terra');
+    expect($ai['state'])->toBe('ok')->and(array_column($codex->calls, 1))->toBe(['gpt-6-luna', 'gpt-6.1-terra'])
+        ->and(app(ChatGptAccounts::class)->knownModels('tk-aaaaaaaa'))->not->toHaveKey('gpt-6-luna');
 });
 
-test('when the AI is not sure it listens to the speech, thinks harder, then switches model, and stops as soon as it is sure', function () {
+test('the AI makes exactly two calls: newest Luna then newest Terra, effort never above High, never Sol', function () {
     ($this->gptAccount)('tk-aaaaaaaa');
+    $all = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
     Cache::put('fork-rieng:chatgpt-models:tk-aaaaaaaa', [
-        'gpt-6-luna' => ['name' => 'GPT-6-Luna', 'note' => '', 'efforts' => ['low', 'medium', 'high', 'xhigh', 'max'], 'fast' => false, 'default' => true],
-        'gpt-5.6-terra' => ['name' => 'GPT-5.6-Terra', 'note' => '', 'efforts' => ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'], 'fast' => false, 'default' => false],
+        'gpt-5.5' => ['name' => 'GPT-5.5', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => true],
         'gpt-5.6-luna' => ['name' => 'GPT-5.6-Luna', 'note' => '', 'efforts' => ['low', 'max'], 'fast' => false, 'default' => false],
+        'gpt-6-luna' => ['name' => 'GPT-6-Luna', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
+        'gpt-6.1-terra' => ['name' => 'GPT-6.1 Terra', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
+        'gpt-6.1-sol' => ['name' => 'GPT-6.1-Sol', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
     ], now()->addHour());
-    RiengAutoSettings::update(['model' => 'gpt-6-luna', 'effort' => 'low']);
     $an = fakeAnalyzer(fakeCodex([]));
+    $shape = fn () => array_map(fn ($s) => [$s['model'], $s['effort'], $s['loi']], $an->plan(RiengAutoSettings::get()));
 
-    expect(array_map(fn ($s) => [$s['model'], $s['effort'], $s['loi']], $an->plan(RiengAutoSettings::get())))->toBe([
-        ['gpt-6-luna', 'low', false],
-        ['gpt-6-luna', 'low', true],
-        ['gpt-6-luna', 'max', true],
-        ['gpt-5.6-terra', 'ultra', true],
-        ['gpt-5.6-luna', 'max', true],
-    ]);
+    RiengAutoSettings::update(['effort' => 'low']);
+    expect($shape())->toBe([['gpt-6-luna', 'low', true], ['gpt-6.1-terra', 'high', true]]);
 
+    // Cài đặt cũ Ultra / Sol cũng chỉ ra đúng 2 bậc, mức nghĩ tối đa High.
+    \App\Fork\AutoPost\Models\AutoSetting::write(RiengAutoSettings::KEY, json_encode(['model' => 'gpt-6.1-sol', 'effort' => 'ultra']));
+    expect($shape())->toBe([['gpt-6-luna', 'high', true], ['gpt-6.1-terra', 'high', true]]);
+
+    // Luna cũ chỉ có low/max: lấy mức gần nhất không quá High.
+    Cache::put('fork-rieng:chatgpt-models:tk-aaaaaaaa', [
+        'gpt-5.6-luna' => ['name' => 'GPT-5.6-Luna', 'note' => '', 'efforts' => ['low', 'max'], 'fast' => false, 'default' => true],
+        'gpt-6.1-terra' => ['name' => 'T', 'note' => '', 'efforts' => ['medium', 'xhigh'], 'fast' => false, 'default' => false],
+    ], now()->addHour());
+    expect($shape())->toBe([['gpt-5.6-luna', 'low', true], ['gpt-6.1-terra', 'medium', true]]);
+
+    // Không có Terra: dừng sau Luna, không đổi sang họ khác (sol, gpt-5.5...).
+    Cache::put('fork-rieng:chatgpt-models:tk-aaaaaaaa', [
+        'gpt-5.5' => ['name' => 'GPT-5.5', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => true],
+        'gpt-5.6-luna' => ['name' => 'GPT-5.6-Luna', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
+        'gpt-6.1-sol' => ['name' => 'Sol', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
+    ], now()->addHour());
+    expect($shape())->toBe([['gpt-5.6-luna', 'high', true]]);
+
+    // Không có Luna: model mặc định của tài khoản; không có Terra thì chỉ 1 bậc.
+    Cache::put('fork-rieng:chatgpt-models:tk-aaaaaaaa', [
+        'gpt-5.5' => ['name' => 'GPT-5.5', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => true],
+        'gpt-6.1-sol' => ['name' => 'Sol', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
+    ], now()->addHour());
+    expect($shape())->toBe([['gpt-5.5', 'high', true]]);
+});
+
+test('luna then terra with speech: stops when sure, never a third call, and retries never escalate', function () {
+    ($this->gptAccount)('tk-aaaaaaaa');
+    $all = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+    Cache::put('fork-rieng:chatgpt-models:tk-aaaaaaaa', [
+        'gpt-5.5' => ['name' => 'GPT-5.5', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => true],
+        'gpt-5.6-luna' => ['name' => 'GPT-5.6-Luna', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
+        'gpt-6.1-terra' => ['name' => 'GPT-6.1 Terra', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
+        'gpt-6.1-sol' => ['name' => 'GPT-6.1-Sol', 'note' => '', 'efforts' => $all, 'fast' => false, 'default' => false],
+    ], now()->addHour());
+    RiengAutoSettings::update(['effort' => 'medium']);
     $vague = '{"ma":null,"chac":"thap","ly_do":"","tom_tat":"","caption":"c"}';
-    $codex = fakeCodex([$vague, 'không phải json', $vague, '{"ma":"tc01","chac":"cao","ly_do":"nghe tên","tom_tat":"","caption":"c4"}', 'không dùng tới']);
     $speech = fakeSpeech('Hôm nay em giới thiệu TC01 cho bà con');
     $v = ($this->rieng)('l.mp4');
 
+    $codex = fakeCodex([$vague, '{"ma":"tc01","chac":"cao","ly_do":"nghe tên","tom_tat":"","caption":"c4"}', 'không dùng tới']);
     $ai = fakeAnalyzer($codex, $speech)->analyze($v);
 
     expect($ai['state'])->toBe('ok')->and($ai['product_code'])->toBe('tc01')->and($v->refresh()->product_code)->toBe('tc01')
-        ->and(array_map(fn ($c) => [$c[1], $c[2]], $codex->calls))->toBe([['gpt-6-luna', 'low'], ['gpt-6-luna', 'low'], ['gpt-6-luna', 'max'], ['gpt-5.6-terra', 'ultra']])
-        ->and($codex->calls[0][3])->not->toContain('LỜI NÓI trong video')
+        ->and(array_map(fn ($c) => [$c[1], $c[2]], $codex->calls))->toBe([['gpt-5.6-luna', 'medium'], ['gpt-6.1-terra', 'high']])
+        ->and($codex->calls[0][3])->toContain('Hôm nay em giới thiệu TC01')
         ->and($codex->calls[1][3])->toContain('Hôm nay em giới thiệu TC01')
         ->and($speech->calls)->toBe(1)
         ->and($ai['loi'])->toBe('Hôm nay em giới thiệu TC01 cho bà con')
-        ->and($ai['buoc'])->toHaveCount(4)
-        ->and($ai['model'])->toBe('gpt-5.6-terra');
+        ->and($ai['buoc'])->toHaveCount(2)
+        ->and($ai['model'])->toBe('gpt-6.1-terra');
+
+    // Cả hai bậc đều chưa chắc, rồi lỗi: mỗi lượt thử lại vẫn chỉ 2 lần hỏi, không leo model / mức nghĩ.
+    $w = ($this->rieng)('m2.mp4');
+    $codex2 = fakeCodex(array_fill(0, 10, $vague));
+    $an = fakeAnalyzer($codex2, fakeSpeech(null));
+    $an->analyze($w);
+    $an->retryNow();
+    $an->analyze($w->refresh());
+
+    expect($codex2->calls)->toHaveCount(4)
+        ->and(array_map(fn ($c) => [$c[1], $c[2]], $codex2->calls))->toBe([['gpt-5.6-luna', 'medium'], ['gpt-6.1-terra', 'high'], ['gpt-5.6-luna', 'medium'], ['gpt-6.1-terra', 'high']])
+        ->and(array_column($codex2->calls, 1))->not->toContain('gpt-6.1-sol');
 
     // Xem lại lần sau dùng lại lời nói đã nghe, không nghe lại.
     $speech2 = fakeSpeech('khác');
     fakeAnalyzer(fakeCodex(array_fill(0, 6, $vague)), $speech2)->analyze($v->refresh());
     expect($speech2->calls)->toBe(0);
+});
+
+test('an account whose only default model is Sol is never asked', function () {
+    ($this->gptAccount)('tk-aaaaaaaa');
+    Cache::put('fork-rieng:chatgpt-models:tk-aaaaaaaa', [
+        'gpt-6.1-sol' => ['name' => 'Sol', 'note' => '', 'efforts' => ['low', 'high', 'ultra'], 'fast' => false, 'default' => true],
+    ], now()->addHour());
+    $codex = fakeCodex(array_fill(0, 4, '{"ma":"tc01","chac":"cao","ly_do":"","tom_tat":"","caption":"c"}'));
+    $ai = fakeAnalyzer($codex)->analyze(($this->rieng)('s.mp4'));
+
+    expect($codex->calls)->toBe([])->and($ai['state'])->toBe('error');
 });
 
 test('without speech the listen step is skipped and product photos go with the grids', function () {
@@ -690,10 +761,10 @@ test('without speech the listen step is skipped and product photos go with the g
     };
 
     $ai = $an->analyze($v);
-    $plan = $an->plan(RiengAutoSettings::get());
 
-    // Bậc "nghe thêm" bỏ qua (không tốn lượt), các bậc khác vẫn chạy.
-    expect($ai['state'])->toBe('unsure')->and($codex->calls)->toHaveCount(count($plan) - 1)
+    // Không nghe được lời nói thì vẫn hỏi đủ 2 bậc (chỉ xem hình), không hơn.
+    expect($ai['state'])->toBe('unsure')->and($codex->calls)->toHaveCount(2)
+        ->and($codex->calls[0][3])->not->toContain('LỜI NÓI trong video')
         ->and($codex->calls[0][3])->toContain('ẢNH MẪU')->toContain('Ảnh 2: sản phẩm `nano-dong`');
 });
 
