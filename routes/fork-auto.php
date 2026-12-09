@@ -74,6 +74,7 @@ Route::middleware(['web', 'auth'])->prefix('auto')->name('fork.auto.')->group(fu
     Route::post('accounts/{socialAccount}/hub-products', [GioHangController::class, 'addProduct'])->middleware('throttle:20,1')->name('accounts.hub-products.add');
     Route::patch('hub-products/{code}', [GioHangController::class, 'renameProduct'])->where('code', '[a-z0-9-]+')->name('hub-products.rename');
     Route::delete('hub-products/{code}', [GioHangController::class, 'deleteProduct'])->where('code', '[a-z0-9-]+')->name('hub-products.delete');
+    Route::post('hub-products/{code}/merge', [GioHangController::class, 'mergeProduct'])->where('code', '[a-z0-9-]+')->middleware('throttle:20,1')->name('hub-products.merge');
     Route::patch('products/{code}', [AutoController::class, 'updateProduct'])->name('products.update');
     // Cá nhân hoá theo sản phẩm hub: ảnh bìa riêng và hashtag riêng (trang tổng hợp + các thao tác).
     Route::get('anh-bia-hashtag', [PersonaliseController::class, 'index'])->name('anh-bia-hashtag');

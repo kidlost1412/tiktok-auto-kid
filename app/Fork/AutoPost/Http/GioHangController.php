@@ -15,6 +15,7 @@ use App\Fork\AutoPost\Persona\Hashtags;
 use App\Fork\AutoPost\Shop\CartRefresh;
 use App\Fork\AutoPost\Shop\CartRules;
 use App\Fork\AutoPost\Shop\HubCartAttach;
+use App\Fork\AutoPost\Shop\ProductMerge;
 use App\Fork\AutoPost\Shop\ProductNaming;
 use App\Fork\AutoPost\Shop\ShopSync;
 use App\Fork\AutoPost\VideoLibrary;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
+use Throwable;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
@@ -63,6 +65,9 @@ final class GioHangController extends Controller
             'sync' => fn (): mixed => $channel()['sync'] ?? null,
             'products' => fn (): array => $channel()['products'] ?? [],
             'rows' => fn (): array => $channel()['rows'] ?? [],
+            // Sản phẩm đang bật: các đích có thể chọn khi "Gộp vào sản phẩm…".
+            'merge_targets' => fn (): array => AutoProduct::query()->where('enabled', true)->whereNotIn('code', ['video-vuon', HubProducts::SAMPLE_CODE])
+                ->orderBy('short_name')->get()->map(fn (AutoProduct $p): array => ['code' => (string) $p->code, 'name' => (string) $p->short_name])->all(),
             'sample_hidden' => fn (): bool => $channel()['sample_hidden'] ?? false,
             'auto_attach' => HubCartAttach::enabled(),
             'name_short_max' => ProductNaming::SHORT_MAX,
@@ -474,31 +479,69 @@ final class GioHangController extends Controller
 
     /**
      * Xoá sản phẩm hub (hồ sơ vào Thùng rác của Windows; video gốc và video đã làm không bị đụng).
-     * Không cho xoá khi còn video đang chờ hoặc đã xếp lịch để khỏi mất video giữa chừng.
+     * Không bị video chặn: bài đã xếp lịch / đã giữ chỗ vẫn đăng nốt (giữ giỏ cho tới khi hết), video `new` ở lại Kho
+     * với lý do "sản phẩm đã xoá ở Xưởng" (có thể "Gộp vào sản phẩm…" để đăng tiếp).
      */
     public function deleteProduct(Request $request, string $code): RedirectResponse
     {
         $this->authorizeOwner($request);
         $product = AutoProduct::query()->findOrFail($code);
 
-        $busy = AutoVideo::query()->where('product_code', $product->code)
-            ->whereIn('status', [AutoVideo::NEW, AutoVideo::RESERVED, AutoVideo::SCHEDULED])->count();
+        [$scheduled, $waiting] = self::unfinished($product->code);
 
-        if ($busy > 0) {
-            return back()->with('flash.error', 'Sản phẩm "'.$product->short_name.'" còn '.$busy.' video đang chờ hoặc đã xếp lịch đăng nên chưa xoá được.');
+        // Thư mục đã biến mất ở Xưởng (chủ app xoá bên đó) thì không cần nhờ Xưởng xoá nữa, chỉ dọn phía app.
+        if (is_dir(app(VideoLibrary::class)->hubPath().'/san-pham/'.$product->code)) {
+            $done = app(HubProducts::class)->delete($product->code);
+
+            if (! $done['ok']) {
+                return back()->with('flash.error', 'Chưa xoá được: '.$done['error']);
+            }
         }
 
-        $done = app(HubProducts::class)->delete($product->code);
-
-        if (! $done['ok']) {
-            return back()->with('flash.error', 'Chưa xoá được: '.$done['error']);
+        // Còn bài đã xếp lịch thì giữ giỏ để chúng đăng nốt; hết bài mới bỏ giỏ.
+        if ($scheduled === 0) {
+            ProductLink::query()->where('auto_product_id', $product->code)->delete();
         }
 
-        ProductLink::query()->where('auto_product_id', $product->code)->delete();
         $product->update(['enabled' => false, 'disabled_reason' => AutoProduct::OFF_DELETED]);
         app(VideoLibrary::class)->syncProducts();
 
-        return back()->with('flash.success', 'Đã xoá sản phẩm "'.$product->short_name.'" (hồ sơ nằm trong Thùng rác của Windows nếu anh cần lấy lại).');
+        $msg = 'Đã xoá sản phẩm "'.$product->short_name.'" (hồ sơ nằm trong Thùng rác của Windows nếu anh cần lấy lại).';
+        $msg .= $scheduled > 0 ? ' '.$scheduled.' bài đã xếp lịch vẫn đăng nốt.' : '';
+        $msg .= $waiting > 0 ? ' '.$waiting.' video chờ ở lại Kho (lý do: sản phẩm đã xoá ở Xưởng) — dùng "Gộp vào sản phẩm…" nếu muốn đăng tiếp.' : '';
+
+        return back()->with('flash.success', $msg);
+    }
+
+    /**
+     * "Gộp vào sản phẩm…": anh chọn sản phẩm đích; giỏ + video chờ của sản phẩm này chuyển sang đó, sản phẩm này tắt.
+     * Không bao giờ tự gộp theo tên.
+     */
+    public function mergeProduct(Request $request, string $code): RedirectResponse
+    {
+        $this->authorizeOwner($request);
+        $source = AutoProduct::query()->findOrFail($code);
+        $data = $request->validate(['target' => ['required', 'string', 'max:100']]);
+        $target = AutoProduct::query()->find($data['target']);
+
+        if ($target === null || ! $target->enabled || $target->code === $source->code || in_array($target->code, ['video-vuon', HubProducts::SAMPLE_CODE], true)) {
+            return back()->with('flash.error', 'Chọn một sản phẩm đang bật khác để gộp vào.');
+        }
+
+        $r = app(ProductMerge::class)->merge($source, $target);
+
+        $msg = 'Đã gộp "'.$source->short_name.'" vào "'.$target->short_name.'": chuyển '.$r['links'].' giỏ, '.$r['videos'].' video chờ.';
+        $msg .= $r['dropped'] > 0 ? ' '.$r['dropped'].' giỏ không chuyển (kênh đó đã có giỏ cho "'.$target->short_name.'" hoặc quy cách không khớp).' : '';
+
+        return back()->with('flash.success', $msg.' "'.$source->short_name.'" đã tắt.');
+    }
+
+    /** @return array{0: int, 1: int} [số bài đã xếp lịch / đã giữ chỗ, số video `new` đang chờ] của sản phẩm */
+    private static function unfinished(string $code): array
+    {
+        $count = fn (array $status): int => AutoVideo::query()->notRieng()->where('product_code', $code)->whereIn('status', $status)->count();
+
+        return [$count([AutoVideo::RESERVED, AutoVideo::SCHEDULED]), $count([AutoVideo::NEW])];
     }
 
     /** Ẩn/hiện một sản phẩm trong danh sách chọn. Chỉ có tác dụng trong app, không đụng TikTok Shop. */
@@ -529,6 +572,13 @@ final class GioHangController extends Controller
      */
     private function channelData(SocialAccount $account): array
     {
+        // Đồng bộ hồ sơ Xưởng ngay khi mở trang (rẻ: quét thư mục) để việc xoá ở Xưởng hiện liền, khỏi chờ lượt fork:auto-ingest (5 phút).
+        try {
+            app(VideoLibrary::class)->syncProducts();
+        } catch (Throwable $e) {
+            report($e);
+        }
+
         $auto = AutoAccount::query()->find($account->id);
         $sync = app(ShopSync::class)->status($auto);
         // Đang chờ / lỗi / hết hạn: kèm lý do phía Chrome (tắt, chưa đăng nhập, 2 Chrome...) để chủ app biết sửa gì.
@@ -549,9 +599,35 @@ final class GioHangController extends Controller
             ->get()
             ->mapWithKeys(fn ($r): array => [$r->product_code.'|'.($r->quy_cach ?? '') => (int) $r->total]);
 
+        // Bài đã xếp lịch / giữ chỗ chưa đăng xong: sản phẩm đã tắt mà còn bài thì vẫn hiện (nhóm riêng) cho tới khi đăng hết.
+        $scheduled = AutoVideo::query()
+            ->notRieng()->whereIn('status', [AutoVideo::RESERVED, AutoVideo::SCHEDULED])
+            ->selectRaw('product_code, quy_cach, count(*) as total')
+            ->groupBy('product_code', 'quy_cach')
+            ->get()
+            ->mapWithKeys(fn ($r): array => [$r->product_code.'|'.($r->quy_cach ?? '') => (int) $r->total]);
+        $sumByCode = function ($counts): array {
+            $out = [];
+
+            foreach ($counts as $k => $n) {
+                $c = explode('|', (string) $k)[0];
+                $out[$c] = ($out[$c] ?? 0) + $n;
+            }
+
+            return $out;
+        };
+        $newByCode = $sumByCode($waiting);
+        $schedByCode = $sumByCode($scheduled);
+
         $rows = [];
         $usedBy = [];
         $hubProducts = AutoProduct::query()->orderBy('short_name')->get();
+        $linkedCodes = $links->map(fn (ProductLink $l): string => (string) $l->auto_product_id)->unique()->all();
+        // Sản phẩm tắt chỉ còn hiện khi còn giỏ ở kênh này hoặc còn video chưa xong; tên giống nhau (tên này nằm trong tên kia) thì gợi ý trùng.
+        $visible = $hubProducts->filter(fn (AutoProduct $p): bool => $p->enabled
+            || in_array($p->code, $linkedCodes, true) || ($newByCode[$p->code] ?? 0) > 0 || ($schedByCode[$p->code] ?? 0) > 0);
+        $similar = ProductMerge::similar($visible->reject(fn (AutoProduct $p): bool => $p->code === HubProducts::SAMPLE_CODE));
+        $namesByCode = $hubProducts->mapWithKeys(fn (AutoProduct $p): array => [$p->code => (string) $p->short_name])->all();
         // Sản phẩm ví dụ chỉ để người mới thấy cách dùng: có sản phẩm thật rồi thì ẩn thẻ ví dụ chưa dùng (chưa có giỏ, chưa có video).
         $hasReal = $hubProducts->contains(fn (AutoProduct $p): bool => $p->enabled && $p->code !== HubProducts::SAMPLE_CODE
             && (is_array($p->facts) ? ($p->facts['loai'] ?? null) : null) !== 'kho-chung');
@@ -564,9 +640,12 @@ final class GioHangController extends Controller
                 $key = $hub->code.'|'.($qc['ma'] ?? '');
                 $link = $links[$key] ?? null;
 
-                // Hub đã tắt mà không còn giỏ thì ẩn hẳn; còn giỏ thì vẫn trả về (enabled=false) để trang xếp vào nhóm
-                // "Sản phẩm đã tắt trong Xưởng nhưng còn giỏ", tách khỏi danh sách chính.
-                if (! $hub->enabled && $link === null) {
+                $newN = (int) ($waiting[$key] ?? ($list === [] ? ($newByCode[$hub->code] ?? 0) : 0));
+                $schedN = (int) ($scheduled[$key] ?? ($list === [] ? ($schedByCode[$hub->code] ?? 0) : 0));
+
+                // Hub đã tắt / xoá mà không còn giỏ và không còn video chưa xong thì ẩn hẳn; còn thì vẫn trả về (enabled=false)
+                // để trang xếp vào nhóm "Sản phẩm đã tắt / đã xoá trong Xưởng", tách khỏi danh sách chính.
+                if (! $hub->enabled && $link === null && $newN === 0 && $schedN === 0) {
                     continue;
                 }
 
@@ -592,7 +671,12 @@ final class GioHangController extends Controller
                     'quy_cach_name' => $qc['ten'],
                     'enabled' => (bool) $hub->enabled,
                     'is_sample' => $hub->code === HubProducts::SAMPLE_CODE,
-                    'new_videos' => (int) ($waiting[$key] ?? 0),
+                    'new_videos' => $newN,
+                    'scheduled_videos' => $schedN,
+                    'gone' => $hub->isGone(),
+                    'off_note' => $hub->enabled ? null : self::offNote($hub, $schedN, $newN),
+                    // Tên gần giống sản phẩm khác (chỉ gợi ý "Có thể trùng với …", không tự gộp).
+                    'similar' => array_map(fn (string $c): string => $namesByCode[$c] ?? $c, $similar[$hub->code] ?? []),
                     'link' => $link ? [
                         'shop_product_id' => (string) $link->shop_product_id,
                         'display_name' => (string) $link->display_name,
@@ -617,6 +701,22 @@ final class GioHangController extends Controller
             'rows' => $rows,
             'sample_hidden' => $sampleHidden,
         ];
+    }
+
+    /** Dòng giải thích dưới tên của sản phẩm đã tắt / đã xoá: còn gì chờ và chuyện gì sẽ xảy ra với nó. */
+    private static function offNote(AutoProduct $hub, int $scheduled, int $waiting): string
+    {
+        $parts = [$hub->isGone() ? 'Đã xoá trong Xưởng' : 'Đã tắt'];
+
+        if ($scheduled > 0) {
+            $parts[] = 'còn '.$scheduled.' bài đã xếp lịch sẽ đăng nốt';
+        }
+
+        if ($waiting > 0) {
+            $parts[] = $waiting.' video chờ chưa có sản phẩm';
+        }
+
+        return implode(' · ', $parts);
     }
 
     private static function titleKey(ShopProduct $p): string

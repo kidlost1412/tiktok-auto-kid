@@ -131,7 +131,7 @@ it('đồng bộ tắt sản phẩm mất thư mục rồi tự bật lại khi 
         ->and(AutoProduct::query()->find('nano-dong')->enabled)->toBeFalse();
 });
 
-it('không tự tắt sản phẩm mất thư mục khi còn video chờ', function (): void {
+it('sản phẩm mất thư mục vẫn bị tắt ngay khi còn video chờ (video ở lại Kho)', function (): void {
     File::ensureDirectoryExists($this->hub.'/san-pham/kali-bo');
     file_put_contents($this->hub.'/san-pham/kali-bo/san-pham.json', json_encode(['ma' => 'kali-bo', 'ten_goi' => 'Kali', 'ten_ngan' => 'Kali']));
     $lib = app(VideoLibrary::class);
@@ -144,7 +144,8 @@ it('không tự tắt sản phẩm mất thư mục khi còn video chờ', funct
     File::deleteDirectory($this->hub.'/san-pham/kali-bo');
     $lib->syncProducts();
 
-    expect(AutoProduct::query()->find('kali-bo')->enabled)->toBeTrue();
+    expect(AutoProduct::query()->find('kali-bo')->enabled)->toBeFalse()
+        ->and(AutoProduct::query()->find('kali-bo')->disabled_reason)->toBe(AutoProduct::OFF_MISSING_FOLDER);
 });
 
 it('ảnh giỏ chỉ lấy theo đúng kênh, không mượn kênh khác', function (): void {

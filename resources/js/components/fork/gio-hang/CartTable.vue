@@ -75,6 +75,8 @@ const props = defineProps<{
     personalise?: Record<string, Persona>;
     personalise_default?: PersonaDefault;
     sample_hidden?: boolean;
+    /** Sản phẩm đang bật: các đích của "Gộp vào sản phẩm…". */
+    merge_targets?: { code: string; name: string }[];
     name_short_max?: number;
     /** Chạy trong popup "Bàn làm việc" (xem ghi chú đầu file). */
     embedded?: boolean;
@@ -555,7 +557,13 @@ const removeProduct = async (r: Row) => {
     const ok = await confirm({
         title: `Xoá hồ sơ “${r.hub_name}” khỏi Xưởng?`,
         description:
-            'Hồ sơ sản phẩm được đưa vào Thùng rác của Windows; video gốc và video đã làm không bị xoá. Giỏ hàng đã chọn cho sản phẩm này (ở mọi kênh) cũng bị bỏ. Chỉ muốn bỏ giỏ của kênh này thì chọn “Bỏ giỏ” thay vì xoá hồ sơ.',
+            'Hồ sơ sản phẩm được đưa vào Thùng rác của Windows; video gốc và video đã làm không bị xoá. Chỉ muốn bỏ giỏ của kênh này thì chọn “Bỏ giỏ” thay vì xoá hồ sơ.' +
+            (r.scheduled_videos
+                ? ` ${r.scheduled_videos} bài đã xếp lịch vẫn đăng nốt với giỏ đã chọn.`
+                : ' Giỏ hàng đã chọn cho sản phẩm này (ở mọi kênh) cũng bị bỏ.') +
+            (r.new_videos
+                ? ` ${r.new_videos} video đang chờ ở lại Kho với lý do “sản phẩm đã xoá ở Xưởng” (chưa đăng); muốn đăng tiếp thì dùng “Gộp vào sản phẩm…”.`
+                : ''),
         confirmText: 'Xoá hồ sơ',
         destructive: true,
     });
@@ -566,6 +574,52 @@ const removeProduct = async (r: Row) => {
 
     busy.value = `remove-${r.code}`;
     router.delete(`/auto/hub-products/${r.code}`, mk('khac'));
+};
+
+// ---- Gộp vào sản phẩm khác: anh tự chọn đích (không bao giờ tự gộp theo tên) ----
+const merging = ref<Row | null>(null);
+const mergeTarget = ref<string>('');
+
+// Đích gợi ý (tên gần giống) lên đầu danh sách.
+const mergeChoices = computed(() => {
+    const r = merging.value;
+
+    if (!r) {
+        return [];
+    }
+
+    const similar = new Set(r.similar ?? []);
+
+    return (props.merge_targets ?? [])
+        .filter((t) => t.code !== r.code)
+        .map((t) => ({ ...t, hint: similar.has(t.name) }))
+        .sort(
+            (a, b) =>
+                Number(b.hint) - Number(a.hint) ||
+                a.name.localeCompare(b.name, 'vi'),
+        );
+});
+
+const openMerge = (r: Row) => {
+    merging.value = r;
+    mergeTarget.value = '';
+};
+
+const doMerge = () => {
+    const r = merging.value;
+
+    if (!r || !mergeTarget.value) {
+        return;
+    }
+
+    busy.value = `merge-${r.code}`;
+    router.post(
+        `/auto/hub-products/${r.code}/merge`,
+        { target: mergeTarget.value },
+        mk('luu-gio', () => {
+            merging.value = null;
+        }),
+    );
 };
 
 // Sản phẩm đã tắt trong Xưởng nhưng còn giỏ: tách thành nhóm riêng (thu gọn), không lẫn vào danh sách chính / số liệu / bộ lọc.
@@ -1316,6 +1370,7 @@ defineExpose({
                         @personalise="openProduct(r.code, r.hub_name)"
                         @rename="openRename(r)"
                         @remove="removeProduct(r)"
+                        @merge="openMerge(r)"
                         @pick="picking = r.key"
                         @update:name="(v: string) => editName(r, v)"
                         @save="saveRow(r)"
@@ -1367,17 +1422,18 @@ defineExpose({
                         class="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-5 py-3 text-[0.8125rem] font-medium"
                     >
                         <span
-                            >Sản phẩm đã tắt trong Xưởng nhưng còn giỏ ({{
-                                offRows.length
-                            }})</span
+                            >Sản phẩm đã tắt / đã xoá trong Xưởng nhưng còn giỏ
+                            hoặc còn video ({{ offRows.length }})</span
                         >
                     </summary>
                     <div
                         class="flex flex-wrap items-center justify-between gap-2 px-5 pb-2 text-[0.7812rem] text-muted-foreground"
                     >
                         <span
-                            >Các sản phẩm này không còn được đăng. Bỏ giỏ để
-                            dọn; hồ sơ Xưởng và video không bị đụng tới.</span
+                            >Bài đã xếp lịch của các sản phẩm này vẫn đăng nốt;
+                            video chờ nằm trong Kho. Dùng “Gộp vào sản phẩm…” để
+                            đăng tiếp dưới sản phẩm khác, hoặc bỏ giỏ để dọn.
+                            Hết giỏ và hết video thì dòng tự biến mất.</span
                         >
                         <Button
                             size="sm"
@@ -1406,6 +1462,7 @@ defineExpose({
                             @personalise="openProduct(r.code, r.hub_name)"
                             @rename="openRename(r)"
                             @remove="removeProduct(r)"
+                            @merge="openMerge(r)"
                             @pick="picking = r.key"
                             @update:name="(v: string) => editName(r, v)"
                             @save="saveRow(r)"
@@ -1509,6 +1566,74 @@ defineExpose({
                         @click="saveRename"
                         >Lưu tên</Button
                     >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog
+            :open="merging !== null"
+            @update:open="(v: boolean) => !v && (merging = null)"
+        >
+            <DialogContent
+                class="sm:max-w-md"
+                data-testid="fork-gio-hang-merge-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle
+                        >Gộp “{{ merging?.hub_name }}” vào sản phẩm
+                        nào?</DialogTitle
+                    >
+                    <DialogDescription
+                        >Giỏ của mỗi kênh chuyển sang sản phẩm đích (kênh nào
+                        đích đã có giỏ thì giữ giỏ của đích) và các video đang
+                        chờ đổi sang sản phẩm đích. Bài đã xếp lịch vẫn đăng
+                        như cũ. Xong thì “{{ merging?.hub_name }}” được
+                        tắt.</DialogDescription
+                    >
+                </DialogHeader>
+                <ul class="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+                    <li v-for="t in mergeChoices" :key="t.code">
+                        <label
+                            class="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-[0.875rem] hover:bg-accent/50"
+                        >
+                            <input
+                                v-model="mergeTarget"
+                                type="radio"
+                                name="merge-target"
+                                class="size-4 accent-primary"
+                                :value="t.code"
+                                :data-testid="`fork-gio-hang-merge-to-${t.code}`"
+                            />
+                            <span class="font-medium">{{ t.name }}</span>
+                            <span
+                                v-if="t.hint"
+                                class="text-[0.7188rem] text-muted-foreground"
+                                >tên gần giống</span
+                            >
+                        </label>
+                    </li>
+                    <li
+                        v-if="!mergeChoices.length"
+                        class="text-[0.8125rem] text-muted-foreground"
+                    >
+                        Chưa có sản phẩm nào đang bật để gộp vào.
+                    </li>
+                </ul>
+                <DialogFooter>
+                    <Button variant="outline" @click="merging = null"
+                        >Huỷ</Button
+                    >
+                    <Button
+                        :disabled="!mergeTarget || busy !== null"
+                        data-testid="fork-gio-hang-merge-submit"
+                        @click="doMerge"
+                    >
+                        <Spinner
+                            v-if="busy?.startsWith('merge-')"
+                            class="size-4"
+                        />
+                        Gộp
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

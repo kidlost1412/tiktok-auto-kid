@@ -215,14 +215,14 @@ test('rename goes through the hub API and refreshes the app copy; empty name is 
     $this->actingAs($this->owner)->patch('/auto/hub-products/khong-co', ['name' => 'A'])->assertNotFound();
 });
 
-test('delete: refused while videos wait or are scheduled; otherwise the hub is asked, the cart links go and the product is switched off', function (): void {
+test('delete: not blocked by videos (scheduled ones keep the cart); the hub is asked and the product is switched off', function (): void {
     ($this->shop)();
     ($this->fakeHub)();
     $this->actingAs($this->owner)->post("/auto/accounts/{$this->sa->id}/hub-products", ['shop_product_id' => AP_ID]);
 
     $video = AutoVideo::query()->create(['hash' => 'h2', 'path' => '/y.mp4', 'batch_date' => '2026-01-05', 'file_name' => 'y.mp4', 'product_code' => 'dam-ca-amino-1l', 'status' => 'scheduled']);
-    $this->actingAs($this->owner)->delete('/auto/hub-products/dam-ca-amino-1l')->assertSessionHas('flash.error');
-    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'xoa-san-pham'));
+    $this->actingAs($this->owner)->delete('/auto/hub-products/dam-ca-amino-1l')->assertSessionHas('flash.success');
+    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'xoa-san-pham'));
     expect(ProductLink::query()->count())->toBe(1);
 
     $video->update(['status' => 'posted']);
