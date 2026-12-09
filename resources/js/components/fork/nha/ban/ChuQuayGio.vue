@@ -35,6 +35,7 @@ type GioHangProps = {
     personalise?: Record<string, Persona>;
     personalise_default?: PersonaDefault;
     sample_hidden?: boolean;
+    merge_targets?: { code: string; name: string }[];
     name_short_max?: number;
 };
 
@@ -56,6 +57,7 @@ const ONLY = [
     'personalise',
     'personalise_default',
     'sample_hidden',
+    'merge_targets',
 ];
 const {
     props: p,
@@ -137,6 +139,7 @@ const onChannel = (id: string) => emit('kenh', id);
                 :personalise="p.personalise"
                 :personalise_default="p.personalise_default"
                 :sample_hidden="p.sample_hidden"
+                :merge_targets="p.merge_targets"
                 :name_short_max="p.name_short_max"
                 @channel="onChannel"
                 @refresh="(only: string[]) => reload(only)"

@@ -33,6 +33,7 @@ const props = defineProps<{
     personalise?: Record<string, Persona>;
     personalise_default?: PersonaDefault;
     sample_hidden?: boolean;
+    merge_targets?: { code: string; name: string }[];
     name_short_max?: number;
     /** Máy tự gắn giỏ theo sản phẩm Shop chọn trong hub (mặc định bật). */
     auto_attach?: boolean;
@@ -115,6 +116,7 @@ const table = ref<InstanceType<typeof CartTable> | null>(null);
             :personalise="personalise"
             :personalise_default="personalise_default"
             :sample_hidden="sample_hidden"
+            :merge_targets="merge_targets"
             :name_short_max="name_short_max"
         />
     </AutoShell>

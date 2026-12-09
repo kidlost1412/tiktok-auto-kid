@@ -132,7 +132,9 @@ final class Readiness
                 self::CHANNEL_OFF => ["{$g['count']} video đang chờ vì kênh đang tắt tự động đăng hoặc chưa bật Chrome", 'Xem kênh', route('fork.auto.index')],
                 self::NO_CAPTION => ["{$g['count']} video thiếu caption từ hub nên chưa đăng được", 'Chờ hub bổ sung', null],
                 self::NO_FILE => ["{$g['count']} video chưa thấy file mp4 trong hub", 'Quét kho', null],
-                default => ["{$g['count']} video đang chờ vì sản phẩm {$g['product']} đang bị tắt trong app (không phải do hub)", 'Xem sản phẩm', route('fork.auto.index')],
+                default => $this->products()->get($g['product_code'])?->isGone()
+                    ? ["{$g['count']} video đang chờ vì sản phẩm {$g['product']} đã xoá ở Xưởng", 'Xem giỏ hàng', route('fork.auto.gio-hang')]
+                    : ["{$g['count']} video đang chờ vì sản phẩm {$g['product']} đang bị tắt trong app (không phải do hub)", 'Xem sản phẩm', route('fork.auto.index')],
             };
 
             $filter = route('fork.auto.kho.index', array_filter(['tab' => 'cho', 'ly_do' => $g['code'], 'product' => $g['product_code']], fn ($x): bool => $x !== null), false);
@@ -168,9 +170,11 @@ final class Readiness
             return $this->result(
                 self::PRODUCT_OFF,
                 'error',
-                $product === null
-                    ? "Sản phẩm {$name} không còn trong app (chưa thấy hồ sơ sản phẩm này từ hub)"
-                    : "Sản phẩm {$name} đang bị tắt trong app (lý do: {$product->disabledReasonText()})",
+                match (true) {
+                    $product === null => "Sản phẩm {$name} không còn trong app (chưa thấy hồ sơ sản phẩm này từ hub)",
+                    $product->isGone() => "Sản phẩm {$name} đã xoá ở Xưởng nên video giữ trong Kho — vào Giỏ hàng, chọn \"Gộp vào sản phẩm…\" nếu muốn đăng tiếp dưới sản phẩm khác",
+                    default => "Sản phẩm {$name} đang bị tắt trong app (lý do: {$product->disabledReasonText()})",
+                },
                 null,
                 ['product_code' => (string) $v->product_code],
             );

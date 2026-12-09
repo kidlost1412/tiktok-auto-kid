@@ -5,6 +5,7 @@ import {
     IconAlertTriangle,
     IconChevronRight,
     IconDots,
+    IconGitMerge,
     IconHash,
     IconPencil,
     IconPhoto,
@@ -50,6 +51,7 @@ const emit = defineEmits<{
     personalise: [];
     rename: [];
     remove: [];
+    merge: [];
     select: [value: boolean];
 }>();
 
@@ -176,8 +178,30 @@ const nameLen = computed(() => [...props.name].length);
                     <span
                         v-if="!row.enabled"
                         class="shrink-0 rounded-md bg-muted px-1.5 text-[0.6875rem] text-muted-foreground"
-                        >hub tắt</span
+                        >{{ row.gone ? 'đã xoá ở Xưởng' : 'đã tắt' }}</span
                     >
+                    <span
+                        v-if="row.similar?.length"
+                        :class="
+                            cn(
+                                'shrink-0 rounded-md px-1.5 text-[0.6875rem] font-medium',
+                                toneClasses.warn.chip,
+                            )
+                        "
+                        :title="`Tên gần giống: ${row.similar.join(', ')}. Nếu là một sản phẩm thì dùng “Gộp vào sản phẩm…” ở menu.`"
+                        :data-testid="`fork-gio-hang-similar-${row.code}`"
+                        >Có thể trùng với {{ row.similar[0]
+                        }}<template v-if="row.similar.length > 1"
+                            >, +{{ row.similar.length - 1 }}</template
+                        ></span
+                    >
+                </div>
+                <div
+                    v-if="row.off_note"
+                    class="mt-0.5 text-[0.7812rem] text-muted-foreground"
+                    data-testid="fork-gio-hang-off-note"
+                >
+                    {{ row.off_note }}
                 </div>
                 <div
                     class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.7812rem] text-muted-foreground"
@@ -250,6 +274,12 @@ const nameLen = computed(() => [...props.name].length);
                 class="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover/row:opacity-100"
             />
         </button>
+        <div
+            v-else-if="!row.enabled"
+            class="flex h-12 items-center text-[0.7812rem] text-muted-foreground"
+        >
+            Không còn giỏ cho sản phẩm này
+        </div>
         <button
             v-else
             type="button"
@@ -390,6 +420,16 @@ const nameLen = computed(() => [...props.name].length);
                     >
                         <IconX class="size-4 text-muted-foreground" /> Bỏ giỏ
                         (giữ hồ sơ Xưởng)
+                    </button>
+                    <button
+                        v-if="!row.is_sample && (!row.enabled || row.similar?.length)"
+                        type="button"
+                        class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-accent"
+                        :data-testid="`fork-gio-hang-merge-${row.code}`"
+                        @click="((menuOpen = false), emit('merge'))"
+                    >
+                        <IconGitMerge class="size-4 text-muted-foreground" />
+                        Gộp vào sản phẩm…
                     </button>
                     <button
                         type="button"

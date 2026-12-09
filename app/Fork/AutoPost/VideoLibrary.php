@@ -115,17 +115,12 @@ final class VideoLibrary
             // Đổi tên thư mục / đổi `ma`: sản phẩm mới đã tạo ở trên, chuyển giỏ + video chờ của bản cũ sang đó trước khi tắt bản cũ.
             $this->migrateRenamed($seen);
 
-            $busy = AutoVideo::query()->whereIn('status', [AutoVideo::NEW, AutoVideo::RESERVED, AutoVideo::SCHEDULED])->select('product_code');
-
+            // Luôn tắt ngay, kể cả khi còn video: bài đã xếp lịch (SCHEDULED/RESERVED) mang sẵn giỏ trong bài nên vẫn đăng nốt
+            // (PostBuilder/Chrome không xét sản phẩm bật/tắt); video `new` ở lại Kho với lý do "sản phẩm đã xoá ở Xưởng".
             foreach (AutoProduct::query()->whereNotIn('code', $seen)->where('enabled', true)->get() as $gone) {
-                // Còn video đang chờ / đã xếp lịch thì không tắt (tắt là video kẹt trong kho): để bật, ghi nhật ký.
-                if ((clone $busy)->where('product_code', $gone->code)->exists()) {
-                    Log::warning('Hub: không thấy thư mục sản phẩm nhưng còn video chờ đăng nên giữ sản phẩm đang bật.', ['code' => $gone->code]);
-
-                    continue;
-                }
-
                 $gone->update(['enabled' => false, 'disabled_reason' => AutoProduct::OFF_MISSING_FOLDER]);
+
+                Log::info('Hub: không thấy thư mục sản phẩm, đã tắt sản phẩm (bài đã xếp lịch vẫn đăng nốt).', ['code' => $gone->code]);
             }
         }
 
@@ -189,7 +184,7 @@ final class VideoLibrary
     }
 
     /** @return list<string> tên đã chuẩn hoá (bỏ dấu, chữ thường, chỉ chữ+số) của sản phẩm, để nhận ra cùng một sản phẩm đổi mã. */
-    private static function nameKeys(AutoProduct $p): array
+    public static function nameKeys(AutoProduct $p): array
     {
         $facts = is_array($p->facts) ? $p->facts : [];
         $keys = [];

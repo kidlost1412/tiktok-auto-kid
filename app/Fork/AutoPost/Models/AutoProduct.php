@@ -31,10 +31,15 @@ class AutoProduct extends Model
     {
         return match ($this->disabled_reason) {
             self::OFF_USER => 'anh đã tắt',
-            self::OFF_DELETED => 'đã xoá',
-            self::OFF_MISSING_FOLDER => 'không thấy thư mục sản phẩm trong hub',
+            self::OFF_DELETED, self::OFF_MISSING_FOLDER => 'sản phẩm đã xoá ở Xưởng',
             default => 'không rõ lý do',
         };
+    }
+
+    /** Sản phẩm đã bị xoá ở Xưởng (hoặc xoá trong app): không còn hồ sơ để đăng, khác với tắt tay. */
+    public function isGone(): bool
+    {
+        return ! $this->enabled && in_array($this->disabled_reason, [self::OFF_DELETED, self::OFF_MISSING_FOLDER], true);
     }
 
     protected function casts(): array
