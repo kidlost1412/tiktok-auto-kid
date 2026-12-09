@@ -154,6 +154,14 @@ const fmtNum = (n: number) => n.toLocaleString('vi-VN');
                             {{ p.title }}
                         </div>
                         <div
+                            v-if="(p.same_title ?? 0) > 1"
+                            class="text-xs text-muted-foreground"
+                            :title="`Mã Shop ${p.product_id}`"
+                        >
+                            Trùng tên với {{ p.same_title! - 1 }} sản phẩm khác
+                            · mã …{{ p.product_id.slice(-6) }}
+                        </div>
+                        <div
                             class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
                         >
                             <span class="font-medium text-foreground">{{

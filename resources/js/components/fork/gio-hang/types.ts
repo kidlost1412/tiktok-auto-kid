@@ -16,6 +16,8 @@ export interface ShopCard {
 export interface ShopProduct extends ShopCard {
     suggested_name: string;
     used_by: string[];
+    /** >1 khi cùng tên được niêm yết nhiều lần trên kênh (2 mã Shop khác nhau). */
+    same_title?: number;
 }
 
 export interface Row {
