@@ -163,9 +163,9 @@ const nameLen = computed(() => [...props.name].length);
                 :title="stateText"
             />
             <div class="min-w-0">
-                <div class="flex min-w-0 items-center gap-1.5">
+                <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                     <span
-                        class="line-clamp-2 text-[0.875rem] leading-snug font-semibold break-words"
+                        class="line-clamp-2 min-w-0 text-[0.875rem] leading-snug font-semibold break-words"
                         :title="row.hub_name"
                         >{{ row.hub_name }}</span
                     >
@@ -184,7 +184,7 @@ const nameLen = computed(() => [...props.name].length);
                         v-if="row.similar?.length"
                         :class="
                             cn(
-                                'shrink-0 rounded-md px-1.5 text-[0.6875rem] font-medium',
+                                'max-w-full truncate rounded-md px-1.5 text-[0.6875rem] font-medium',
                                 toneClasses.warn.chip,
                             )
                         "
