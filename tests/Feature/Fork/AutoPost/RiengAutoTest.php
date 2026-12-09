@@ -691,6 +691,38 @@ test('without speech the listen step is skipped and product photos go with the g
         ->and($codex->calls[0][3])->toContain('ẢNH MẪU')->toContain('Ảnh 2: sản phẩm `nano-dong`');
 });
 
+test('without anh.jpg in the workshop the AI gets the cart image of the product from any channel', function () {
+    ($this->gptAccount)('tk-aaaaaaaa');
+    // nano-dong: không có anh.jpg ở Xưởng, nhưng giỏ của một kênh có ảnh đã tải sẵn; tc01: không có gì cả.
+    $acc = ($this->account)();
+    $link = ProductLink::query()->where('social_account_id', $acc->id)->first();
+    $shop = ShopProduct::query()->where('social_account_id', $acc->id)->where('product_id', $link->shop_product_id)->first();
+    $shop->update(['cover_url' => 'https://p16-oec.example.test/img/abc~tplv-x-origin-image.image']);
+    File::ensureDirectoryExists(\App\Fork\AutoPost\Media\ProductImages::dir());
+    $cached = \App\Fork\AutoPost\Media\ProductImages::dir().DIRECTORY_SEPARATOR.$shop->id.'-'.\App\Fork\AutoPost\Media\ProductImages::version($shop).'.jpg';
+    file_put_contents($cached, 'jpg');
+
+    $codex = fakeCodex(array_fill(0, 10, '{"ma":null,"chac":"thap","ly_do":"","tom_tat":"","caption":"c"}'));
+    $v = ($this->rieng)('n.mp4');
+    $an = new class(app(ChatGptAccounts::class), $codex, app(RiengThumbs::class), fakeSpeech(null)) extends RiengAnalyzer
+    {
+        protected function grids(AutoVideo $video, string $work): array
+        {
+            file_put_contents($work.'/luoi-1.jpg', 'jpg');
+
+            return [$work.'/luoi-1.jpg'];
+        }
+    };
+
+    $an->analyze($v);
+
+    expect($codex->calls[0][3])->toContain('Ảnh 2: sản phẩm `nano-dong`')->not->toContain('sản phẩm `tc01`')
+        // mọi sản phẩm đang bật vẫn nằm trong danh sách để AI chọn
+        ->and($codex->calls[0][3])->toContain('"ma":"tc01"');
+
+    File::delete($cached);
+});
+
 test('the owner can edit the AI hashtags of a video, and reset them to the AI ones', function () {
     $v = ($this->ready)('h.mp4', ['hashtags' => ['#ai1', '#ai2']]);
     $poster = app(RiengAutoPoster::class);

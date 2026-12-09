@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Fork\AutoPost\Rieng\Ai;
 
 use App\Fork\AutoPost\Models\AutoProduct;
+use App\Fork\AutoPost\Media\ProductImages;
 use App\Fork\AutoPost\Models\AutoVideo;
+use App\Fork\AutoPost\Models\ProductLink;
+use App\Fork\AutoPost\Models\ShopProduct;
 use App\Fork\AutoPost\Paths;
 use App\Fork\AutoPost\Persona\Hashtags;
 use App\Fork\AutoPost\Rieng\RiengThumbs;
@@ -328,7 +331,12 @@ class RiengAnalyzer
         foreach ($products as $i => $p) {
             $src = $root.'/san-pham/'.$p['ma'].'/anh.jpg';
 
+            // Xưởng chưa có anh.jpg (máy khác, chưa đồng bộ): dùng ảnh sản phẩm trong giỏ hàng của sản phẩm này trên bất kỳ kênh nào.
             if (! is_file($src)) {
+                $src = $this->cartImage((string) $p['ma']);
+            }
+
+            if ($src === null) {
                 continue;
             }
 
@@ -349,6 +357,42 @@ class RiengAnalyzer
         }
 
         return [$paths, $codes];
+    }
+
+    /**
+     * Ảnh sản phẩm TikTok Shop của giỏ hàng gắn mã hub này (kênh nào cũng được): ảnh đã có trên máy trước, chưa có thì tải một lần.
+     * null = chưa có giỏ nào có ảnh.
+     */
+    protected function cartImage(string $code): ?string
+    {
+        $images = new ProductImages;
+        $shops = [];
+
+        foreach (ProductLink::query()->where('auto_product_id', $code)->orderBy('id')->get(['social_account_id', 'shop_product_id']) as $l) {
+            $shop = ShopProduct::query()->where('social_account_id', $l->social_account_id)->where('product_id', $l->shop_product_id)->whereNotNull('cover_url')->first();
+
+            if ($shop !== null) {
+                $shops[] = $shop;
+            }
+        }
+
+        foreach ($shops as $shop) {
+            if (($have = $images->cached($shop)) !== null) {
+                return $have;
+            }
+        }
+
+        foreach (array_slice($shops, 0, 2) as $shop) {
+            try {
+                if (($got = $images->file($shop)) !== null) {
+                    return $got;
+                }
+            } catch (Throwable) {
+                // Không tải được thì thử giỏ khác / bỏ qua sản phẩm này.
+            }
+        }
+
+        return null;
     }
 
     private function speech(): RiengSpeech
@@ -503,7 +547,6 @@ class RiengAnalyzer
         return $out;
     }
 
-    /** @param  list<array<string, mixed>>  $products */
     /**
      * @param  list<array<string, mixed>>  $products
      * @param  list<string>  $photoCodes  mã sản phẩm của các ảnh mẫu đính kèm sau ảnh lưới, đúng thứ tự
