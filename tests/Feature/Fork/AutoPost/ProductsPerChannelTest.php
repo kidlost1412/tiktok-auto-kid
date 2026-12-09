@@ -156,9 +156,9 @@ it('ảnh giỏ chỉ lấy theo đúng kênh, không mượn kênh khác', func
 
     expect($lookup->forSlot($a->id, 'nano-dong', null))->toBe(ProductImages::url($shopA))
         ->and($lookup->forSlot($b->id, 'nano-dong', null))->toBeNull()
-        ->and($lookup->forSlot(null, 'nano-dong', null))->toBeNull()
-        ->and($lookup->forCode('nano-dong'))->toBeNull()
-        ->and($lookup->byCode())->toBe([])
+        // Ảnh chung (chưa biết kênh): Xưởng chưa chọn listing thì dùng giỏ gắn sớm nhất.
+        ->and($lookup->forSlot(null, 'nano-dong', null))->toBe(ProductImages::url($shopA))
+        ->and($lookup->byCode())->toBe(['nano-dong' => ProductImages::url($shopA)])
         ->and($lookup->byCodeFor($a->id))->toHaveKey('nano-dong');
 
     // Sản phẩm đã chọn listing Shop ở Xưởng: chip / video chưa có kênh dùng đúng ảnh listing đó; kênh chưa có giỏ vẫn trống.
