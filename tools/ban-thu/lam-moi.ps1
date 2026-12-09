@@ -46,6 +46,17 @@ if (Test-Path $hubThu) { Remove-Item $hubThu -Recurse -Force }
 & python "$PSScriptRoot\guong.py" $hubThat $hubThu
 if ($LASTEXITCODE) { throw 'tao guong loi' }
 
+# Kho riêng: mỗi thư mục anh theo dõi cũng dùng gương "<thư mục> - ban thu" (bản thử dời "Đã đăng" / xoá không đụng file thật).
+$rieng = & "$pg\psql.exe" @conn -d $db -tA -c "SELECT path FROM fork_rieng_folders;"
+foreach ($that in @($rieng | Where-Object { $_ -and (Test-Path $_) })) {
+    $thu = ($that.TrimEnd('/', '\')) + ' - ban thu'
+    if (Test-Path $thu) { Remove-Item $thu -Recurse -Force }
+    & python "$PSScriptRoot\guong.py" $that $thu
+    if ($LASTEXITCODE) { throw "tao guong Kho rieng loi: $that" }
+    $a = $that.TrimEnd('/', '\').Replace("'", "''"); $b = $thu.Replace("'", "''")
+    & "$pg\psql.exe" @conn -d $db -q -c "UPDATE fork_rieng_folders SET path = '$b' WHERE path = '$a' OR path = '$a/';" -c "UPDATE fork_auto_videos SET path = replace(path, '$a/', '$b/') WHERE source = 'rieng';"
+}
+
 # 4. Ảnh: chép thư mục nhỏ; media bài đăng (lớn) chỉ cho xem qua web (junction trong public\storage, app không xoá qua đường này)
 Write-Host '[3/4] Chep anh ...'
 foreach ($d in 'product-covers', 'rieng-covers', 'rieng-thumbs', 'public\avatars') {
