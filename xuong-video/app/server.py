@@ -1202,6 +1202,15 @@ def _doc_trypost():
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
 
 
+def _doc_giu():
+    """{id: {may, kenh, ...}} app đang giữ chỗ (chưa hết hạn) — để thẻ video hiện "Chờ đăng". Lỗi đọc = coi như không ai giữ."""
+    try:
+        from cong_trypost import ds_giu
+        return ds_giu()
+    except Exception:
+        return {}
+
+
 def _ds_ngay():
     d = ra_dir()
     return sorted([x.name for x in d.iterdir() if x.is_dir() and re.fullmatch(r"\d{4}-\d{2}-\d{2}", x.name)], reverse=True) if d.exists() else []
@@ -1222,23 +1231,23 @@ def video_ngay(ngay, gioi_han=None, offset=0):
     (dừng đọc các ngày cũ hơn) thay vì quét cả kho. trypost.json chỉ đọc một lần mỗi yêu cầu."""
     offset = max(0, int(offset or 0))
     if ngay == TAT_CA:
-        dg = doc_danh_gia(); tp = _doc_trypost()
+        dg = doc_danh_gia(); tp = _doc_trypost(); gi = _doc_giu()
         cap = None if gioi_han is None else offset + gioi_han + 1
         out = []
         for n in _ds_ngay():
-            out += _video_mot_ngay(n, dg, tp)
+            out += _video_mot_ngay(n, dg, tp, gi)
             if cap is not None and len(out) >= cap:
                 break
     elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}", ngay or ""):
         out = []
     else:
-        out = _video_mot_ngay(ngay, doc_danh_gia(), _doc_trypost())
+        out = _video_mot_ngay(ngay, doc_danh_gia(), _doc_trypost(), _doc_giu())
     if gioi_han is None:
         return out
     return {"ds": out[offset:offset + gioi_han], "con_nua": len(out) > offset + gioi_han}
 
 
-def _video_mot_ngay(ngay, dg, tp):
+def _video_mot_ngay(ngay, dg, tp, gi=None):
     d = ra_dir() / ngay
     if not d.exists():
         return []
@@ -1255,7 +1264,8 @@ def _video_mot_ngay(ngay, dg, tp):
         parts = v.stem.split("_")
         bia = kem(v, ".jpg")
         dang = tp.get(v.stem, {})
-        out.append({"ngay": ngay, "dang": dang, "file": v.name, "url": f"/file?p={ngay}/{v.name}", "bia": f"/file?p={ngay}/{bia.relative_to(d).as_posix()}" if bia.exists() else "", "san_pham": parts[0] if parts else "",
+        giu_v = (gi or {}).get(v.stem) if dang.get("trang_thai") not in ("da_dang", "da_hen") else None      # đã đăng / đã hẹn thì khỏi hiện "chờ đăng"
+        out.append({"ngay": ngay, "dang": dang, "giu": {"may": giu_v.get("may"), "kenh": giu_v.get("kenh")} if giu_v else None, "file": v.name, "url": f"/file?p={ngay}/{v.name}", "bia": f"/file?p={ngay}/{bia.relative_to(d).as_posix()}" if bia.exists() else "", "san_pham": parts[0] if parts else "",
                     "goc": r.get("goc") or (parts[1] if len(parts) > 1 else ""), "gu": r.get("gu_dao_dien", ""),
                     "diem": r.get("diem_giam_khao", ""), "loi_gk": r.get("loi_giam_khao", ""), "y_tuong": r.get("y_tuong", ""),
                     "cong_thuc": r.get("cong_thuc", ""), "nhac": r.get("nhac", ""), "loi": r.get("loi", ""),

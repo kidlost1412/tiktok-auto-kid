@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * Báo kết quả ngược về hub (đã đăng, lỗi, số liệu) qua hàng đợi `fork_hub_outbox`:
+ * Báo kết quả ngược về hub (đã hẹn, đã đăng, lỗi, số liệu) qua hàng đợi `fork_hub_outbox`:
  * mỗi lời báo được ghi vào DB trước, gửi thử ngay, chưa được thì thử lại ở lượt `fork:auto-ingest` sau
  * (hub tắt không làm mất gì). Chỉ chạy ở chế độ API và với video có `hub_id`.
  */
@@ -24,9 +24,85 @@ final class HubReporter
 
     public function __construct(private readonly HubApi $api = new HubApi) {}
 
+    /**
+     * Video hub đã xếp lịch (hẹn trong app hoặc hẹn sẵn trên TikTok): hub hiện "Đã hẹn @kênh · giờ". Gọi lại với cùng giờ thì bỏ qua,
+     * đổi giờ thì báo lại. Giờ hẹn nhớ ở meta.hub_hen; `da-dang` / `nha` xoá nó.
+     */
+    public function scheduled(AutoVideo $video): void
+    {
+        if (! $this->applies($video)) {
+            return;
+        }
+
+        $at = $video->status === AutoVideo::POSTED ? $video->posted_at : $video->scheduled_for;
+
+        if ($at === null) {
+            return;
+        }
+
+        $luc = $at->copy()->utc()->toIso8601String();
+
+        if (data_get($video->meta, 'hub_hen') === $luc) {
+            return;
+        }
+
+        $video->loadMissing('socialAccount');
+        $username = (string) $video->socialAccount?->username;
+        $link = data_get($video->stats, 'link');
+
+        $this->queue('da-hen', (string) $video->hub_id, [
+            'kenh' => $username !== '' ? '@'.$username : null,
+            'luc' => $luc,
+            'link' => is_string($link) ? $link : null,
+            'may' => $this->api->may(),
+        ]);
+
+        $this->setHen($video, $luc);
+    }
+
+    /**
+     * Quét video hub đã xếp lịch: báo "đã hẹn" cho video chưa báo hoặc đổi giờ (mọi chỗ đổi giờ khỏi phải nhớ gọi),
+     * và báo "đã đăng" cho video hẹn sẵn trên TikTok vừa đến giờ lên sóng.
+     *
+     * @return int số lời báo mới
+     */
+    public function syncScheduled(): int
+    {
+        if (! HubApi::enabled()) {
+            return 0;
+        }
+
+        $n = 0;
+
+        AutoVideo::query()->notRieng()->whereNotNull('hub_id')->where('status', AutoVideo::SCHEDULED)->with('socialAccount')->orderBy('id')
+            ->each(function (AutoVideo $v) use (&$n): void {
+                $before = data_get($v->meta, 'hub_hen');
+                $this->scheduled($v);
+                $n += data_get($v->meta, 'hub_hen') !== $before ? 1 : 0;
+            });
+
+        // status posted: posted_at tương lai = hẹn sẵn trên TikTok; đã báo hẹn mà posted_at đã qua = lên sóng rồi.
+        AutoVideo::query()->notRieng()->whereNotNull('hub_id')->where('status', AutoVideo::POSTED)->with('socialAccount')
+            ->where(fn ($q) => $q->where('posted_at', '>', now())->orWhereRaw("(meta->>'hub_hen') is not null"))
+            ->orderBy('id')
+            ->each(function (AutoVideo $v) use (&$n): void {
+                $this->posted($v);
+                $n++;
+            });
+
+        return $n;
+    }
+
     public function posted(AutoVideo $video): void
     {
         if (! $this->applies($video)) {
+            return;
+        }
+
+        // Hẹn sẵn trên TikTok (posted_at ở tương lai): mới là "đã hẹn", chưa phải đã đăng.
+        if ($video->posted_at?->isFuture()) {
+            $this->scheduled($video);
+
             return;
         }
 
@@ -45,6 +121,8 @@ final class HubReporter
             'link' => is_string($link) ? $link : null,
             'luc' => ($video->posted_at ?? now())->toIso8601String(),
         ]);
+
+        $this->setHen($video, null);
     }
 
     public function failed(AutoVideo $video, string $reason): void
@@ -59,7 +137,26 @@ final class HubReporter
     {
         if ($this->applies($video)) {
             $this->queue('nha', (string) $video->hub_id, ['may' => $this->api->may()]);
+            $this->setHen($video, null);
         }
+    }
+
+    /** Nhớ (hoặc xoá, null) giờ hẹn đã báo hub ở meta.hub_hen. */
+    private function setHen(AutoVideo $video, ?string $luc): void
+    {
+        if (! $video->exists || data_get($video->meta, 'hub_hen') === $luc) {
+            return;
+        }
+
+        $meta = (array) $video->meta;
+
+        if ($luc === null) {
+            unset($meta['hub_hen']);
+        } else {
+            $meta['hub_hen'] = $luc;
+        }
+
+        $video->forceFill(['meta' => $meta === [] ? null : $meta])->save();
     }
 
     /** Vừa giữ chỗ lại video: bỏ lời nhả cũ còn kẹt trong outbox để nó không nhả nhầm chỗ mới. */
@@ -143,9 +240,14 @@ final class HubReporter
     /** @param  array<string, mixed>  $payload */
     private function queue(string $kind, string $hubId, array $payload): void
     {
-        // da-dang và loi chỉ cần bản mới nhất của mỗi video; so-lieu là append-only.
+        // da-dang, da-hen và loi chỉ cần bản mới nhất của mỗi video; so-lieu là append-only.
         if ($kind !== 'so-lieu') {
             HubOutboxItem::query()->where('kind', $kind)->where('hub_id', $hubId)->delete();
+        }
+
+        // Đã đăng hoặc nhả thì lời "đã hẹn" còn kẹt trong outbox hết nghĩa (gửi sau sẽ hiện hẹn nhầm).
+        if (in_array($kind, ['da-dang', 'nha'], true)) {
+            HubOutboxItem::query()->where('kind', 'da-hen')->where('hub_id', $hubId)->delete();
         }
 
         $item = HubOutboxItem::query()->create(['kind' => $kind, 'hub_id' => $hubId, 'payload' => $payload]);
@@ -163,6 +265,7 @@ final class HubReporter
 
         $result = match ($item->kind) {
             'da-dang' => $this->api->markPosted($item->hub_id, $payload),
+            'da-hen' => $this->api->markScheduled($item->hub_id, $payload),
             'nha' => $this->api->release($item->hub_id),
             'loi' => $this->api->markFailed($item->hub_id, (string) ($payload['ly_do'] ?? '')),
             'so-lieu' => $this->api->sendStats($payload),

@@ -3,6 +3,7 @@
 Chạy cùng hub (mở hub là có), mặc định chỉ nghe 127.0.0.1:<cong> (app chạy cùng máy). Mọi yêu cầu cần header X-Key.
   GET  /trypost/videos?status=ung|tat_ca|da_dang|loi     danh sách video (mặc định: anh ✅ và CHƯA đăng)
   POST /trypost/videos/{id}/da-dang  {kenh, tiktok_id, link, luc}   → không trả video này nữa
+  POST /trypost/videos/{id}/da-hen   {kenh, luc, link?, may?}       → "đã hẹn" (luc = giờ hẹn ISO); vẫn không trả video này nữa; da-dang ghi đè; nha (cùng máy) xoá
   POST /trypost/videos/{id}/loi      {ly_do}                        → hiện trên app cho anh Kid
   POST /trypost/so-lieu              {id, kenh, luot_xem_24h, luot_xem_72h, thich, binh_luan, chia_se, don, luc}
 GU THEO KÊNH (tách gu 08/12):
@@ -41,6 +42,18 @@ def _doc(f, mac_dinh):
 
 def trang_thai_dang():
     return _doc(LS / "trypost.json", {})
+
+
+def _xoa_da_hen(vid, may=None):
+    """Bỏ trạng thái "đã hẹn" (app nhả video, lịch bị huỷ) → video chưa dùng lại. Chỉ xoá da_hen (da_dang / loi giữ nguyên);
+    đã hẹn bởi máy khác thì máy này không xoá được."""
+    with _lock:
+        d = trang_thai_dang(); t = d.get(vid) or {}
+        if t.get("trang_thai") != "da_hen" or (may and t.get("may") and t["may"] != may):
+            return False
+        d.pop(vid, None)
+        ghi_json(LS / "trypost.json", d, indent=1)
+    return True
 
 
 def _ghi_trang_thai(vid, obj):
@@ -159,7 +172,7 @@ def dem_video_gu(id_goi):
     """Số video của gói gu này chưa đăng (xoá gói vẫn đăng được, gu chỉ là nhãn — để trang Gói gu báo trước)."""
     tt = trang_thai_dang(); n = 0
     for v in Path(cfg()["duong_dan"]["ra"]).glob("*/*.mp4"):
-        if v.parent.name.startswith("_") or v.name.endswith(".part.mp4") or tt.get(v.stem, {}).get("trang_thai") == "da_dang":
+        if v.parent.name.startswith("_") or v.name.endswith(".part.mp4") or tt.get(v.stem, {}).get("trang_thai") in ("da_dang", "da_hen"):
             continue
         g = _doc(kem(v, ".json"), {}).get("gu")
         n += isinstance(g, dict) and g.get("id") == id_goi
@@ -179,9 +192,9 @@ def ds_video(status="ung", may=None):
         meta = _doc(kem(v, ".json"), {})
         ung = (dg.get(v.name) or {}).get("ket_qua") in ("dat", "kem")     # "kem" = Kid không ưng nhưng VẪN đăng
         t = tt.get(vid, {})
-        if status == "ung" and not (ung and t.get("trang_thai") != "da_dang"):
+        if status == "ung" and not (ung and t.get("trang_thai") not in ("da_dang", "da_hen")):
             continue
-        if status in ("da_dang", "loi") and t.get("trang_thai") != status:
+        if status in ("da_dang", "da_hen", "loi") and t.get("trang_thai") != status:
             continue
         gb = (dgiu.get(vid) or {}).get("may")
         if status == "ung" and may and gb and gb != may:      # máy khác đang giữ → không đưa cho máy này
@@ -300,7 +313,7 @@ class H(BaseHTTPRequestHandler):
             return
         u = urlparse(self.path); b = self._body(); parts = [unquote(x) for x in u.path.strip("/").split("/")]
         now = datetime.datetime.now().isoformat(timespec="seconds")
-        if len(parts) == 4 and parts[:2] == ["trypost", "videos"] and parts[3] in ("da-dang", "loi", "giu", "nha"):
+        if len(parts) == 4 and parts[:2] == ["trypost", "videos"] and parts[3] in ("da-dang", "da-hen", "loi", "giu", "nha"):
             vid = parts[2]
             if not re.fullmatch(r"[\w.\-]+", vid) or ".." in vid:     # chặn id lạ (../, *, ký tự đường dẫn)
                 return self._json({"ok": False, "loi": "id không hợp lệ"}, 400)
@@ -313,6 +326,9 @@ class H(BaseHTTPRequestHandler):
                 if parts[3] == "giu":
                     if (trang_thai_dang().get(vid) or {}).get("trang_thai") == "da_dang":
                         return self._json({"ok": False, "loi": "video đã đăng", "giu_boi": None}, 409)
+                    hen = trang_thai_dang().get(vid) or {}
+                    if hen.get("trang_thai") == "da_hen" and hen.get("may") != may:     # đã hẹn đăng bởi máy khác (giữ chỗ có thể đã hết hạn)
+                        return self._json({"ok": False, "loi": "video đã hẹn đăng", "giu_boi": hen.get("may") or "may-khac"}, 409)
                     han = b.get("han")
                     if han:
                         try:
@@ -321,8 +337,17 @@ class H(BaseHTTPRequestHandler):
                             return self._json({"loi": "han không đúng ISO"}, 400)
                     ok, ai = giu(vid, may, b.get("kenh"), han)
                 else:
+                    _xoa_da_hen(vid, may)                    # nhả = lịch hẹn bị huỷ → video chưa dùng lại
                     ok, ai = nha(vid, may)
                 return self._json({"ok": ok, "giu_boi": ai}, 200 if ok else 409)
+            if parts[3] == "da-hen":                         # giữ nguyên giữ chỗ (hết hạn thì da_hen vẫn chặn máy khác lấy)
+                try:
+                    datetime.datetime.fromisoformat(str(b.get("luc"))[:19])
+                except ValueError:
+                    return self._json({"ok": False, "loi": "luc phải là giờ hẹn ISO"}, 400)
+                _ghi_trang_thai(vid, {"trang_thai": "da_hen", "kenh": b.get("kenh"), "link": b.get("link"), "luc": str(b["luc"])[:40],
+                                      "may": str(b.get("may") or "")[:60] or None, "luc_nhan": now})   # đã da_dang thì _ghi_trang_thai không hạ xuống
+                return self._json({"ok": True})
             nha(vid)                                         # da-dang / loi → xoá giữ chỗ
             if parts[3] == "da-dang":
                 _ghi_trang_thai(vid, {"trang_thai": "da_dang", "kenh": b.get("kenh"), "tiktok_id": b.get("tiktok_id"),
