@@ -55,7 +55,7 @@ final class ChannelArchiveController
         $account = $this->findAccount($this->authorizeOwner($request), $socialAccount);
         $archive->forgetAvatar($account);
 
-        return back()->with('flash.success', 'Đã xoá ảnh đại diện cũ. Tiện ích Chrome sẽ gửi ảnh mới ở lần kết nối kế tiếp (mở TikTok Studio trong Chrome đã ghép).');
+        return back()->with('flash.success', 'Đã xoá ảnh đại diện cũ. Chrome sẽ tự lấy ảnh mới của kênh này trong ít phút (Chrome phải đang mở và đã ghép với app); ảnh hiện ra khi tải lại trang.');
     }
 
     public function index(Request $request): Response

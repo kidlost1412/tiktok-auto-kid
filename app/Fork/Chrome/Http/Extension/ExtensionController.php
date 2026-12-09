@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Fork\Chrome\Http\Extension;
 
 use App\Fork\AutoPost\Media\ChannelAvatars;
+use App\Fork\AutoPost\Media\RemoteImage;
 use App\Fork\AutoPost\Models\ProductCover;
 use App\Fork\AutoPost\Paths;
 use App\Fork\AutoPost\Persona\CoverStore;
@@ -213,7 +214,48 @@ final class ExtensionController
         return response()->json([
             'sync_products' => $sync,
             'delete_scheduled' => $delete,
+            'avatars_wanted' => ChannelAvatars::wantedList((string) $client->account_id),
         ]);
+    }
+
+    /**
+     * v1.4.18: ảnh đại diện công khai của một kênh (tiện ích đã kiểm uniqueId trùng tên). Chỉ nhận cho kênh TikTok của chính
+     * tài khoản này đang cần ảnh; link phải là https của TikTok. Tải về máy và xoá cờ "đang cần ảnh".
+     */
+    public function avatar(Request $request): JsonResponse
+    {
+        $body = $this->body($request);
+        $client = $this->client($request);
+        $username = $this->text($body['username'] ?? null);
+        $url = $this->text($body['avatar_url'] ?? null);
+
+        if (preg_match('/^[A-Za-z0-9_.\-]{1,128}$/', $username) !== 1) {
+            throw new ExtError(400, 'bad_request', 'username phải là tên kênh TikTok');
+        }
+
+        if (! RemoteImage::allowed($url)) {
+            throw new ExtError(400, 'bad_request', 'avatar_url phải là link https của TikTok');
+        }
+
+        $social = ChannelAvatars::findWanted((string) $client->account_id, $username)
+            ?? throw new ExtError(404, 'unknown_account', 'Không có kênh TikTok này trong app');
+
+        if (! ChannelAvatars::isWanted($social)) {
+            return response()->json(['ok' => true, 'stored' => false]);
+        }
+
+        try {
+            $stored = app(ChannelAvatars::class)->store($social, $url);
+        } catch (\Throwable $e) {
+            report($e);
+            $stored = false;
+        }
+
+        if (! $stored) {
+            throw new ExtError(502, 'download_failed', 'App chưa tải được ảnh từ link này');
+        }
+
+        return response()->json(['ok' => true, 'stored' => true]);
     }
 
     /** K4: tiện ích gửi danh sách sản phẩm TikTok Shop của kênh. */

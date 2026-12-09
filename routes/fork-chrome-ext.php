@@ -21,6 +21,7 @@ Route::prefix('api/ext')->middleware(['api', ExtensionCors::class])->group(funct
         Route::post('hello', [ExtensionController::class, 'hello']);
         Route::get('next', [ExtensionController::class, 'next']);
         Route::get('tasks', [ExtensionController::class, 'tasks']);
+        Route::post('avatar', [ExtensionController::class, 'avatar']);
         Route::post('products', [ExtensionController::class, 'products']);
         Route::post('anchor_template', [ExtensionController::class, 'anchorTemplate']);
         Route::post('stats', [ExtensionController::class, 'stats']);

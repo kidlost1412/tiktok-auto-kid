@@ -134,27 +134,65 @@ async function seenAvatar(username) {
     return st && st.url && username && st.username === username && Date.now() - st.at < SEEN_TTL_MS ? avatarOf({ avatar_url: st.url }) : '';
   } catch (_) { return ''; }
 }
-async function tiktokAvatar(username) {
-  try {
-    const st = (await chrome.storage.local.get('avatarCache')).avatarCache;
-    if (st && st.username === username && Date.now() - st.at < AVATAR_TTL_MS) return st.url || '';
-  } catch (_) { /* no cache */ }
+// strict (v1.4.18, avatars the app asked for): the returned user's uniqueId must equal the username, else no avatar at all.
+function avatarOfUser(u, username, strict) {
+  if (strict && !(u && typeof u.uniqueId === 'string' && u.uniqueId.toLowerCase() === String(username).toLowerCase())) return '';
+  return avatarFromUser(u);
+}
+async function profileAvatar(username, strict) {
   let url = '';
   try {
     const r = await fetch('https://www.tiktok.com/api/user/detail/?uniqueId=' + encodeURIComponent(username) + '&aid=1988', { credentials: 'include' });
     const j = await r.json();
-    url = avatarFromUser(j && j.userInfo && j.userInfo.user);
+    url = avatarOfUser(j && j.userInfo && j.userInfo.user, username, strict);
   } catch (e) { console.warn('[autotok] avatar api', e); }
   if (!url) {
     try {
       const r = await fetch('https://www.tiktok.com/@' + encodeURIComponent(username), { credentials: 'include' });
       const m = /<script id="__UNIVERSAL_DATA_FOR_REWIND__"[^>]*>([\s\S]*?)<\/script>/.exec(await r.text());
       const scope = m && JSON.parse(m[1]).__DEFAULT_SCOPE__;
-      url = avatarFromUser(scope && scope['webapp.user-detail'] && scope['webapp.user-detail'].userInfo && scope['webapp.user-detail'].userInfo.user);
+      url = avatarOfUser(scope && scope['webapp.user-detail'] && scope['webapp.user-detail'].userInfo && scope['webapp.user-detail'].userInfo.user, username, strict);
     } catch (e) { console.warn('[autotok] avatar page', e); }
   }
+  return url;
+}
+async function tiktokAvatar(username) {
+  try {
+    const st = (await chrome.storage.local.get('avatarCache')).avatarCache;
+    if (st && st.username === username && Date.now() - st.at < AVATAR_TTL_MS) return st.url || '';
+  } catch (_) { /* no cache */ }
+  const url = await profileAvatar(username, false);
   try { await chrome.storage.local.set({ avatarCache: { username, url, at: Date.now() - (url ? 0 : AVATAR_TTL_MS - 10 * 60 * 1000) } }); } catch (_) { /* ignore */ }
   return url;
+}
+
+// v1.4.18: "Lấy lại avatar" for ANY channel of the app, not just the account this Chrome is logged into. /api/ext/tasks lists
+// avatars_wanted [{username}]; the PUBLIC profile is fetched fresh (avatarCache bypassed and dropped for that username), accepted only
+// when the profile's uniqueId is that username, and POSTed to /api/ext/avatar. At most once per username per hour (success or not).
+const WANTED_AVATAR_GAP_MS = 3600 * 1000;
+async function fetchWantedAvatars(list) {
+  if (!Array.isArray(list)) return 0;
+  let tried;
+  try { tried = (await chrome.storage.local.get('avatarWantedTried')).avatarWantedTried || {}; } catch (_) { tried = {}; }
+  let sent = 0, attempts = 0;
+  for (const w of list) {
+    if (attempts >= 3) break;
+    const username = w && typeof w.username === 'string' ? w.username.replace(/^@/, '').trim() : '';
+    if (!/^[A-Za-z0-9_.\-]{1,128}$/.test(username)) continue;
+    const key = username.toLowerCase();
+    if (tried[key] && Date.now() - tried[key] < WANTED_AVATAR_GAP_MS) continue;
+    tried[key] = Date.now();
+    attempts++;
+    try { await chrome.storage.local.set({ avatarWantedTried: tried }); } catch (_) { /* ignore */ }
+    try {
+      const st = (await chrome.storage.local.get('avatarCache')).avatarCache;
+      if (st && String(st.username).toLowerCase() === key) await chrome.storage.local.remove('avatarCache');   // never reuse a cached (maybe wrong) URL
+    } catch (_) { /* ignore */ }
+    const url = await profileAvatar(username, true);
+    if (!url) { await log(`avatar @${username}: không lấy được ảnh khớp tài khoản`, 'WARN'); continue; }
+    try { await api('/api/ext/avatar', { method: 'POST', timeoutMs: 20000, body: { username, avatar_url: url } }); sent++; } catch (e) { await log(`avatar @${username}: ${e.message}`, 'WARN'); }
+  }
+  return sent;
 }
 
 // Logged-in TikTok account of this Chrome profile: the passport self endpoint only (data.username + data.user_id_str).
@@ -689,7 +727,7 @@ async function startSync(rid) {
 
 // GET /api/ext/tasks -> {sync_products: <request_id>|null}. Old app without the endpoint: logged once, ignored.
 let lastTasksErr = '';
-async function pollTasks() {
+async function pollTasks(idle) {
   let t = null;
   try { t = await api('/api/ext/tasks', { timeoutMs: 10000 }); } catch (e) {
     if (e.message !== lastTasksErr) { lastTasksErr = e.message; await log('tasks: ' + e.message, 'WARN'); }
@@ -698,7 +736,10 @@ async function pollTasks() {
   lastTasksErr = '';
   if (t && t.delete_scheduled && typeof t.delete_scheduled === 'object' && !(await getSync()) && await startDelete(t.delete_scheduled)) return true;   // v1.4.6
   const rid =t && t.sync_products != null && t.sync_products !== '' && t.sync_products !== false ? String(t.sync_products) : null;
-  return rid ? startSync(rid) : false;
+  if (rid) return startSync(rid);
+  // Only when idle (no job / sync / collect / delete running): a plain public fetch, but never competes with posting.
+  if (idle && t && Array.isArray(t.avatars_wanted) && t.avatars_wanted.length) { try { await fetchWantedAvatars(t.avatars_wanted); } catch (e) { console.warn('[autotok] avatars', e); } }
+  return false;
 }
 
 // ---------- v1.4: stats + comments collection ("Số liệu") ----------
@@ -1022,7 +1063,7 @@ async function pollLoop() {
         if (c.state === 'unauthorized') { await setPoll('cần ghép nối lại'); return; }
         if (c.needReload) { await setPoll('cần tải lại tiện ích'); await wait(10000); continue; }   // never claim while out of protocol range
         if (c.state === 'conflict' || c.state === 'no_identity') { await setPoll(c.state === 'conflict' ? 'trùng tài khoản' : 'chưa đăng nhập TikTok'); await wait(10000); continue; }
-        if (await pollTasks()) continue;                          // a product sync was started: let it run first
+        if (await pollTasks(true)) continue;                      // a product sync was started: let it run first
         if (await collectIfDue('timer')) continue;                // v1.4: hourly stats + comments (read only)
         await setPoll('đang chờ job');
         // v1.4.4: short poll (wait=0) + client-side idle wait, so a held request never ties up one of the app's few php-cgi workers

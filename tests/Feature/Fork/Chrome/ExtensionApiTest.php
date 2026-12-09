@@ -472,13 +472,13 @@ test('tasks returns the sync request flag for the bound account only', function 
     expect($this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->json('sync_products'))->toStartWith(ShopSync::AUTO_PREFIX);
 
     $id = app(ShopSync::class)->requestSync($this->social->id);
-    $this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->assertExactJson(['sync_products' => $id, 'delete_scheduled' => null]);
+    $this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->assertExactJson(['sync_products' => $id, 'delete_scheduled' => null, 'avatars_wanted' => [['username' => 'mt.tri.2.pin']]]);
 
     $this->getJson('/api/ext/tasks')->assertUnauthorized();
 
     // Chrome chưa khai báo danh tính thì không nhận việc.
     $anon = pairExtension($this, 'Chrome 2');
-    $this->getJson('/api/ext/tasks', extHeaders($anon))->assertOk()->assertExactJson(['sync_products' => null, 'delete_scheduled' => null]);
+    $this->getJson('/api/ext/tasks', extHeaders($anon))->assertOk()->assertExactJson(['sync_products' => null, 'delete_scheduled' => null, 'avatars_wanted' => [['username' => 'mt.tri.2.pin']]]);
 });
 
 test('products upsert keeps ids as strings, marks missing and clears the request flag', function () {
@@ -652,6 +652,74 @@ test('hello with an avatar_url downloads it once onto the bound channel', functi
 
     // Bản cũ không gửi avatar: hello vẫn chạy bình thường.
     helloAs($this, $token)->assertOk();
+});
+
+const EXT_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+test('tasks lists avatars_wanted for channels without avatar or with a pending request; stored avatar and archived are left out', function () {
+    $token = pairExtension($this);
+    $other = SocialAccount::factory()->tiktok()->create(['workspace_id' => $this->workspace->id, 'username' => 'congchuanpk49', 'avatar_url' => 'avatars/tiktok-x.jpg']);
+    $done = SocialAccount::factory()->tiktok()->create(['workspace_id' => $this->workspace->id, 'username' => 'da.co.anh', 'avatar_url' => 'avatars/tiktok-y.jpg']);
+    $gone = SocialAccount::factory()->tiktok()->create(['workspace_id' => $this->workspace->id, 'username' => 'da.xoa', 'archived_at' => now()]);
+
+    $names = fn () => collect($this->getJson('/api/ext/tasks', extHeaders($token))->assertOk()->json('avatars_wanted'))->pluck('username')->sort()->values()->all();
+
+    // mt.tri.2.pin has no avatar yet (factory); the others have one.
+    expect($names())->toBe(['mt.tri.2.pin']);
+
+    $other->forceFill(['meta' => ['avatar_wanted_at' => now()->toIso8601String()]])->save();
+    expect($names())->toBe(['congchuanpk49', 'mt.tri.2.pin']);
+
+    // Another account's channel is never offered.
+    $stranger = Workspace::factory()->create(['account_id' => Account::factory()->create()->id]);
+    SocialAccount::factory()->tiktok()->create(['workspace_id' => $stranger->id, 'username' => 'nguoi.la']);
+    expect($names())->toBe(['congchuanpk49', 'mt.tri.2.pin']);
+});
+
+test('POST /api/ext/avatar stores the avatar for a wanted channel (not the Chrome identity one) and clears the flag', function () {
+    Storage::fake('public');
+    Http::fake(['https://p16-sign.tiktokcdn.com/*' => Http::response(base64_decode(EXT_PNG), 200)]);
+    $token = pairExtension($this);
+    $other = SocialAccount::factory()->tiktok()->create([
+        'workspace_id' => $this->workspace->id, 'username' => 'CongChuanPK49', 'avatar_url' => null, 'meta' => ['avatar_wanted_at' => now()->toIso8601String()],
+    ]);
+
+    $this->postJson('/api/ext/avatar', ['username' => 'congchuanpk49', 'avatar_url' => 'https://p16-sign.tiktokcdn.com/a.png'], extHeaders($token))
+        ->assertOk()->assertJsonPath('stored', true);
+
+    $fresh = $other->fresh();
+    expect($fresh->getRawOriginal('avatar_url'))->toStartWith('avatars/tiktok-'.$other->id)
+        ->and(data_get($fresh->meta, 'avatar_wanted_at'))->toBeNull()
+        ->and(data_get($fresh->meta, 'avatar_synced_at'))->not->toBeNull();
+
+    $names = collect($this->getJson('/api/ext/tasks', extHeaders($token))->json('avatars_wanted'))->pluck('username')->all();
+    expect($names)->not->toContain('CongChuanPK49');
+
+    // Already has a fresh avatar and no request pending: nothing is overwritten.
+    Http::fake();
+    $this->postJson('/api/ext/avatar', ['username' => 'congchuanpk49', 'avatar_url' => 'https://p16-sign.tiktokcdn.com/b.png'], extHeaders($token))
+        ->assertOk()->assertJsonPath('stored', false);
+    Http::assertNothingSent();
+});
+
+test('POST /api/ext/avatar rejects unknown usernames, other accounts, bad usernames and non-https / foreign URLs', function () {
+    Storage::fake('public');
+    Http::fake();
+    $token = pairExtension($this);
+    $stranger = Workspace::factory()->create(['account_id' => Account::factory()->create()->id]);
+    SocialAccount::factory()->tiktok()->create(['workspace_id' => $stranger->id, 'username' => 'nguoi.la']);
+    $url = 'https://p16-sign.tiktokcdn.com/a.png';
+
+    $this->postJson('/api/ext/avatar', ['username' => 'khong.co', 'avatar_url' => $url], extHeaders($token))->assertStatus(404)->assertJsonPath('error', 'unknown_account');
+    $this->postJson('/api/ext/avatar', ['username' => 'nguoi.la', 'avatar_url' => $url], extHeaders($token))->assertStatus(404);
+    $this->postJson('/api/ext/avatar', ['username' => 'a b/../c', 'avatar_url' => $url], extHeaders($token))->assertStatus(400);
+    $this->postJson('/api/ext/avatar', ['username' => 'mt.tri.2.pin', 'avatar_url' => 'http://p16-sign.tiktokcdn.com/a.png'], extHeaders($token))->assertStatus(400);
+    $this->postJson('/api/ext/avatar', ['username' => 'mt.tri.2.pin', 'avatar_url' => 'https://evil.example/a.png'], extHeaders($token))->assertStatus(400);
+    $this->postJson('/api/ext/avatar', ['username' => 'mt.tri.2.pin'], extHeaders($token))->assertStatus(400);
+    $this->postJson('/api/ext/avatar', ['username' => 'mt.tri.2.pin', 'avatar_url' => $url])->assertStatus(401);
+
+    Http::assertNothingSent();
+    expect($this->social->fresh()->getRawOriginal('avatar_url'))->toBeNull();
 });
 
 test('cover is served only to the claiming client for a job that has one', function () {
