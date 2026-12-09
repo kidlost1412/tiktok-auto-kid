@@ -760,9 +760,12 @@ const toggleAllPicked = (on: boolean) => {
 
 const bulkTarget = ref<Row[] | null>(null);
 const wipeShop = ref(false);
+// Giữ số dòng khi hộp đang mờ dần sau khi đóng (bulkTarget đã về null).
+const bulkCount = ref(0);
 
 const openBulkClear = (rows: Row[]) => {
     bulkTarget.value = rows;
+    bulkCount.value = rows.length;
     wipeShop.value = false;
 };
 
@@ -1520,7 +1523,7 @@ defineExpose({
             >
                 <DialogHeader>
                     <DialogTitle
-                        >Bỏ giỏ {{ bulkTarget?.length ?? 0 }} dòng của
+                        >Bỏ giỏ {{ bulkCount }} dòng của
                         {{ channel ? channelLabel(channel) : '' }}?</DialogTitle
                     >
                     <DialogDescription
