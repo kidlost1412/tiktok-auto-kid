@@ -5,6 +5,7 @@ import csv, datetime, json, math, os, random, re, shutil, subprocess, threading,
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import gu as _gu
 from ai import HetHanMuc, VIEC
 from viet_loi import viet
 from giong import tao_giong
@@ -350,7 +351,7 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
         SK.ghi("bien-kich", "xong", f"Viết xong {len(scripts)} lời", so=len(scripts))
     sheet = kem_ngay(out_dir, "bang-ghi-ekip.csv", ghi=True)
     ghi_hang = lambda row: SK.noi_them(sheet, SK.dong_csv(row), ma_hoa="utf-8-sig", dau=SK.dong_csv(COT))     # Excel đang mở bảng → ghi tạm .cho-ghi, không làm sập lô
-    sig_file = HUB / "lich-su" / f"chu-ky-{day}.txt"
+    sig_file = _gu.lich_su() / f"chu-ky-{day}.txt"         # chữ ký công thức theo gu: gói khác không chặn nhau
     used_sigs = set(sig_file.read_text(encoding="utf-8").split()) if sig_file.exists() else set()      # dùng chung các lô: dong_bo_chu_ky gộp lại giữa các đợt
     da_dung_f = HUB / "lich-su" / f"canh-da-dung-{ma_sp}.txt"
     lo_dung = []                      # cảnh (chính + ô phụ) đã dùng trong lô này; lịch sử các ngày trước do dao_dien tự tính độ "mệt"
@@ -754,7 +755,8 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
                         "lam_lai_tu": t.get("lam_lai_tu"),
                         "sfx_lich": [{k: str(e.get(k)) if k == "file" else e.get(k) for k in ("t", "t_neo", "nhom", "vai", "db", "file", "nguon")} for e in t["job"].get("sfx") or []],
                         "punch": t["job"].get("punch"),
-                        "token": so_token_video(t.get("token"), so_loi, len(scripts), per)}
+                        "token": so_token_video(t.get("token"), so_loi, len(scripts), per),
+                        "gu": {k: _gu.hien_tai().goi[k] for k in ("id", "phien_ban", "van_tay")}}     # gói gu dựng video này (planner khớp kênh)
                 kem(t["job"]["out"], ".json", ghi=True).write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")   # hồ sơ video (cổng TryPost đọc)
                 ghi_bong_v3((edl or {}).get("_bong_v3"), t["job"]["out"])      # chạy bóng bộ lọc kiểu 3 (chỉ SP kho_v3): file so sánh, không ảnh hưởng gì khác
                 SK.noi_them(da_dung_f, " ".join(sg["shot"]["id"] for sg in (t["plan"].get("edl_segs") or [])) + "\n", giu_dong=600, toi_da_byte=120_000)

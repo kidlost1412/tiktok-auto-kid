@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Fork\AutoPost;
 
 use App\Fork\AutoPost\Hub\HubApi;
+use App\Fork\AutoPost\Hub\HubGu;
 use App\Fork\AutoPost\Hub\HubReporter;
+use App\Fork\AutoPost\Models\AutoAccount;
 use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Scheduling\Planner;
@@ -40,6 +42,9 @@ final class VideoLibrary
 
     /** Lý do reserveClaimed() trả null vì không giữ chỗ được trên hub (hub tắt/từ chối); null = chỉ là hết video. */
     public ?string $claimBlock = null;
+
+    /** Gu mà reserveNext() vừa không còn hàng (cả bộ gu của kênh); null = có video hoặc không phải vì gu. */
+    public ?array $guShortage = null;
 
     /** Báo cáo lượt ingest gần nhất của kho-dang (ingest() giữ nguyên 3 khoá new/skipped/known). */
     public array $khoReport = ['error' => 0, 'waiting' => 0];
@@ -307,7 +312,7 @@ final class VideoLibrary
             'skip_reason' => $text['reason'] ?? ($present ? null : 'chưa thấy file mp4 trong hub'),
         ];
 
-        foreach (['goc', 'giong', 'nhac'] as $column) {
+        foreach (['goc', 'giong', 'nhac', 'gu'] as $column) {
             $attributes[$column] = isset($item[$column]) && is_scalar($item[$column]) && $item[$column] !== '' ? (string) $item[$column] : null;
         }
 
@@ -434,6 +439,10 @@ final class VideoLibrary
      * nó nằm trong danh sách (quy cách null khớp phần tử null). null = không giới hạn; `[]` = không lấy gì;
      * mã có danh sách rỗng = không lấy mã đó. Dạng cũ `list<string>` (chỉ mã) coi như mã => mọi quy cách.
      *
+     * Gu: chỉ lấy video có gu thuộc bộ gu của kênh (gu_codes; rỗng = gu mặc định của hub; video gu NULL tính là gu mặc định).
+     * Kênh nhiều gu thì thử gu kênh đăng ít nhất 7 ngày qua trước. Hết hàng đúng gu thì trả null (không mượn gu khác)
+     * và đặt `guShortage`.
+     *
      * Ràng buộc nới dần: (1) tránh sản phẩm của 2 bài gần nhất và góc của 3 bài gần nhất,
      * (2) chỉ tránh sản phẩm 2 bài gần nhất, (3) chỉ tránh sản phẩm bài gần nhất, (4) không ràng buộc.
      *
@@ -441,12 +450,66 @@ final class VideoLibrary
      */
     public function reserveNext(SocialAccount $a, ?array $allowed = null): ?AutoVideo
     {
+        $this->guShortage = null;
         $map = $allowed === null ? null : $this->normalizeAllowed($allowed);
 
         if ($map === []) {
             return null;
         }
 
+        $default = app(HubGu::class)->default();
+        $set = AutoAccount::query()->find($a->id)?->guSet($default) ?? [$default];
+
+        foreach ($this->guOrder($a, $set, $default) as $gu) {
+            $video = $this->reserveFromGu($a, $map, $gu, $default);
+
+            if ($video !== null) {
+                return $video;
+            }
+        }
+
+        $this->guShortage = $set;
+        Log::warning('AutoPost: thiếu hàng gu '.implode(', ', $set).' cho kênh.', ['social_account_id' => $a->id]);
+
+        return null;
+    }
+
+    /**
+     * Bộ gu của kênh, gu đăng ít nhất 7 ngày qua đứng đầu (hoà thì giữ thứ tự chọn).
+     *
+     * @param  list<string>  $set
+     * @return list<string>
+     */
+    private function guOrder(SocialAccount $a, array $set, string $default): array
+    {
+        if (count($set) < 2) {
+            return $set;
+        }
+
+        $count = [];
+
+        AutoVideo::query()
+            ->where('social_account_id', $a->id)
+            ->whereIn('status', [AutoVideo::RESERVED, AutoVideo::SCHEDULED, AutoVideo::POSTED])
+            ->whereRaw('COALESCE(scheduled_for, posted_at, updated_at) >= ?', [now()->subDays(7)])
+            ->selectRaw('gu, count(*) as total')
+            ->groupBy('gu')
+            ->get()
+            ->each(function ($row) use (&$count, $default): void {
+                $gu = $row->gu ?? $default;
+                $count[$gu] = ($count[$gu] ?? 0) + (int) $row->total;
+            });
+
+        usort($set, fn (string $x, string $y): int => ($count[$x] ?? 0) <=> ($count[$y] ?? 0));
+
+        return $set;
+    }
+
+    /**
+     * @param  array<string, list<string|null>>|null  $map
+     */
+    private function reserveFromGu(SocialAccount $a, ?array $map, string $gu, string $default): ?AutoVideo
+    {
         $recent = AutoVideo::query()
             ->where('social_account_id', $a->id)
             ->whereIn('status', [AutoVideo::RESERVED, AutoVideo::SCHEDULED, AutoVideo::POSTED])
@@ -461,6 +524,7 @@ final class VideoLibrary
         $candidates = AutoVideo::query()
             ->eligibleNew()
             ->whereIn('product_code', AutoProduct::query()->where('enabled', true)->select('code'))
+            ->where(fn ($w) => $gu === $default ? $w->where('gu', $gu)->orWhereNull('gu') : $w->where('gu', $gu))
             ->when($map !== null, fn ($q) => $q->where(function ($q) use ($map): void {
                 foreach ($map as $code => $quyCaches) {
                     $q->orWhere(function ($w) use ($code, $quyCaches): void {

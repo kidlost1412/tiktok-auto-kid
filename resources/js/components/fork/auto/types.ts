@@ -42,6 +42,11 @@ export interface AccountRow {
     product_codes?: string[] | null;
     /** Danh sách sản phẩm hub để chọn. */
     product_options?: { code: string; name: string }[];
+    /** Gói gu kênh đăng; null = gu mặc định của hub. */
+    gu_codes?: string[] | null;
+    /** Gói gu hub đang có (rỗng khi hub tắt). */
+    gu_options?: { id: string; name: string }[];
+    gu_default?: string;
     window_start: number;
     window_end: number;
     mode: 'explore' | 'optimized';

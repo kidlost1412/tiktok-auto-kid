@@ -38,6 +38,12 @@ const props = defineProps<{
         days_left: number | null;
         low: boolean;
         daily_cap: number;
+        by_gu?: {
+            gu: string;
+            name: string;
+            stock: number;
+            days_left: number | null;
+        }[];
     };
     /** 7 ngày gần nhất (bản server cũ chưa gửi thì ẩn biểu đồ). */
     trend?: TrendDay[];
@@ -474,6 +480,19 @@ const label = 'text-xs font-medium text-muted-foreground';
             <div class="text-[0.7812rem] text-muted-foreground tabular-nums">
                 {{ fmtNum(stock.new_total) }} chờ xếp ·
                 {{ fmtNum(stock.scheduled_total ?? 0) }} đã hẹn
+            </div>
+            <div
+                v-if="(stock.by_gu?.length ?? 0) > 1"
+                class="text-[0.7812rem] text-muted-foreground tabular-nums"
+                data-testid="fork-auto-stock-gu"
+            >
+                Theo gu:
+                <template v-for="(g, i) in stock.by_gu" :key="g.gu"
+                    >{{ i ? ' · ' : '' }}{{ g.name }} {{ fmtNum(g.stock)
+                    }}<template v-if="g.days_left !== null">
+                        (~{{ g.days_left }} ngày)</template
+                    ></template
+                >
             </div>
         </Link>
 

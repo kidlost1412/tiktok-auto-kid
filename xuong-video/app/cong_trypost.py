@@ -5,6 +5,10 @@ Chạy cùng hub (mở hub là có), mặc định chỉ nghe 127.0.0.1:<cong> (
   POST /trypost/videos/{id}/da-dang  {kenh, tiktok_id, link, luc}   → không trả video này nữa
   POST /trypost/videos/{id}/loi      {ly_do}                        → hiện trên app cho anh Kid
   POST /trypost/so-lieu              {id, kenh, luot_xem_24h, luot_xem_72h, thich, binh_luan, chia_se, don, luc}
+GU THEO KÊNH (tách gu 08/12):
+  GET  /trypost/gu                   {mac_dinh, goi:[{id, ten, phien_ban, mo_ta, tac_gia}]}
+  POST /trypost/nhu-cau              {luc, nhu_cau:{mã_sp:{gu:video/ngày}}, ton:{mã_sp:{gu:int}}, moi_chon:[{ma, gu}]} → lich-su/nhu-cau.json (vòng tự động đọc)
+  Mỗi video trong /trypost/videos có thêm "gu" (id gói gu, null = video cũ → coi là gu mặc định).
 GIỮ CHỖ (nhiều bản app dùng chung kho, không đăng trùng):
   GET  /trypost/videos?status=ung&may=<mã>   chỉ video chưa ai giữ hoặc chính máy đó giữ (mỗi video có trường giu_boi)
   POST /trypost/videos/{id}/giu  {may, kenh, han?}  → 200 {ok, giu_boi} | 409 {ok:false, giu_boi} (máy khác đang giữ). Gọi lại = gia hạn.
@@ -113,6 +117,44 @@ def _ten_gio(sp, quy_cach):
     return str(tg).upper()[:30]
 
 
+def _so(x, nguyen=False):
+    """Số không âm hữu hạn (không nhận bool); nguyen=True: chỉ số nguyên."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or x != x or x in (float("inf"), float("-inf")) or x < 0:
+        return False
+    return not nguyen or isinstance(x, int)
+
+
+def kiem_nhu_cau(b):
+    """Kiểm thân POST /trypost/nhu-cau → "" nếu hợp lệ, không thì lý do (tiếng Việt)."""
+    if not isinstance(b, dict):
+        return "thân yêu cầu phải là object"
+    try:
+        datetime.datetime.fromisoformat(str(b.get("luc"))[:19])
+    except ValueError:
+        return "luc phải là giờ ISO"
+    for k, nguyen in (("nhu_cau", False), ("ton", True)):
+        d = b.get(k)
+        if not isinstance(d, dict):
+            return f"{k} phải là object {{mã_sp: {{gu: số}}}}"
+        for ma, t in d.items():
+            if not ma or not isinstance(t, dict):
+                return f"{k}[{ma!r}] phải là object {{gu: số}}"
+            for g, v in t.items():
+                if not g or not _so(v, nguyen):
+                    return f"{k}[{ma}][{g!r}] phải là số không âm" + (" nguyên" if nguyen else "")
+    mc = b.get("moi_chon")
+    if not isinstance(mc, list) or not all(isinstance(x, dict) and isinstance(x.get("ma"), str) and x["ma"] and isinstance(x.get("gu"), str) and x["gu"] for x in mc):
+        return "moi_chon phải là danh sách {ma, gu}"
+    return ""
+
+
+def luu_nhu_cau(b):
+    """Lưu nhu cầu Laravel gửi sang (ghi nguyên tử). Thêm luc_nhan (giờ máy hub) để vòng tự động bỏ qua dữ liệu quá cũ."""
+    with _lock:
+        ghi_json(LS / "nhu-cau.json", {"luc": b["luc"], "luc_nhan": datetime.datetime.now().isoformat(timespec="seconds"),
+                                       "nhu_cau": b["nhu_cau"], "ton": b["ton"], "moi_chon": b["moi_chon"]}, indent=1)
+
+
 def ds_video(status="ung", may=None):
     ra = Path(cfg()["duong_dan"]["ra"])
     dg = _doc(LS / "danh-gia.json", {})
@@ -147,6 +189,7 @@ def ds_video(status="ung", may=None):
             "ten_gio": _ten_gio(sps[ma], meta.get("quy_cach")),
             "anh_bia": bia.relative_to(HUB).as_posix() if bia.exists() else None,
             "goc": meta.get("goc"), "giong": meta.get("giong"), "nhac": meta.get("nhac"), "diem": meta.get("diem"),
+            "gu": (meta.get("gu") or {}).get("id") if isinstance(meta.get("gu"), dict) else None,
             "ngay_lam": meta.get("ngay_lam") or v.parent.name, "thoi_luong": meta.get("thoi_luong"),
             "anh_ung": ung, "trang_thai_dang": t.get("trang_thai"), "giu_boi": gb,
             "url_file": f"/trypost/videos/{vid}/file", "url_anh_bia": f"/trypost/videos/{vid}/anh-bia" if bia.exists() else None,
@@ -234,6 +277,9 @@ class H(BaseHTTPRequestHandler):
             if not f:
                 return self._json({"ok": False, "loi": "sản phẩm chưa có ảnh"}, 404)
             return self._gui_file(f, {".png": "image/png", ".webp": "image/webp"}.get(f.suffix.lower(), "image/jpeg"))
+        if u.path == "/trypost/gu":
+            import gu as gu_goi
+            return self._json({"mac_dinh": gu_goi.goi_mac_dinh(), "goi": gu_goi.ds_goi()})
         if u.path == "/trypost/ping":
             return self._json({"ok": True, "hub": "xuong-video"})
         self._json({"loi": "không có đường này"}, 404)
@@ -272,6 +318,12 @@ class H(BaseHTTPRequestHandler):
                                       "link": b.get("link"), "luc": b.get("luc") or now, "luc_nhan": now})   # hub dọn theo luc_nhan (giờ máy hub)
             else:
                 _ghi_trang_thai(vid, {"trang_thai": "loi", "ly_do": str(b.get("ly_do", ""))[:300], "luc": now})
+            return self._json({"ok": True})
+        if parts == ["trypost", "nhu-cau"]:
+            loi = kiem_nhu_cau(b)
+            if loi:
+                return self._json({"ok": False, "loi": loi}, 400)
+            luu_nhu_cau(b)
             return self._json({"ok": True})
         if parts == ["trypost", "so-lieu"]:
             f = LS / "so-lieu.csv"; cot = ["luc_nhan", "id", "kenh", "luot_xem_24h", "luot_xem_72h", "thich", "binh_luan", "chia_se", "don", "luc",

@@ -1136,15 +1136,16 @@ def lam_lai(ds):
             continue
         fm = kem(v, ".json")
         meta = json.loads(fm.read_text(encoding="utf-8")) if fm.exists() else {}
-        viec.append({"file": str(v), "gop_y": str(x.get("gop_y", ""))[:500], "meta": meta, "ma": meta.get("ma") or v.name.split("_")[0]})
+        viec.append({"file": str(v), "gop_y": str(x.get("gop_y", ""))[:500], "meta": meta, "ma": meta.get("ma") or v.name.split("_")[0],
+                     "gu": (meta.get("gu") or {}).get("id")})
     if not viec:
         return {"ok": False, "loi": "Không tìm thấy video cần làm lại"}
-    ma = viec[0]["ma"]; cung = [x for x in viec if x["ma"] == ma]
+    ma, gu = viec[0]["ma"], viec[0]["gu"]; cung = [x for x in viec if x["ma"] == ma and x["gu"] == gu]     # 1 lô = 1 gói gu: làm lại đúng gu gốc của video
     if dang_chay(ma) or dieu_phoi.vi_tri_hang(ma):
         return {"ok": False, "loi": "Sản phẩm này đang có một lô chạy (hoặc đang chờ) — đợi xong rồi làm lại."}
     fj = LS / f"lam-lai-{ma}-{int(time.time())}.json"
     fj.write_text(json.dumps(cung, ensure_ascii=False), encoding="utf-8")
-    r = dieu_phoi.yeu_cau(ma, len(cung), lam_lai_f=fj)        # hết chỗ theo sức máy → vào hàng chờ (r["cho"] = vị trí)
+    r = dieu_phoi.yeu_cau(ma, len(cung), lam_lai_f=fj, gu=gu)        # hết chỗ theo sức máy → vào hàng chờ (r["cho"] = vị trí)
     if not r.get("ok"):
         return r
     con = len(viec) - len(cung)
@@ -1257,9 +1258,13 @@ def _video_mot_ngay(ngay, dg, tp):
     return out
 
 
-def chay(sp, so, kho_them=None, giay=None):
+def chay(sp, so, kho_them=None, giay=None, gu=None):
     """kho_them: danh sách mã kho phụ anh chọn ("Dùng thêm cảnh từ kho khác"); None = giữ lựa chọn đã nhớ (tự động dùng cái này).
-    Lựa chọn được ghi vào hồ sơ sản phẩm (kho_them) — engine đọc từ đó, lần sau/tự động dùng lại."""
+    Lựa chọn được ghi vào hồ sơ sản phẩm (kho_them) — engine đọc từ đó, lần sau/tự động dùng lại.
+    gu: id gói gu dựng cho lô này (None = gu mặc định); id lạ bị từ chối TRƯỚC khi ghi gì vào hồ sơ."""
+    gu, loi_gu = dieu_phoi.kiem_gu(gu)
+    if loi_gu:
+        return {"ok": False, "loi": loi_gu}
     if dang_chay(sp) or dieu_phoi.vi_tri_hang(sp):          # chỉ chặn đúng sản phẩm này; sản phẩm khác chạy song song (hết chỗ → xếp hàng chờ)
         return {"ok": False, "loi": "Sản phẩm này đang có một lô chạy (hoặc đang chờ) — mỗi sản phẩm chỉ một lô một lúc."}
     if not co_khoa_giong():                  # kiểm TRƯỚC khi chạy: thiếu khoá giọng thì lô hỏng giữa chừng, phí hạn mức Claude
@@ -1290,7 +1295,7 @@ def chay(sp, so, kho_them=None, giay=None):
         huy_nghi(sp)                         # anh/ vòng tự động bắt đầu lô mới → bỏ giờ nghỉ sau DỪNG / lô lỗi của sản phẩm này
     except Exception:
         pass
-    return dieu_phoi.yeu_cau(sp, so)         # {"ok": True} chạy ngay · {"ok": True, "cho": vị trí} hết chỗ theo sức máy → xếp hàng chờ
+    return dieu_phoi.yeu_cau(sp, so, gu=gu)         # {"ok": True} chạy ngay · {"ok": True, "cho": vị trí} hết chỗ theo sức máy → xếp hàng chờ
 
 
 def luu_kho_them(ma, ds):
@@ -1657,6 +1662,9 @@ class H(BaseHTTPRequestHandler):
             return self._json(tong_quan("moi" in parse_qs(u.query)))
         if u.path == "/api/lo":
             return self._json(ds_lo())
+        if u.path == "/api/gu":                # gói gu để chọn khi bấm làm tay
+            import gu as gu_goi
+            return self._json({"mac_dinh": gu_goi.goi_mac_dinh(), "goi": gu_goi.ds_goi()})
         if u.path == "/api/tu-dong":
             from tu_dong import bao_cao
             return self._json(bao_cao())
@@ -1698,7 +1706,7 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); b = self._body()
         if u.path == "/api/chay":
             return self._json(chay(b["san_pham"], max(1, min(200, int(b.get("so_video", 4)))), b.get("kho_them") if isinstance(b.get("kho_them"), list) else None,
-                                    b.get("giay") if "giay" in b else None))
+                                    b.get("giay") if "giay" in b else None, b.get("gu") or None))
         if u.path.startswith("/api/xoa-san-pham/"):
             return self._json(xoa_san_pham(u.path.split("/")[-1]))
         if u.path == "/api/lam-lai":

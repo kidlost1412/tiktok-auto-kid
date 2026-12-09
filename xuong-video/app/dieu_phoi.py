@@ -19,6 +19,7 @@ import sys as _s0; from pathlib import Path as _P0
 _s0.path.insert(0, str(_P0(__file__).resolve().parents[1] / "engine"))
 from duong_dan import CODE, DATA as HUB, cfg as cfg_hub, ghi_json     # noqa: E402
 import don_dep                                                         # noqa: E402
+import gu as gu_goi                                                    # noqa: E402
 import suc_may                                                         # noqa: E402
 
 RUN = {}                      # mã sản phẩm → {"proc", "bat_dau", "so_video", "log"}   (kể cả lô đã xong: proc.poll() != None)
@@ -52,14 +53,31 @@ def _popen(cmd, **kw):
         return subprocess.Popen(cmd, creationflags=co, **kw)
 
 
-def spawn_mac_dinh(ma, so, lam_lai_f=None):
-    """Bật tiến trình engine/sanxuat.py cho 1 lô. Trả Popen."""
+def kiem_gu(gu):
+    """None/rỗng → (None, ""): lô dùng gu mặc định (engine tự chọn). Có id → phải là gói đang có, không thì (None, lỗi tiếng Việt)."""
+    if gu in (None, ""):
+        return None, ""
+    try:
+        gu_goi.thu_muc_goi(gu)
+        if gu in {g["id"] for g in gu_goi.ds_goi()}:
+            return gu, ""
+    except (ValueError, TypeError):
+        pass
+    return None, f"Không có gói gu \"{gu}\" — chọn lại gu dựng (hoặc để gu mặc định)."
+
+
+def spawn_mac_dinh(ma, so, lam_lai_f=None, gu=None):
+    """Bật tiến trình engine/sanxuat.py cho 1 lô (gu: id gói → env XUONG_GU; None → engine dùng gu mặc định). Trả Popen."""
     c = cfg_hub()
     cmd = [c["duong_dan"]["python"], "-X", "utf8", str(CODE / "engine" / "sanxuat.py"), ma] + (["--lam-lai", str(lam_lai_f)] if lam_lai_f else [str(so)])
     _ls().mkdir(parents=True, exist_ok=True)
     log = open(_ls() / "app-chay.log", "a", encoding="utf-8")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    env.pop("XUONG_GU", None)                     # không để biến của tiến trình cha lọt sang lô không chọn gu
+    if gu:
+        env["XUONG_GU"] = gu
     try:
-        return _popen(cmd, cwd=str(HUB), stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        return _popen(cmd, cwd=str(HUB), stdout=log, stderr=subprocess.STDOUT, env=env)
     finally:
         log.close()                               # tiến trình con đã giữ bản riêng của file nhật ký
 
@@ -167,7 +185,7 @@ def tom_tat_cac_lo():
 
 # ---------------------------------------------------------------- hàng chờ (bền)
 def hang_cho():
-    """[{"ma","so","lam_lai"|None,"luc"}] theo thứ tự vào hàng (cũ nhất trước)."""
+    """[{"ma","so","lam_lai"|None,"gu"|None,"luc"}] theo thứ tự vào hàng (cũ nhất trước)."""
     try:
         d = json.loads(f_hang().read_text(encoding="utf-8")) if f_hang().exists() else []
         return [x for x in d if isinstance(x, dict) and x.get("ma")]
@@ -182,13 +200,13 @@ def _luu_hang(ds):
         pass
 
 
-def xep_hang(ma, so, lam_lai_f=None):
+def xep_hang(ma, so, lam_lai_f=None, gu=None):
     """Thêm vào cuối hàng chờ → vị trí (1 = kế tiếp). Đã có sản phẩm này trong hàng → None."""
     with _KHOA:
         ds = hang_cho()
         if any(x["ma"] == ma for x in ds):
             return None
-        ds.append({"ma": ma, "so": int(so), "lam_lai": str(lam_lai_f) if lam_lai_f else None, "luc": time.time()})
+        ds.append({"ma": ma, "so": int(so), "lam_lai": str(lam_lai_f) if lam_lai_f else None, "gu": gu or None, "luc": time.time()})
         _luu_hang(ds)
         return len(ds)
 
@@ -223,26 +241,34 @@ def con_cho(suc=None, so_dang=None):
     return True, ""
 
 
-def khoi_dong(ma, so, lam_lai_f=None, spawn=None):
+def _bat(spawn, ma, so, lam_lai_f, gu):
+    """Gọi spawn; chỉ truyền gu khi có (spawn tự viết / bản giả 3 tham số vẫn chạy được)."""
+    return spawn(ma, so, lam_lai_f, gu=gu) if gu else spawn(ma, so, lam_lai_f)
+
+
+def khoi_dong(ma, so, lam_lai_f=None, spawn=None, gu=None):
     """Bật NGAY 1 lô (đã kiểm chỗ). Xoá nhật ký riêng cũ để tiến độ chỉ tính lô này. Trả thông tin RUN."""
     spawn = spawn or spawn_mac_dinh
     try:
         f = f_log(ma); f.parent.mkdir(parents=True, exist_ok=True); f.write_text("", encoding="utf-8")
     except OSError:
         pass
-    proc = spawn(ma, so, lam_lai_f)
+    proc = _bat(spawn, ma, so, lam_lai_f, gu)
     with _KHOA:
-        RUN[ma] = {"proc": proc, "bat_dau": time.time(), "so_video": int(so), "log": str(f_log(ma))}
+        RUN[ma] = {"proc": proc, "bat_dau": time.time(), "so_video": int(so), "log": str(f_log(ma)), "gu": gu or None}
     return RUN[ma]
 
 
-def yeu_cau(ma, so, lam_lai_f=None, spawn=None):
+def yeu_cau(ma, so, lam_lai_f=None, spawn=None, gu=None):
     """Xin chạy 1 lô cho sản phẩm `ma`. → {"ok": False, "loi"} nếu CHÍNH sản phẩm này đang chạy / đang chờ;
-    {"ok": True} nếu bật ngay; {"ok": True, "cho": vị trí} nếu phải xếp hàng (hết chỗ theo sức máy)."""
+    {"ok": True} nếu bật ngay; {"ok": True, "cho": vị trí} nếu phải xếp hàng (hết chỗ theo sức máy). gu: id gói gu của lô (lưu cùng hàng chờ); id lạ → {"ok": False, "loi"}."""
+    gu, loi = kiem_gu(gu)
+    if loi:
+        return {"ok": False, "loi": loi}
     with _KHOA:
         if dang_chay(ma):
             return {"ok": False, "loi": "Sản phẩm này đang có một lô chạy rồi (mỗi sản phẩm chỉ một lô một lúc)."}
-        vt = xep_hang(ma, so, lam_lai_f)
+        vt = xep_hang(ma, so, lam_lai_f, gu)
         if vt is None:
             return {"ok": False, "loi": "Sản phẩm này đã nằm trong hàng chờ."}
         kich_hoat(spawn)
@@ -262,7 +288,7 @@ def kich_hoat(spawn=None, log=print):
                 break
             bo_hang(it["ma"])
             try:
-                khoi_dong(it["ma"], it["so"], it.get("lam_lai"), spawn)
+                khoi_dong(it["ma"], it["so"], it.get("lam_lai"), spawn, it.get("gu"))
                 bat.append(it["ma"])
             except Exception as e:
                 try:

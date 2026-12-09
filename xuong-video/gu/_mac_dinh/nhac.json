@@ -1,5 +1,5 @@
 {
- "_ghi_chu": "Nhạc nền. Bài tối thiểu 40 s, đọc chỉ mục, điểm bắt đầu và cơ chế né giọng là của máy. Mức nhạc thấp hơn giọng vẫn ở config.json (nhac.thap_hon_giong_db).",
+ "_ghi_chu": "Nhạc nền. Bài tối thiểu 40 s, đọc chỉ mục, điểm bắt đầu và cơ chế né giọng là của máy. thap_hon_giong_db: nhạc thấp hơn giọng bao nhiêu dB; null = theo config.json của máy (nhac.thap_hon_giong_db).",
  "xac_suat_co_nhac": {
   "_mo": true,
   "_ghi_chu": "Theo khung dựng; khung không ghi thì dùng mac_dinh. 0 = không bao giờ có nhạc (Kid 01/12: chữ theo lời không nhạc nền).",
@@ -32,5 +32,6 @@
   "easter",
   "spooky",
   "horror"
- ]
+ ],
+ "thap_hon_giong_db": null
 }

@@ -2,6 +2,7 @@
 Mọi lựa chọn phong cách nằm trong MENU; AI chọn tổ hợp khác nhau cho từng video."""
 import random, re, subprocess
 import bo_cuc as BC
+import gu as _gu
 import tim_mat
 from pathlib import Path
 
@@ -245,7 +246,8 @@ def render(plan, voice, shots, kho, out_path, music=None):
     fc.append(f"[vc]tpad=stop_mode=clone:stop_duration=3,trim=duration={total}[vout]")   # chỉ dựng nền; chữ do Remotion làm rồi ghép sau
     tach = bool(music) and bool(plan.get("khong_chu"))      # dựng nền cho Remotion: ghi thêm 2 file âm riêng (giọng, nhạc)
     if music:
-        mdb = CFG["nhac"]["thap_hon_giong_db"]
+        mdb = _gu.hien_tai().nhac.thap_hon_giong_db          # gói ghi null → mức của máy
+        mdb = CFG["nhac"]["thap_hon_giong_db"] if mdb is None else mdb
         fc.append(f"[{vi_audio+1}:a]atrim=0:{total},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-2,volume=-{mdb}dB,"
                   f"afade=t=in:d=0.5,afade=t=out:st={total-1.2:.2f}:d=1.2[m]")
         fc.append(f"[{vi_audio}:a]apad=whole_dur={total},asplit={3 if tach else 2}[v][key]{'[vg]' if tach else ''}")

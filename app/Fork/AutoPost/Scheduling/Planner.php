@@ -350,7 +350,10 @@ final class Planner
 
                 Log::info('Tự động đăng: hết video cho tài khoản.', ['social_account_id' => $social->id]);
 
-                return ['created' => $created, 'failed' => $failed, 'skipped' => $created === 0 ? 'hết video' : null];
+                // Hết hàng đúng gu của kênh: để trống ô, không lấy gu khác.
+                $why = $this->library->guShortage !== null ? 'thiếu hàng gu '.implode(', ', $this->library->guShortage) : 'hết video';
+
+                return ['created' => $created, 'failed' => $failed, 'skipped' => $created === 0 ? $why : null];
             }
 
             try {

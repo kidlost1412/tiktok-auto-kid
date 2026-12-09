@@ -724,6 +724,7 @@ details.kt-tech .stat{margin-top:12px}
           <select id="durChon"><option value="10-15">10–15 giây</option><option value="15-20">15–20 giây</option><option value="20-25">20–25 giây (mặc định)</option><option value="25-30">25–30 giây</option><option value="30-40">30–40 giây</option><option value="tuy">Tuỳ chỉnh</option></select>
           <div class="dur-in hidden" id="durTuy">Từ <input type="number" id="durMin" min="10" max="57" step="1" value="20"> đến <input type="number" id="durMax" min="13" max="60" step="1" value="25"> giây <span>(10–60 giây, cách nhau ít nhất 3)</span></div>
           <p class="note" style="margin:8px 0 0">AI viết lời vừa đủ dài cho khoảng này; mỗi sản phẩm tự nhớ lựa chọn (tự động cũng dùng).</p></div>
+        <div id="guO" class="hidden"><label for="guChon">Gu dựng</label><select id="guChon"></select><p class="note" id="guMoTa" style="margin:6px 0 0"></p></div>
         <div><label for="prNao">AI làm video</label><select id="prNao"><option value="claude">Claude</option><option value="gpt">ChatGPT</option><option value="agy">Antigravity (Gemini)</option></select><p class="note" id="prNaoMoTa" style="margin:6px 0 0"></p></div>
         <div><label for="tkDung" id="tkDungNhan">Chạy bằng tài khoản Claude</label><select id="tkDung" disabled><option value="tu_dong">Tự động (tài khoản còn dư nhiều nhất)</option></select></div>
         <div class="f-tg" id="tkChuyenO"><label class="tg"><input type="checkbox" id="tkChuyen" class="sw" disabled> Hết thì tự đổi tài khoản</label></div>
@@ -2132,6 +2133,15 @@ const soChipVe = () => document.querySelectorAll('#soChips [data-so]').forEach(b
 $('#soVideo').oninput = () => { uocTinh(); soChipVe(); const n = Math.round(+$('#soVideo').value); if (n >= 1) lsSet('xv.sx.so', String(Math.min(200, n))); };
 $('#soChips').onclick = e => { const b = e.target.closest('[data-so]'); if (b) { $('#soVideo').value = b.dataset.so; $('#soVideo').oninput(); } };
 $('#soVideo').value = lsGet('xv.sx.so') || 10; soChipVe();
+// ---- Gu dựng: chỉ hiện ô chọn khi máy có từ 2 gói gu trở lên (1 gói = luôn dùng gói đó)
+const guMoTa = () => { const g = ($('#guChon')._goi || []).find(x => x.id === $('#guChon').value); setT($('#guMoTa'), g ? [g.mo_ta, g.phien_ban ? 'phiên bản ' + g.phien_ban : ''].filter(Boolean).join(' · ') : ''); };
+$('#guChon').onchange = () => { lsSet('xv.sx.gu', $('#guChon').value); guMoTa(); };
+api('/api/gu').then(r => {
+  const ds = r.goi || [], nho = lsGet('xv.sx.gu'); $('#guChon')._goi = ds;
+  $('#guChon').innerHTML = ds.map(g => `<option value="${esc(g.id)}">${esc(g.ten || g.id)}${g.id === r.mac_dinh ? ' (mặc định)' : ''}</option>`).join('');
+  $('#guChon').value = ds.some(g => g.id === nho) ? nho : r.mac_dinh;
+  $('#guO').classList.toggle('hidden', ds.length < 2); guMoTa();
+}).catch(() => {});
 $('#btnChay').onclick = async () => {
   const sp = $('#spChon').value, o = $('#spChon').selectedOptions[0], n = Math.round(+$('#soVideo').value);
   if (!sp || !o) return toast('Chọn sản phẩm trước đã anh');
@@ -2140,7 +2150,7 @@ $('#btnChay').onclick = async () => {
   $('#soVideo').value = n; $('#soVideo').oninput();
   const giay = durLay(); if (!giay) return;
   if (!await hoi({tieuDe: `Làm ${n} video?`, noiDung: `Sản phẩm: ${o.text}\nĐộ dài: ${giay[0]}–${giay[1]} giây`, nutCo: 'Bắt đầu làm'})) return;
-  const r = await api('/api/chay', {san_pham: sp, so_video: n, kho_them: khoThemChon(), giay});
+  const r = await api('/api/chay', {san_pham: sp, so_video: n, kho_them: khoThemChon(), giay, gu: $('#guChon').value || undefined});
   if (r.ok) { const p = spLam().find(x => x.ma === sp); if (p) p.thoi_luong = giay; }
   toast(r.ok ? (r.cho ? `Máy đang bận — đã xếp hàng chờ (thứ ${r.cho}), tự chạy khi có chỗ.` : 'Đã bắt đầu — theo dõi ở nhật ký bên dưới') : r.loi); if (r.ok) baoViec('thodung', 'bat-dau'); capNhat();
 };
@@ -2170,7 +2180,7 @@ $('#nhieuChay').onclick = async () => {
   if (!await hoi({tieuDe: `Bắt đầu ${ds.length} lô (tổng ${tong} video)?`, noiDung: ds.map(x => `• ${(spLam().find(p => p.ma === x.ma) || {}).ten || x.ma}: ${x.so} video`).join('\n') + '\nMáy bận thì lô tự xếp hàng chờ.', nutCo: 'Bắt đầu'})) return;
   NH.dang = true; nhieuTom(); let ok = 0, cho = 0, video = 0; const loi = [];
   for (const x of ds) {
-    try { const r = await api('/api/chay', {san_pham: x.ma, so_video: x.so}); if (r.ok) { ok++; video += x.so; if (r.cho) cho++; } else loi.push(`${(spLam().find(p => p.ma === x.ma) || {}).ten || x.ma}: ${r.loi || 'không chạy được'}`); }
+    try { const r = await api('/api/chay', {san_pham: x.ma, so_video: x.so, gu: $('#guChon').value || undefined}); if (r.ok) { ok++; video += x.so; if (r.cho) cho++; } else loi.push(`${(spLam().find(p => p.ma === x.ma) || {}).ten || x.ma}: ${r.loi || 'không chạy được'}`); }
     catch (e) { loi.push(`${(spLam().find(p => p.ma === x.ma) || {}).ten || x.ma}: mất kết nối`); if (e instanceof ApiLoi && e.mang) break; }
   }
   NH.dang = false; $('#nhieuModal').classList.remove('on'); capNhat(); if (ok) baoViec('thodung', 'bat-dau');

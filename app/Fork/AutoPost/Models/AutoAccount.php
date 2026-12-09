@@ -58,6 +58,18 @@ class AutoAccount extends Model
         return array_intersect_key($allowed, array_flip(array_map('strval', $codes)));
     }
 
+    /**
+     * Các gói gu kênh này đăng. gu_codes rỗng/NULL = chỉ gu mặc định của hub.
+     *
+     * @return list<string>
+     */
+    public function guSet(string $default): array
+    {
+        $codes = is_array($this->gu_codes) ? array_values(array_unique(array_filter(array_map('strval', $this->gu_codes), fn (string $c): bool => $c !== ''))) : [];
+
+        return $codes === [] ? [$default] : $codes;
+    }
+
     protected $table = 'fork_auto_accounts';
 
     protected $primaryKey = 'social_account_id';
@@ -74,6 +86,8 @@ class AutoAccount extends Model
             'enabled' => 'boolean',
             'mix_products' => 'boolean',
             'product_codes' => 'array',
+            'gu_codes' => 'array',
+            'gu_changed_at' => 'datetime',
             'daily_cap' => 'integer',
             'schedule_ahead_days' => 'integer',
             'window_start' => 'integer',

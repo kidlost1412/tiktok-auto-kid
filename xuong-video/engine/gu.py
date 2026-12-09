@@ -4,7 +4,7 @@ Nạp một gói: mặc định của máy (gu/_mac_dinh, chỉ được THÊM k
 sai kiểu dùng mặc định, schema nếu mảng có) → kẹp theo sàn chuẩn (san_chuan.KHOANG) → đối tượng chỉ đọc.
     G = gu.hien_tai();  G.am.mat_do_10s;  G.goi.van_tay;  G.canh_bao
 Mỗi lỗi của gói chỉ thành cảnh báo + dùng mặc định: gói hỏng một chỗ không được làm hỏng video."""
-import copy, hashlib, json
+import copy, hashlib, json, os
 from pathlib import Path
 
 import jsonschema
@@ -140,9 +140,59 @@ def van_tay(thu_muc):
     return h.hexdigest()[:8]
 
 
+KHOI_DAU = "khoi-dau"
+
+
+def kho_goi():
+    """<DATA>/gu — nơi các gói của người dùng nằm (gói khởi đầu được chép vào đây lúc khởi tạo DATA)."""
+    from duong_dan import DATA
+    return Path(DATA) / "gu"
+
+
+def thu_muc_goi(goi):
+    """id → thư mục gói: <DATA>/gu/<id>; gói khởi đầu chưa chép sang DATA thì đọc bản trong repo."""
+    if Path(str(goi)).is_absolute():
+        return Path(goi)
+    if not str(goi) or "/" in str(goi) or "\\" in str(goi) or str(goi).startswith((".", "_")):
+        raise ValueError(f"id gói không hợp lệ: {goi!r}")
+    d = kho_goi() / str(goi)
+    return d if (d / "goi.json").is_file() or goi != KHOI_DAU else GOC / KHOI_DAU
+
+
+def goi_mac_dinh():
+    """Gu dựng khi lô không ghi gu: config.json › gu_mac_dinh, không có thì gói khởi đầu."""
+    try:
+        from duong_dan import cfg_tho
+        return cfg_tho().get("gu_mac_dinh") or KHOI_DAU
+    except Exception:
+        return KHOI_DAU
+
+
+def ds_goi():
+    """Các gói có goi.json đọc được → [{id, ten, phien_ban, mo_ta, tac_gia}] (gói khởi đầu luôn có)."""
+    ra, thay = [], set()
+    for d in sorted(kho_goi().glob("*/goi.json")) + [GOC / KHOI_DAU / "goi.json"]:
+        try:
+            j = json.loads(d.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if j.get("id") != d.parent.name or j["id"] in thay:
+            continue
+        thay.add(j["id"])
+        ra.append({k: j.get(k) for k in ("id", "ten", "phien_ban", "mo_ta", "tac_gia")})
+    return ra
+
+
+def lich_su(goi=None):
+    """Sổ lịch sử theo gu (bố cục gần đây, chữ ký công thức). Gói khởi đầu dùng <DATA>/lich-su như trước tách gu."""
+    from duong_dan import DATA
+    G = hien_tai(goi)
+    return Path(DATA) / "lich-su" if G.goi.id == KHOI_DAU else Path(G.goi.thu_muc) / "lich-su"
+
+
 def nap(goi):
-    """goi: id gói trong gu/ hoặc đường dẫn thư mục gói → Doc {goi, canh_bao, <mảng>…}. Thiếu/hỏng goi.json → ValueError."""
-    thu_muc = Path(goi) if Path(goi).is_absolute() else GOC / str(goi)
+    """goi: id gói hoặc đường dẫn thư mục gói → Doc {goi, canh_bao, <mảng>…}. Thiếu/hỏng goi.json → ValueError."""
+    thu_muc = thu_muc_goi(goi)
     try:
         ly_lich = json.loads((thu_muc / "goi.json").read_text(encoding="utf-8"))
         jsonschema.validate(ly_lich, json.loads((SCHEMA / "goi.schema.json").read_text(encoding="utf-8")))
@@ -168,8 +218,10 @@ def nap(goi):
 _HIEN_TAI = {}
 
 
-def hien_tai(goi="khoi-dau"):
-    """Gói đang dùng (nhớ trong tiến trình). Pha 1: luôn là gói khởi đầu trong repo."""
+def hien_tai(goi=None):
+    """Gói đang dùng (nhớ trong tiến trình). Mỗi lô dựng là 1 tiến trình: XUONG_GU=<id> (dieu_phoi đặt) → gói đó; không có → gu mặc định.
+    Gói hỏng/không có → ValueError: lô hỏng rõ ràng, không lặng lẽ dựng gu khác."""
+    goi = goi or os.environ.get("XUONG_GU") or goi_mac_dinh()
     if goi not in _HIEN_TAI:
         _HIEN_TAI[goi] = nap(goi)
     return _HIEN_TAI[goi]

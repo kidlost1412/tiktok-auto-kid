@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Fork\AutoPost\Http;
 
 use App\Enums\Post\Status as PostStatus;
+use App\Fork\AutoPost\Hub\GuDemand;
 use App\Fork\AutoPost\Hub\HubApi;
+use App\Fork\AutoPost\Hub\HubGu;
 use App\Fork\AutoPost\Media\ProductImageLookup;
 use App\Fork\AutoPost\Media\ProductImages;
 use App\Fork\AutoPost\Models\AutoAccount;
@@ -81,10 +83,12 @@ final class AutoController extends Controller
             $linkCounts = ProductLink::query()->whereIn('social_account_id', $accounts->pluck('id'))
                 ->select('social_account_id', DB::raw('count(*) as total'))->groupBy('social_account_id')->pluck('total', 'social_account_id');
             $sync = app(ShopSync::class);
+            $guCatalog = app(HubGu::class)->catalog();
+            $guOptions = array_values(array_map(fn (array $g): array => ['id' => (string) ($g['id'] ?? ''), 'name' => (string) ($g['ten'] ?? $g['id'] ?? '')], array_filter($guCatalog['goi'], fn (array $g): bool => filled($g['id'] ?? null))));
 
             $hubOptions = AutoProduct::query()->where('enabled', true)->orderBy('short_name')->get()->map(fn (AutoProduct $p): array => ['code' => (string) $p->code, 'name' => (string) ($p->short_name ?: $p->name)])->all();
 
-            return $accounts->map(function (SocialAccount $a) use ($autoAccounts, $chrome, $insights, $shopCounts, $linkCounts, $sync, $hubOptions): array {
+            return $accounts->map(function (SocialAccount $a) use ($autoAccounts, $chrome, $insights, $shopCounts, $linkCounts, $sync, $hubOptions, $guOptions, $guCatalog): array {
                 $auto = $autoAccounts[$a->id] ?? null;
                 $rec = $auto ? $insights->recommendHours($auto) : null;
                 $status = $sync->status($auto);
@@ -112,6 +116,9 @@ final class AutoController extends Controller
                     'mix_products' => (bool) ($auto?->mix_products ?? false),
                     'product_options' => $hubOptions,
                     'product_codes' => is_array($auto?->product_codes) && $auto->product_codes !== [] ? array_values(array_map('strval', $auto->product_codes)) : null,
+                    'gu_codes' => is_array($auto?->gu_codes) && $auto->gu_codes !== [] ? array_values(array_map('strval', $auto->gu_codes)) : null,
+                    'gu_options' => $guOptions,
+                    'gu_default' => $guCatalog['mac_dinh'],
                     'preferred_hours' => array_values((array) ($auto?->preferred_hours ?? [])),
                     'explore_ratio' => (float) ($auto?->explore_ratio ?? 0.2),
                     'paused_reason' => $auto?->paused_reason,
@@ -135,9 +142,23 @@ final class AutoController extends Controller
                 ->count();
             $pool = $newTotal + $scheduledTotal;
 
+            // Kho và số ngày còn đủ theo từng gu: tồn (new + giữ chỗ/hẹn giờ chưa đăng) chia cho nhu cầu/ngày của các kênh.
+            $catalog = app(HubGu::class)->catalog();
+            $names = collect($catalog['goi'])->pluck('ten', 'id');
+            $byGu = collect(GuDemand::byGu(app(GuDemand::class)->compute()))->map(function (array $g, string $id) use ($names): array {
+                return [
+                    'gu' => $id,
+                    'name' => (string) ($names[$id] ?? $id),
+                    'stock' => $g['ton'],
+                    'daily' => round($g['daily'], 1),
+                    'days_left' => $g['daily'] > 0 ? round($g['ton'] / $g['daily'], 1) : null,
+                ];
+            })->sortBy('gu')->values()->all();
+
             return [
                 'new_total' => $newTotal,
                 'scheduled_total' => $scheduledTotal,
+                'by_gu' => $byGu,
                 'daily_cap' => (int) $dailyCap,
                 'days_left' => $dailyCap > 0 ? round($pool / $dailyCap, 1) : null,
                 'low' => $dailyCap > 0 ? $pool < $dailyCap : $pool === 0,
@@ -186,6 +207,8 @@ final class AutoController extends Controller
             'mix_products' => ['sometimes', 'boolean'],
             'product_codes' => ['sometimes', 'nullable', 'array', 'max:200'],
             'product_codes.*' => ['string', 'max:64'],
+            'gu_codes' => ['sometimes', 'nullable', 'array', 'max:50'],
+            'gu_codes.*' => ['string', 'max:64', 'regex:/^[A-Za-z0-9_.-]+$/'],
         ]);
 
         if (array_key_exists('product_codes', $data)) {
@@ -195,6 +218,18 @@ final class AutoController extends Controller
         }
 
         $auto = AutoAccount::query()->find($account->id);
+
+        if (array_key_exists('gu_codes', $data)) {
+            // Rỗng = gu mặc định của hub. Không đối chiếu với danh sách hub (hub có thể đang tắt). Đổi gu thì ghi lại lúc đổi;
+            // bài đã giữ chỗ/hẹn giờ không bị đụng tới.
+            $guCodes = array_values(array_unique((array) $data['gu_codes']));
+            $data['gu_codes'] = $guCodes === [] ? null : $guCodes;
+
+            if ($data['gu_codes'] !== ($auto?->gu_codes ?: null)) {
+                $data['gu_changed_at'] = now();
+            }
+        }
+
         $start = (int) ($data['window_start'] ?? $auto?->window_start ?? 6);
         $end = (int) ($data['window_end'] ?? $auto?->window_end ?? 23);
 

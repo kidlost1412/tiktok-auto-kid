@@ -230,6 +230,36 @@ final class HubApi
         return $this->post('/trypost/videos/'.rawurlencode($id).'/loi', ['ly_do' => $reason]);
     }
 
+    /**
+     * Danh sách gói gu của hub. Null khi hub tắt, sai khoá hoặc hub bản cũ chưa có route.
+     *
+     * @return array{mac_dinh: string, goi: list<array<string, mixed>>}|null
+     */
+    public function gu(): ?array
+    {
+        try {
+            $response = $this->client()->get('/trypost/gu');
+        } catch (Throwable $e) {
+            Log::info('Hub API: không lấy được danh sách gu.', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+
+        $default = $response->json('mac_dinh');
+
+        if (! $response->successful() || ! is_string($default) || $default === '') {
+            return null;
+        }
+
+        return ['mac_dinh' => $default, 'goi' => array_values(array_filter((array) $response->json('goi'), 'is_array'))];
+    }
+
+    /** @param  array<string, mixed>  $body  luc, nhu_cau, ton, moi_chon */
+    public function sendDemand(array $body): string
+    {
+        return $this->post('/trypost/nhu-cau', $body);
+    }
+
     /** @param  array<string, mixed>  $body  id, kenh, luot_xem_24h, luot_xem_72h, thich, binh_luan, chia_se, don, luc */
     public function sendStats(array $body): string
     {

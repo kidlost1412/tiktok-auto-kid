@@ -16,6 +16,8 @@ KHOANG = {
     # Đạo diễn: ứng viên/câu như nút cấu hình (3–14); nhiệt bốc > 0 (chia cho nó)
     "dao_dien.ung_vien.moi_cau": (3, 14), "dao_dien.ung_vien.nhiet": (0.1, None),
     # Giám khảo: điểm đạt trên thang 10
-    "duyet.nguong_dat": (0, 10),
+    "duyet.nguong_dat": (0, 10), "duyet.dat_tu": (0, 10),
+    # Nhạc: luôn thấp hơn giọng ít nhất 6 dB (lời phải rõ)
+    "nhac.thap_hon_giong_db": (6, 30),
     "cong_thuc.khoi_toi_da": (1, None), "cong_thuc.moc.chot_toi_thieu_s": (2, 15), "cong_thuc.moc.chot_toi_da_s": (2, 15),
 }

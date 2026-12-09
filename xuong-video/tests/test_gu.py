@@ -125,5 +125,57 @@ class GuThatTest(unittest.TestCase):
         self.assertEqual((doi, mat, moi), ([], [], []), "đổi/mất khoá mặc định là cấm; khoá mới thì ghim thêm")
 
 
+class GuDataTest(unittest.TestCase):
+    """Pha 2: gói nằm ở <DATA>/gu, mỗi lô chọn gói qua XUONG_GU."""
+    def setUp(self):
+        import duong_dan
+        self.data = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.data, True)
+        for o, k, v in ((duong_dan, "DATA", self.data), (gu, "_HIEN_TAI", {}), (gu, "goi_mac_dinh", lambda: gu.KHOI_DAU)):
+            p = mock.patch.object(o, k, v)
+            p.start(); self.addCleanup(p.stop)
+        self.kid = self.data / "gu" / "kid"
+        _ghi(self.kid / "goi.json", {"dinh_dang": 1, "id": "kid", "ten": "Gu Kid", "phien_ban": 2})
+        _ghi(self.kid / "duyet.json", {"dat_tu": 8})
+        _ghi(self.data / "gu" / "lech" / "goi.json", {"dinh_dang": 1, "id": "khac-ten", "ten": "x", "phien_ban": 1})
+
+    def test_ds_goi(self):
+        self.assertEqual([g["id"] for g in gu.ds_goi()], ["kid", "khoi-dau"])     # "lech": id khác tên thư mục → bỏ
+
+    def test_chon_goi_theo_lo(self):
+        with mock.patch.dict("os.environ", {"XUONG_GU": "kid"}):
+            self.assertEqual(gu.hien_tai().goi.id, "kid")
+            self.assertEqual(gu.lich_su(), self.kid / "lich-su")
+        with mock.patch.dict("os.environ", {"XUONG_GU": ""}):
+            self.assertEqual(gu.hien_tai().goi.id, "khoi-dau")          # chưa chép sang DATA → bản trong repo
+            self.assertEqual(gu.lich_su(), self.data / "lich-su")
+        for x in ("khong-co", "../kid", "_cu"):
+            with self.assertRaises(ValueError):
+                gu.hien_tai(x)
+
+    def test_cai_khoi_dau(self):
+        import duong_dan
+        duong_dan.cai_khoi_dau()
+        dich = self.data / "gu" / "khoi-dau"
+        self.assertTrue((dich / "goi.json").is_file())
+        duong_dan.cai_khoi_dau()                                            # cùng phiên bản → không đụng
+        self.assertFalse((self.data / "gu" / "_cu").exists())
+        _ghi(dich / "goi.json", {**json.loads((dich / "goi.json").read_text(encoding="utf-8")), "phien_ban": 0})
+        duong_dan.cai_khoi_dau()                                            # bản app mới hơn → cất bản cũ rồi chép
+        self.assertEqual(len(list((self.data / "gu" / "_cu").iterdir())), 1)
+
+    def test_de_ai_va_dat_tu_theo_goi(self):
+        import duyet, prompt_mau
+        _ghi(self.kid / "ai" / "x", {})
+        (self.kid / "ai" / "dao-dien.md").write_text("ĐỀ CỦA GÓI", encoding="utf-8")
+        with mock.patch.dict("os.environ", {"XUONG_GU": "kid"}):
+            self.assertEqual(prompt_mau.doc("dao-dien"), ("ĐỀ CỦA GÓI", True))
+            self.assertIsNone(prompt_mau.duong_dan_goi("bien-kich"))     # lời đọc chưa thuộc gu
+        nho = {}
+        self.assertEqual(duyet._dat_tu_goi("kid", 5.0, nho), 8.0)
+        self.assertEqual(duyet._dat_tu_goi(None, 5.0, nho), 5.0)          # video cũ / gói khởi đầu: ngưỡng máy
+        self.assertEqual(duyet._dat_tu_goi("da-xoa", 5.0, nho), 5.0)
+
+
 if __name__ == "__main__":
     unittest.main()

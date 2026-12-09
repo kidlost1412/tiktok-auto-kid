@@ -288,8 +288,7 @@ def kieu_gan(n=6):
     """Kiểu đặc biệt của n video gần nhất (sổ lich-su/bo-cuc-gan.txt + video vừa dựng trong tiến trình) — để video sau khác video trước."""
     ds = []
     try:
-        from duong_dan import DATA
-        f = Path(DATA) / "lich-su" / "bo-cuc-gan.txt"
+        f = _gu.lich_su() / "bo-cuc-gan.txt"
         if f.exists():
             ds = [l.split() for l in f.read_text(encoding="utf-8").splitlines() if l.strip()][-n:]
     except Exception:
@@ -300,8 +299,7 @@ def kieu_gan(n=6):
 def ghi_kieu(layouts):
     """Ghi 1 dòng kiểu bố cục của video vừa xong vào sổ (gọi cạnh ghi_lich_su_canh)."""
     try:
-        from duong_dan import DATA
-        d = Path(DATA) / "lich-su"; d.mkdir(parents=True, exist_ok=True)
+        d = _gu.lich_su(); d.mkdir(parents=True, exist_ok=True)
         with open(d / "bo-cuc-gan.txt", "a", encoding="utf-8") as f:
             f.write(" ".join(layouts) + "\n")
     except Exception:

@@ -7,6 +7,18 @@ import sys as _s0; from pathlib import Path as _P0
 _s0.path.insert(0, str(_P0(__file__).resolve().parents[1] / "engine"))
 from duong_dan import CODE, DATA as HUB, cfg as cfg_hub, cfg_tho, kem, ghi_json, KHOA_DANH_GIA
 from su_kien import khoa_tep
+import gu as _gu
+
+
+def _dat_tu_goi(goi_id, may, nho):
+    """Ngưỡng tự duyệt của gói dựng video (duyet.dat_tu); gói không đặt / đã xoá / hỏng → ngưỡng của máy."""
+    if goi_id not in nho:
+        try:
+            v = _gu.nap(goi_id or _gu.goi_mac_dinh()).duyet.dat_tu
+        except ValueError:
+            v = None
+        nho[goi_id] = may if v is None else float(v)
+    return nho[goi_id]
 
 
 def tu_duyet(log=print):
@@ -19,6 +31,7 @@ def tu_duyet(log=print):
     doc = lambda: json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     dg = doc()
     ra = Path(cfg["duong_dan"]["ra"]); n_dat = n_bo = 0
+    nho_goi = {}
     moi = {}                                   # quyết định tự duyệt (chưa ghi) — quét mất thời gian nên KHÔNG giữ khoá lúc này
     for v in ra.glob("*/*.mp4"):
         if v.parent.name.startswith("_") or v.name.endswith(".part.mp4") or v.name in dg:      # .part.mp4 = đang ghi dở
@@ -27,14 +40,16 @@ def tu_duyet(log=print):
         if not mf.exists():
             continue
         try:
-            diem = json.loads(mf.read_text(encoding="utf-8")).get("diem")
+            j = json.loads(mf.read_text(encoding="utf-8"))
+            diem, goi_id = j.get("diem"), (j.get("gu") or {}).get("id")
         except Exception:
             continue
         if diem is None:
             continue
         luc = datetime.datetime.now().isoformat(timespec="minutes")
-        if diem >= dat_tu:
-            moi[v.name] = {"ket_qua": "dat", "gop_y": "", "luc": luc, "tu_dong": f"điểm {diem} ≥ {dat_tu:g}"}
+        nguong = _dat_tu_goi(goi_id, dat_tu, nho_goi)
+        if diem >= nguong:
+            moi[v.name] = {"ket_qua": "dat", "gop_y": "", "luc": luc, "tu_dong": f"điểm {diem} ≥ {nguong:g}"}
         elif bo_duoi and diem < bo_duoi:
             moi[v.name] = {"ket_qua": "bo", "gop_y": "", "luc": luc, "tu_dong": f"điểm {diem} < {bo_duoi:g}"}
     if moi:

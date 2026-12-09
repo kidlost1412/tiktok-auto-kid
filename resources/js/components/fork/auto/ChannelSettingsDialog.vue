@@ -40,6 +40,7 @@ interface Draft {
     video_source: 'both' | 'rieng' | 'hub';
     mix_products: boolean;
     product_codes: string[] | null;
+    gu_codes: string[] | null;
 }
 
 const fromAccount = (): Draft => ({
@@ -51,6 +52,7 @@ const fromAccount = (): Draft => ({
     video_source: props.account.video_source ?? 'both',
     mix_products: props.account.mix_products ?? false,
     product_codes: props.account.product_codes ?? null,
+    gu_codes: props.account.gu_codes ?? null,
 });
 
 const draft = reactive<Draft>(fromAccount());
@@ -92,6 +94,20 @@ const toggleProduct = (code: string) => {
 const productsBad = computed(
     () => options.value.length > 0 && chosen.value.length === 0,
 );
+
+// Gu của kênh: rỗng = gu mặc định của hub; chọn nhiều gu thì kênh đăng xen kẽ.
+const guOptions = computed(() => props.account.gu_options ?? []);
+const toggleGu = (id: string) => {
+    const now = new Set(draft.gu_codes ?? []);
+
+    if (now.has(id)) {
+        now.delete(id);
+    } else {
+        now.add(id);
+    }
+
+    draft.gu_codes = now.size ? [...now] : null;
+};
 
 const windowBad = computed(() => draft.window_end <= draft.window_start);
 const capBad = computed(
@@ -318,6 +334,41 @@ const labelCls = 'font-medium text-foreground';
                     >
                         Đăng tất cả sản phẩm
                     </button>
+                </div>
+
+                <div
+                    v-if="guOptions.length"
+                    class="grid gap-2 rounded-xl border p-4"
+                    :data-testid="`fork-auto-gu-${account.id}`"
+                >
+                    <span :class="labelCls">Gu dựng video của kênh</span>
+                    <span class="text-xs text-muted-foreground">
+                        Kênh chỉ đăng video đúng gu được tích. Không tích gu nào
+                        thì dùng gu mặc định{{
+                            account.gu_default
+                                ? ` (${account.gu_default})`
+                                : ''
+                        }}; tích nhiều gu thì kênh đăng xen kẽ, ưu tiên gu đăng
+                        ít nhất 7 ngày qua. Hết video đúng gu thì kênh để trống
+                        ô, không lấy gu khác. Bài đã giữ chỗ hoặc hẹn giờ vẫn
+                        đăng như cũ.
+                    </span>
+                    <div class="grid gap-1 sm:grid-cols-2">
+                        <label
+                            v-for="g in guOptions"
+                            :key="g.id"
+                            class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-accent/50"
+                        >
+                            <input
+                                type="checkbox"
+                                class="size-4 accent-[var(--primary)]"
+                                :checked="(draft.gu_codes ?? []).includes(g.id)"
+                                :data-testid="`fork-auto-gu-${account.id}-${g.id}`"
+                                @change="toggleGu(g.id)"
+                            />
+                            <span class="truncate">{{ g.name }}</span>
+                        </label>
+                    </div>
                 </div>
 
                 <div

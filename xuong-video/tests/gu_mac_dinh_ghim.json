@@ -1759,6 +1759,7 @@ null,
 "khong_lap"
 ],
 "duyet.canh_dung_yen_s": 5.0,
+"duyet.dat_tu": null,
 "duyet.muc.chot_chai.hoi": "CHỐT CÓ CHAI: đoạn chốt thấy rõ chai/can sản phẩm",
 "duyet.muc.chot_chai.nang": true,
 "duyet.muc.chot_qua.hoi": "CHỐT CÓ QUÀ: video nào cũng chốt bằng quà tặng (thẻ chốt nêu quà) nên đoạn chốt phải thấy gói quà thật, DÙ lời đọc im về quà; chỉ chọn 'không áp dụng' nếu tờ ảnh không cho thấy kho có cảnh quà",
@@ -2358,6 +2359,7 @@ null,
 "chill-nen",
 "piano-nhe"
 ],
+"nhac.thap_hon_giong_db": null,
 "nhac.tu_loai": [
 "christmas",
 "xmas",

@@ -1,5 +1,5 @@
 {
- "_ghi_chu": "Giám khảo chấm theo gu. Thứ tự mục = thứ tự ưu tiên khi chọn 3 lỗi nặng nhất. Mục nào máy tự đo, ai sửa được là của máy. Ngưỡng tự duyệt (dat_tu) vẫn ở config.json.",
+ "_ghi_chu": "Giám khảo chấm theo gu. Thứ tự mục = thứ tự ưu tiên khi chọn 3 lỗi nặng nhất. Mục nào máy tự đo, ai sửa được là của máy. dat_tu: điểm tự duyệt cho video của gói này; null = theo cài đặt Tự duyệt của máy (config.json).",
  "nguong_dat": 7.0,
  "canh_dung_yen_s": 5.0,
  "muc": {
@@ -63,5 +63,6 @@
   "chot_qua",
   "hinh_hop_loi",
   "khong_lap"
- ]
+ ],
+ "dat_tu": null
 }

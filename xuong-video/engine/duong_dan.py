@@ -5,7 +5,7 @@ Thư mục dữ liệu chọn theo thứ tự:
   1. biến môi trường XUONG_DATA (tuyệt đối, hoặc tương đối so với thư mục gốc repo);
   2. mặc định <repo>/du-lieu/xuong-video (bản cài mới).
 Lần chạy đầu với thư mục dữ liệu trống: tự tạo từ mẫu trong <repo>/xuong-video/mau/."""
-import json, os, secrets, shutil, sys, threading
+import json, os, secrets, shutil, sys, threading, time
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parents[1]      # <repo>/xuong-video
@@ -91,6 +91,23 @@ def khoi_tao():
             shutil.copy(mau / "env.mau", DATA / ".env")
     for d in ("lich-su", "ra", "san-pham", "ho-so", "tai-khoan", "tai-nguyen"):
         (DATA / d).mkdir(exist_ok=True)
+    cai_khoi_dau()
+
+
+def cai_khoi_dau():
+    """Chép gói gu khởi đầu của app vào <DATA>/gu/khoi-dau. App mang bản mới hơn → bản cũ cất vào gu/_cu/ rồi chép (không ghi đè âm thầm)."""
+    nguon, dich = CODE / "gu" / "khoi-dau", DATA / "gu" / "khoi-dau"
+    ver = lambda d: json.loads((d / "goi.json").read_text(encoding="utf-8")).get("phien_ban", 0)
+    try:
+        if not (nguon / "goi.json").is_file() or ((dich / "goi.json").is_file() and ver(dich) >= ver(nguon)):
+            return
+        if dich.exists():
+            cu = DATA / "gu" / "_cu" / f"khoi-dau-v{ver(dich)}-{int(time.time())}"
+            cu.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(dich), str(cu))
+        shutil.copytree(nguon, dich)
+    except (OSError, ValueError) as e:
+        print(f"[gu] chưa chép được gói khởi đầu: {e}")   # gu.thu_muc_goi vẫn đọc bản trong repo
 
 
 def cfg_tho():

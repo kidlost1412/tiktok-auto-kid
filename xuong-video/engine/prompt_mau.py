@@ -338,9 +338,25 @@ def duong_dan_ghim(key):
     return _goc_dir() / f"{key}.md"
 
 
+# Đề thuộc gu: gói nào có <gói>/ai/<key>.md thì video của gói đó dùng bản này (thắng bản sửa ở tab Prompt AI, vì gu đi theo gói).
+DE_GU = ("he-thong", "dao-dien", "dao-dien-agy", "giam-khao", "so-tay-editor")
+
+
+def duong_dan_goi(key):
+    """<gói đang dựng>/ai/<key>.md nếu đề thuộc gu và gói có; không thì None."""
+    if key not in DE_GU:
+        return None
+    import gu
+    try:
+        f = Path(gu.hien_tai().goi.thu_muc) / "ai" / f"{key}.md"
+    except ValueError:
+        return None                    # gói hỏng: lô dựng tự báo lỗi; ở đây chỉ đọc đề
+    return f if f.is_file() else None
+
+
 def duong_dan_hieu_luc(key):
-    """File đang được dùng thật (bản sửa nếu có, không thì bản gốc ĐÃ GHIM) — cho lệnh cần đưa ĐƯỜNG DẪN file cho AI ngoài."""
-    p = duong_dan_sua(key)
+    """File đang được dùng thật (đề của gói gu nếu có, rồi bản sửa, không thì bản gốc ĐÃ GHIM) — cho lệnh cần đưa ĐƯỜNG DẪN file cho AI ngoài."""
+    p = duong_dan_goi(key) or duong_dan_sua(key)
     if p.is_file():
         return p
     ghim(key)
@@ -425,7 +441,13 @@ def ver_ghim(key):
 
 # ---------------------------------------------------------------- đọc / ghi
 def doc(key):
-    """→ (nội dung đang dùng, la_ban_sua). Hiệu lực = bản người dùng sửa nếu có, không thì bản gốc ĐÃ GHIM (không phải bản mới đi kèm app)."""
+    """→ (nội dung đang dùng, la_ban_sua). Hiệu lực = đề của gói gu nếu có, rồi bản người dùng sửa, không thì bản gốc ĐÃ GHIM (không phải bản mới đi kèm app)."""
+    g = duong_dan_goi(key)
+    if g:
+        try:
+            return _chuan(_doc_file(g)), True
+        except Exception:
+            pass                       # đề của gói hỏng → như gói không có đề
     p = duong_dan_sua(key)
     if p.is_file():
         try:
