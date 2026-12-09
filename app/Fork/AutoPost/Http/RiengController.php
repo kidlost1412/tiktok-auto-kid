@@ -141,16 +141,18 @@ final class RiengController extends Controller
                     ->selectRaw("{$dir} as dir, count(*) as total")->groupByRaw($dir)->orderByRaw($dir)->get()
                     ->map(fn ($r): array => ['dir' => (string) $r->dir, 'count' => (int) $r->total])->all();
             },
-            'counts' => function () use ($base): array {
+            // Số theo trạng thái tính trong đúng phạm vi đang xem (thư mục, thư mục con, ngày, tìm kiếm), chỉ bỏ lọc trạng thái.
+            'counts' => function () use ($folderId, $day, $search, $sub): array {
+                $scope = fn (): Builder => $this->filteredQuery($folderId, $day, '', $search, $sub);
                 $statusCounts = [];
 
                 foreach (['chua', 'hen', 'dang', 'loi'] as $key) {
-                    $statusCounts[$key] = $base()->tap(fn ($q) => $this->applyStatus($q, $key))->count();
+                    $statusCounts[$key] = $scope()->tap(fn ($q) => $this->applyStatus($q, $key))->count();
                 }
 
-                return $statusCounts + ['all' => $base()->count()];
+                return $statusCounts + ['all' => $scope()->count()];
             },
-            'days' => fn (): array => $base()->select('batch_date')->distinct()->orderByDesc('batch_date')->limit(120)->pluck('batch_date')
+            'days' => fn (): array => $this->filteredQuery($folderId, '', '', '', $sub)->select('batch_date')->distinct()->orderByDesc('batch_date')->limit(120)->pluck('batch_date')
                 ->map(fn ($d): string => $d->format('Y-m-d'))->values()->all(),
             'videos' => function () use ($videos, $dups, $names, $info): array {
                 $page = $videos();
