@@ -442,9 +442,10 @@ const clearRow = async (r: Row) => {
     const ok = await confirm({
         title: `Bỏ giỏ hàng của “${r.label}”?`,
         description:
-            r.new_videos > 0
+            (r.new_videos > 0
                 ? `${r.new_videos} video đang chờ sẽ được giữ trong kho, không đăng cho đến khi anh chọn giỏ lại.`
-                : 'Video mới của sản phẩm này sẽ được giữ trong kho, không đăng cho đến khi anh chọn giỏ lại.',
+                : 'Video mới của sản phẩm này sẽ được giữ trong kho, không đăng cho đến khi anh chọn giỏ lại.') +
+            ' Hồ sơ trong Xưởng không bị đụng tới.',
         confirmText: 'Bỏ giỏ',
         destructive: true,
     });
@@ -552,10 +553,10 @@ const saveRename = () => {
 
 const removeProduct = async (r: Row) => {
     const ok = await confirm({
-        title: `Xoá sản phẩm “${r.hub_name}”?`,
+        title: `Xoá hồ sơ “${r.hub_name}” khỏi Xưởng?`,
         description:
-            'Hồ sơ sản phẩm được đưa vào Thùng rác của Windows; video gốc và video đã làm không bị xoá. Giỏ hàng đã chọn cho sản phẩm này cũng bị bỏ.',
-        confirmText: 'Xoá sản phẩm',
+            'Hồ sơ sản phẩm được đưa vào Thùng rác của Windows; video gốc và video đã làm không bị xoá. Giỏ hàng đã chọn cho sản phẩm này (ở mọi kênh) cũng bị bỏ. Chỉ muốn bỏ giỏ của kênh này thì chọn “Bỏ giỏ” thay vì xoá hồ sơ.',
+        confirmText: 'Xoá hồ sơ',
         destructive: true,
     });
 
@@ -567,8 +568,18 @@ const removeProduct = async (r: Row) => {
     router.delete(`/auto/hub-products/${r.code}`, mk('khac'));
 };
 
+// Sản phẩm đã tắt trong Xưởng nhưng còn giỏ: tách thành nhóm riêng (thu gọn), không lẫn vào danh sách chính / số liệu / bộ lọc.
+const activeRows = computed(() => props.rows.filter((r) => r.enabled));
+const offRows = computed(() =>
+    props.rows
+        .filter((r) => !r.enabled)
+        .sort((a, b) => a.label.localeCompare(b.label, 'vi')),
+);
+
 const onlySample = computed(
-    () => props.rows.length > 0 && props.rows.every((r) => r.is_sample),
+    () =>
+        activeRows.value.length > 0 &&
+        activeRows.value.every((r) => r.is_sample),
 );
 
 // ---- Cá nhân hoá (ảnh bìa, hashtag) theo sản phẩm hub; 'default' = hashtag mặc định chung ----
@@ -596,7 +607,7 @@ const rank = (r: Row) => {
 };
 
 const sortedRows = computed(() =>
-    [...props.rows].sort(
+    [...activeRows.value].sort(
         (a, b) =>
             rank(a) - rank(b) ||
             b.new_videos - a.new_videos ||
@@ -604,17 +615,19 @@ const sortedRows = computed(() =>
     ),
 );
 
-const needRows = computed(() => props.rows.filter((r) => rank(r) === 0));
+const needRows = computed(() => activeRows.value.filter((r) => rank(r) === 0));
 const needVideos = computed(() =>
     needRows.value.reduce((s, r) => s + r.new_videos, 0),
 );
-const problemRows = computed(() => props.rows.filter((r) => rank(r) === 1));
-const readyRows = computed(() => props.rows.filter((r) => rank(r) === 2));
+const problemRows = computed(() =>
+    activeRows.value.filter((r) => rank(r) === 1),
+);
+const readyRows = computed(() => activeRows.value.filter((r) => rank(r) === 2));
 
 const statTiles = computed(() => [
     {
         label: 'Sản phẩm',
-        value: props.rows.length,
+        value: activeRows.value.length,
         dot: 'bg-muted-foreground/50',
     },
     {
@@ -642,7 +655,7 @@ const filters = computed(() => [
     {
         key: 'all' as const,
         label: 'Tất cả',
-        count: props.rows.length,
+        count: activeRows.value.length,
         dot: null,
     },
     {
@@ -702,6 +715,7 @@ watch(
     () => {
         filter.value = 'all';
         search.value = '';
+        picked.value = [];
 
         // Nháp (sản phẩm shop / tên giỏ chưa lưu) thuộc về kênh cũ: bỏ khi đổi kênh.
         discardDrafts();
@@ -716,6 +730,66 @@ const copyTargets = computed(() =>
     props.channels.filter((c) => c.id !== props.selected),
 );
 const copyRowCount = computed(() => props.rows.filter((r) => r.link).length);
+
+// ---- "Bỏ giỏ" hàng loạt: tick dòng (hoặc "Chọn tất cả") -> bỏ liên kết giỏ của kênh. Hồ sơ Xưởng và video không bị đụng tới ----
+const picked = ref<string[]>([]);
+const pickedRows = computed(() =>
+    props.rows.filter((r) => r.link && picked.value.includes(r.key)),
+);
+const selectableVisible = computed(() =>
+    visibleRows.value.filter((r) => r.link),
+);
+const allPicked = computed(
+    () =>
+        selectableVisible.value.length > 0 &&
+        selectableVisible.value.every((r) => picked.value.includes(r.key)),
+);
+
+const togglePick = (r: Row, on: boolean) => {
+    picked.value = on
+        ? [...new Set([...picked.value, r.key])]
+        : picked.value.filter((k) => k !== r.key);
+};
+
+const toggleAllPicked = (on: boolean) => {
+    const keys = selectableVisible.value.map((r) => r.key);
+    picked.value = on
+        ? [...new Set([...picked.value, ...keys])]
+        : picked.value.filter((k) => !keys.includes(k));
+};
+
+const bulkTarget = ref<Row[] | null>(null);
+const wipeShop = ref(false);
+
+const openBulkClear = (rows: Row[]) => {
+    bulkTarget.value = rows;
+    wipeShop.value = false;
+};
+
+const doBulkClear = () => {
+    const rows = bulkTarget.value;
+
+    if (!props.selected || !rows || rows.length === 0) {
+        return;
+    }
+
+    busy.value = 'bulk-clear';
+    router.post(
+        `/auto/accounts/${props.selected}/links/bo`,
+        {
+            items: rows.map((r) => ({ code: r.code, quy_cach: r.quy_cach })),
+            wipe_shop: wipeShop.value,
+        },
+        mk('luu-gio', () => {
+            for (const r of rows) {
+                delete draft[r.key];
+            }
+
+            picked.value = [];
+            bulkTarget.value = null;
+        }),
+    );
+};
 
 const openCopy = () => {
     copyTo.value =
@@ -1177,6 +1251,38 @@ defineExpose({
                     <span />
                 </div>
 
+                <div
+                    v-if="selectableVisible.length"
+                    class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-2 text-[0.8125rem]"
+                    data-testid="fork-gio-hang-bulk-bar"
+                >
+                    <label class="flex cursor-pointer items-center gap-2">
+                        <input
+                            type="checkbox"
+                            class="size-4 accent-primary"
+                            :checked="allPicked"
+                            data-testid="fork-gio-hang-select-all"
+                            @change="
+                                toggleAllPicked(
+                                    ($event.target as HTMLInputElement).checked,
+                                )
+                            "
+                        />
+                        Chọn tất cả ({{ selectableVisible.length }} dòng có giỏ)
+                    </label>
+                    <Button
+                        v-if="pickedRows.length"
+                        size="sm"
+                        variant="outline"
+                        :disabled="busy !== null"
+                        data-testid="fork-gio-hang-bulk-clear"
+                        @click="openBulkClear(pickedRows)"
+                    >
+                        <IconX class="size-4" />
+                        Bỏ giỏ đã chọn ({{ pickedRows.length }})
+                    </Button>
+                </div>
+
                 <div v-if="loading" class="divide-y">
                     <div
                         v-for="i in 5"
@@ -1201,6 +1307,9 @@ defineExpose({
                         :busy="busy === `row-${r.key}`"
                         :persona="personaOf(r.code)"
                         :compact="embedded"
+                        selectable
+                        :selected="picked.includes(r.key)"
+                        @select="(v: boolean) => togglePick(r, v)"
                         @personalise="openProduct(r.code, r.hub_name)"
                         @rename="openRename(r)"
                         @remove="removeProduct(r)"
@@ -1211,7 +1320,7 @@ defineExpose({
                     />
                 </div>
                 <EmptyState
-                    v-else-if="!rows.length"
+                    v-else-if="!activeRows.length && !offRows.length"
                     class="border-0 shadow-none"
                     title="Chưa có sản phẩm nào"
                     description="Bấm “Thêm sản phẩm”, chọn một sản phẩm trong shop TikTok: app tạo sản phẩm trong Xưởng Video và gắn giỏ hàng luôn."
@@ -1245,6 +1354,62 @@ defineExpose({
                 >
                     Sản phẩm ví dụ đã được ẩn vì đã có sản phẩm thật.
                 </p>
+
+                <details
+                    v-if="offRows.length"
+                    class="border-t"
+                    data-testid="fork-gio-hang-off-group"
+                >
+                    <summary
+                        class="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-5 py-3 text-[0.8125rem] font-medium"
+                    >
+                        <span
+                            >Sản phẩm đã tắt trong Xưởng nhưng còn giỏ ({{
+                                offRows.length
+                            }})</span
+                        >
+                    </summary>
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2 px-5 pb-2 text-[0.7812rem] text-muted-foreground"
+                    >
+                        <span
+                            >Các sản phẩm này không còn được đăng. Bỏ giỏ để
+                            dọn; hồ sơ Xưởng và video không bị đụng tới.</span
+                        >
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="busy !== null"
+                            data-testid="fork-gio-hang-off-clear-all"
+                            @click="openBulkClear(offRows)"
+                        >
+                            <IconX class="size-4" />
+                            Bỏ giỏ tất cả
+                        </Button>
+                    </div>
+                    <div class="divide-y">
+                        <CartRow
+                            v-for="r in offRows"
+                            :key="r.key"
+                            :row="r"
+                            :card="cardOf(r)"
+                            :name="nameOf(r)"
+                            :name-max="name_max"
+                            :dirty="false"
+                            :has-draft="false"
+                            :busy="busy === `row-${r.key}`"
+                            :persona="personaOf(r.code)"
+                            :compact="embedded"
+                            @personalise="openProduct(r.code, r.hub_name)"
+                            @rename="openRename(r)"
+                            @remove="removeProduct(r)"
+                            @pick="picking = r.key"
+                            @update:name="(v: string) => editName(r, v)"
+                            @save="saveRow(r)"
+                            @clear="clearRow(r)"
+                        />
+                    </div>
+                </details>
             </section>
 
             <!-- Thanh "Lưu tất cả": hiện khi còn dòng đã chọn giỏ mà chưa lưu -->
@@ -1341,6 +1506,63 @@ defineExpose({
                         @click="saveRename"
                         >Lưu tên</Button
                     >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog
+            :open="bulkTarget !== null"
+            @update:open="(v: boolean) => !v && (bulkTarget = null)"
+        >
+            <DialogContent
+                class="sm:max-w-md"
+                data-testid="fork-gio-hang-bulk-dialog"
+            >
+                <DialogHeader>
+                    <DialogTitle
+                        >Bỏ giỏ {{ bulkTarget?.length ?? 0 }} dòng của
+                        {{ channel ? channelLabel(channel) : '' }}?</DialogTitle
+                    >
+                    <DialogDescription
+                        >Chỉ bỏ liên kết giỏ hàng của kênh này. Hồ sơ sản phẩm
+                        trong Xưởng và các video không bị đụng tới, video đang
+                        chờ không chặn việc này. Video mới của các dòng đó được
+                        giữ trong kho cho tới khi có giỏ lại.</DialogDescription
+                    >
+                </DialogHeader>
+                <label
+                    class="flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-[0.875rem]"
+                >
+                    <input
+                        v-model="wipeShop"
+                        type="checkbox"
+                        class="mt-0.5 size-4 accent-primary"
+                        data-testid="fork-gio-hang-bulk-wipe"
+                    />
+                    <span
+                        >Xoá luôn danh sách sản phẩm Shop cũ của kênh rồi lấy
+                        lại từ TikTok Shop
+                        <span
+                            class="block text-[0.7812rem] text-muted-foreground"
+                            >Giỏ sẽ tự gắn lại theo lựa chọn trong Xưởng khi
+                            danh sách mới về. Không chọn thì giỏ anh vừa bỏ sẽ
+                            không tự gắn lại.</span
+                        ></span
+                    >
+                </label>
+                <DialogFooter>
+                    <Button variant="outline" @click="bulkTarget = null"
+                        >Huỷ</Button
+                    >
+                    <Button
+                        variant="destructive"
+                        :disabled="busy !== null"
+                        data-testid="fork-gio-hang-bulk-confirm"
+                        @click="doBulkClear"
+                    >
+                        <Spinner v-if="busy === 'bulk-clear'" class="size-4" />
+                        Bỏ giỏ
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

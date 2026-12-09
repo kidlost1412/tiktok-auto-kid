@@ -321,6 +321,79 @@ final class GioHangController extends Controller
     }
 
     /**
+     * "Bỏ giỏ đã chọn": bỏ liên kết giỏ của nhiều dòng trên một kênh trong một lần. KHÔNG đụng hồ sơ Xưởng và không video nào,
+     * không bị video đang chờ chặn (sản phẩm của video đã quyết; video mới chỉ nằm chờ trong kho tới khi có giỏ lại).
+     * `wipe_shop`: xoá luôn các sản phẩm Shop cũ của kênh không còn liên kết nào dùng rồi yêu cầu lấy lại từ TikTok Shop;
+     * khi đó máy tự gắn lại giỏ theo lựa chọn của Xưởng (HubCartAttach) ngay khi danh sách mới về.
+     */
+    public function clearLinks(Request $request, string $socialAccount): RedirectResponse
+    {
+        $account = $this->findAccount($this->authorizeOwner($request), $socialAccount);
+
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:1000'],
+            'items.*.code' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9-]+$/'],
+            'items.*.quy_cach' => ['nullable', 'string', 'max:100'],
+            'wipe_shop' => ['nullable', 'boolean'],
+        ]);
+
+        $wipe = (bool) ($data['wipe_shop'] ?? false);
+        $cleared = 0;
+        $still = 0;
+        $wiped = 0;
+
+        DB::transaction(function () use ($data, $account, $wipe, &$cleared, &$still, &$wiped): void {
+            foreach ($data['items'] as $item) {
+                $quyCach = filled($item['quy_cach'] ?? null) ? (string) $item['quy_cach'] : null;
+                $link = ProductLink::slot($account->id, $item['code'], $quyCach)->first();
+
+                if ($link === null) {
+                    continue;
+                }
+
+                $still += CartRefresh::scheduledUsing($account->id, (string) $link->shop_product_id);
+                $link->delete();
+                $cleared++;
+
+                // Bỏ tay thì ô này KHÔNG tự gắn lại từ danh sách cũ (nhật ký "đã xét" của HubCartAttach vẫn giữ).
+                // Chỉ khi chủ app chọn lấy lại danh sách mới thì xoá nhật ký của ô: danh sách mới về là máy gắn lại đúng theo Xưởng.
+                if ($wipe) {
+                    DB::table(HubCartAttach::TABLE)
+                        ->where('social_account_id', $account->id)
+                        ->where('auto_product_id', $item['code'])
+                        ->where('quy_cach', $quyCach ?? '')
+                        ->delete();
+                }
+            }
+
+            if ($wipe) {
+                $wiped = ShopProduct::query()
+                    ->where('social_account_id', $account->id)
+                    ->whereNotIn('product_id', ProductLink::query()->where('social_account_id', $account->id)->select('shop_product_id'))
+                    ->delete();
+            }
+        });
+
+        $msg = 'Đã bỏ giỏ '.$cleared.' dòng của @'.$account->username.'. Hồ sơ trong Xưởng và video không bị đụng tới; video mới của các dòng này được giữ trong kho tới khi có giỏ.';
+
+        if ($wipe) {
+            $sync = app(ShopSync::class);
+            $sync->requestSync($account->id);
+            $msg .= ' Đã xoá '.$wiped.' sản phẩm Shop cũ và gửi yêu cầu lấy lại từ TikTok Shop; giỏ sẽ tự gắn lại theo Xưởng khi danh sách mới về.';
+
+            if (($problem = $sync->chromeProblem((string) $account->id)) !== null) {
+                return back()->with('flash.error', $msg.' Chưa lấy được ngay: '.$problem);
+            }
+        }
+
+        if ($still > 0) {
+            return back()->with('flash.warning', $msg.' Lưu ý: '.$still.' bài đã xếp lịch vẫn đăng kèm giỏ cũ.');
+        }
+
+        return back()->with('flash.success', $msg);
+    }
+
+    /**
      * "+ Thêm sản phẩm": chọn một sản phẩm TikTok Shop của kênh -> tạo luôn sản phẩm hub tương ứng (qua API của Xưởng Video,
      * tên và mã suy ra từ sản phẩm shop, chủ app đổi tên được) và gắn giỏ hàng cho kênh này trong một lần.
      */
@@ -464,6 +537,8 @@ final class GioHangController extends Controller
 
         $shop = ShopProduct::query()->where('social_account_id', $account->id)->orderBy('title')->get();
         $byId = $shop->keyBy('product_id');
+        $sameTitle = $shop->where('missing', false)->groupBy(fn (ShopProduct $p): string => self::titleKey($p))
+            ->map(fn ($g): int => $g->count() > 1 ? $g->count() : 0)->all();
         $links = ProductLink::query()->where('social_account_id', $account->id)->get()
             ->keyBy(fn (ProductLink $l): string => $l->auto_product_id.'|'.($l->quy_cach ?? ''));
 
@@ -489,6 +564,8 @@ final class GioHangController extends Controller
                 $key = $hub->code.'|'.($qc['ma'] ?? '');
                 $link = $links[$key] ?? null;
 
+                // Hub đã tắt mà không còn giỏ thì ẩn hẳn; còn giỏ thì vẫn trả về (enabled=false) để trang xếp vào nhóm
+                // "Sản phẩm đã tắt trong Xưởng nhưng còn giỏ", tách khỏi danh sách chính.
                 if (! $hub->enabled && $link === null) {
                     continue;
                 }
@@ -532,12 +609,19 @@ final class GioHangController extends Controller
             'sync' => $sync,
             'products' => $shop->map(fn (ShopProduct $p): array => [
                 ...$this->shopRow($p),
+                // Cùng tên được niêm yết 2 lần (2 mã Shop khác nhau): hộp chọn hiện đuôi mã để phân biệt.
+                'same_title' => $sameTitle[self::titleKey($p)] ?? 0,
                 'suggested_name' => CartRules::suggestName((string) $p->title),
                 'used_by' => $usedBy[$p->product_id] ?? [],
             ])->values()->all(),
             'rows' => $rows,
             'sample_hidden' => $sampleHidden,
         ];
+    }
+
+    private static function titleKey(ShopProduct $p): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $p->title)));
     }
 
     /**

@@ -255,3 +255,46 @@ it('lệnh fork:auto-ingest đồng bộ sản phẩm rồi nhặt video', funct
 
     expect(AutoProduct::count())->toBe(2)->and(AutoVideo::first()->product_code)->toBe('nano-dong');
 });
+
+it('thư mục Xưởng đổi tên: chuyển giỏ và video chờ sang sản phẩm mới, bản cũ tắt và không còn giỏ', function (): void {
+    library()->syncProducts();
+    $sa = SocialAccount::factory()->tiktok()->create();
+    $sb = SocialAccount::factory()->tiktok()->create();
+    foreach ([$sa, $sb] as $s) {
+        App\Fork\AutoPost\Models\ShopProduct::query()->create(['social_account_id' => $s->id, 'product_id' => '1729384756000000011', 'source' => 'my_shop', 'title' => 'x', 'stock_num' => 1, 'synced_at' => now()]);
+    }
+    $link = fn (SocialAccount $s, string $code) => App\Fork\AutoPost\Models\ProductLink::query()->create(['social_account_id' => $s->id, 'auto_product_id' => $code, 'quy_cach' => null, 'shop_product_id' => '1729384756000000011', 'display_name' => 'NANO']);
+    $link($sa, 'kali-bo');
+    $link($sb, 'kali-bo');
+    $waiting = makeVideo(['product_code' => 'kali-bo']);
+    $posted = makeVideo(['product_code' => 'kali-bo', 'status' => 'posted']);
+
+    // Đổi tên thư mục kali-bo -> kali-bo-moi (mã mới, cùng ten_ngan "Kali Bo"); kênh B đã có giỏ cho sản phẩm mới.
+    File::moveDirectory($this->hub.'/san-pham/kali-bo', $this->hub.'/san-pham/kali-bo-moi');
+    file_put_contents($this->hub.'/san-pham/kali-bo-moi/san-pham.json', json_encode(['ma' => 'kali-bo-moi', 'ten_goi' => 'KALI  bồ', 'ten_ngan' => 'Kali Bo']));
+    $link($sb, 'kali-bo-moi');
+
+    library()->syncProducts();
+
+    $old = AutoProduct::find('kali-bo');
+    expect($old->enabled)->toBeFalse()
+        ->and($old->disabled_reason)->toBe(AutoProduct::OFF_MISSING_FOLDER)
+        ->and(App\Fork\AutoPost\Models\ProductLink::query()->where('auto_product_id', 'kali-bo')->count())->toBe(0)
+        ->and(App\Fork\AutoPost\Models\ProductLink::slot($sa->id, 'kali-bo-moi', null)->exists())->toBeTrue()     // chuyển sang
+        ->and(App\Fork\AutoPost\Models\ProductLink::query()->where('auto_product_id', 'kali-bo-moi')->count())->toBe(2)   // kênh B đã có thì bỏ giỏ cũ
+        ->and($waiting->refresh()->product_code)->toBe('kali-bo-moi')
+        ->and($posted->refresh()->product_code)->toBe('kali-bo');
+});
+
+it('đổi tên thư mục nhưng tên gọi khác hẳn thì không đoán: bản cũ tắt, giỏ giữ nguyên để chủ app dọn', function (): void {
+    library()->syncProducts();
+    $sa = SocialAccount::factory()->tiktok()->create();
+    App\Fork\AutoPost\Models\ShopProduct::query()->create(['social_account_id' => $sa->id, 'product_id' => '1729384756000000011', 'source' => 'my_shop', 'title' => 'x', 'stock_num' => 1, 'synced_at' => now()]);
+    App\Fork\AutoPost\Models\ProductLink::query()->create(['social_account_id' => $sa->id, 'auto_product_id' => 'kali-bo', 'quy_cach' => null, 'shop_product_id' => '1729384756000000011', 'display_name' => 'K']);
+
+    File::deleteDirectory($this->hub.'/san-pham/kali-bo');
+    library()->syncProducts();
+
+    expect(AutoProduct::find('kali-bo')->enabled)->toBeFalse()
+        ->and(App\Fork\AutoPost\Models\ProductLink::query()->where('auto_product_id', 'kali-bo')->count())->toBe(1);
+});

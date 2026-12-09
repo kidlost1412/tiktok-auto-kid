@@ -37,6 +37,9 @@ const props = defineProps<{
     persona?: Persona | null;
     /** Bố cục hẹp cho popup "Bàn làm việc" (~980px): cột co giãn, không có độ rộng tối thiểu. */
     compact?: boolean;
+    /** Có ô tick để chọn dòng cho "Bỏ giỏ đã chọn" (chỉ dòng đang có giỏ). */
+    selectable?: boolean;
+    selected?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -47,6 +50,7 @@ const emit = defineEmits<{
     personalise: [];
     rename: [];
     remove: [];
+    select: [value: boolean];
 }>();
 
 type State = 'need' | 'bad' | 'ok' | 'idle';
@@ -141,6 +145,17 @@ const nameLen = computed(() => [...props.name].length);
     >
         <!-- Sản phẩm hub -->
         <div class="flex min-w-0 items-center gap-3">
+            <input
+                v-if="selectable && row.link"
+                type="checkbox"
+                class="size-4 shrink-0 accent-primary"
+                :checked="selected"
+                :aria-label="`Chọn ${row.label} để bỏ giỏ`"
+                :data-testid="`fork-gio-hang-select-${row.code}-${row.quy_cach ?? ''}`"
+                @change="
+                    emit('select', ($event.target as HTMLInputElement).checked)
+                "
+            />
             <span
                 :class="cn('size-2 shrink-0 rounded-full', dot[state])"
                 :title="stateText"
@@ -355,7 +370,7 @@ const nameLen = computed(() => [...props.name].length);
                         <IconDots class="size-4" />
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent align="end" class="w-52 p-1">
+                <PopoverContent align="end" class="w-64 p-1">
                     <button
                         type="button"
                         class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-accent"
@@ -370,10 +385,11 @@ const nameLen = computed(() => [...props.name].length);
                         type="button"
                         class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-accent"
                         :disabled="busy"
+                        :data-testid="`fork-gio-hang-clear-${row.code}-${row.quy_cach ?? ''}`"
                         @click="((menuOpen = false), emit('clear'))"
                     >
-                        <IconX class="size-4 text-muted-foreground" /> Bỏ chọn
-                        giỏ
+                        <IconX class="size-4 text-muted-foreground" /> Bỏ giỏ
+                        (giữ hồ sơ Xưởng)
                     </button>
                     <button
                         type="button"
@@ -386,7 +402,7 @@ const nameLen = computed(() => [...props.name].length);
                         :data-testid="`fork-gio-hang-delete-${row.code}`"
                         @click="((menuOpen = false), emit('remove'))"
                     >
-                        <IconTrash class="size-4" /> Xoá sản phẩm
+                        <IconTrash class="size-4" /> Xoá hồ sơ khỏi Xưởng…
                     </button>
                 </PopoverContent>
             </Popover>

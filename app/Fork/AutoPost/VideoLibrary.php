@@ -8,13 +8,16 @@ use App\Fork\AutoPost\Hub\HubApi;
 use App\Fork\AutoPost\Hub\HubReporter;
 use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
+use App\Fork\AutoPost\Models\ProductLink;
 use App\Fork\AutoPost\Scheduling\Planner;
+use App\Fork\AutoPost\Shop\CartRules;
 use App\Fork\Notify\Telegram;
 use App\Models\SocialAccount;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -109,6 +112,9 @@ final class VideoLibrary
 
         // Mã hub đã bỏ (thư mục biến mất) → tắt, để trang Giỏ hàng không còn hiện và không đăng nhầm.
         if ($seen !== []) {
+            // Đổi tên thư mục / đổi `ma`: sản phẩm mới đã tạo ở trên, chuyển giỏ + video chờ của bản cũ sang đó trước khi tắt bản cũ.
+            $this->migrateRenamed($seen);
+
             $busy = AutoVideo::query()->whereIn('status', [AutoVideo::NEW, AutoVideo::RESERVED, AutoVideo::SCHEDULED])->select('product_code');
 
             foreach (AutoProduct::query()->whereNotIn('code', $seen)->where('enabled', true)->get() as $gone) {
@@ -126,6 +132,79 @@ final class VideoLibrary
         $this->prefixMap = null;
 
         return $count;
+    }
+
+    /**
+     * Gốc của lỗi "hai sản phẩm giống nhau, một cái 'hub tắt'": thư mục Xưởng đổi tên (hoặc đổi `ma`) thì sync tạo AutoProduct mới
+     * và tắt bản cũ, nhưng giỏ + video chờ vẫn nằm ở bản cũ. Ở đây chuyển chúng sang sản phẩm mới có cùng tên (bỏ dấu, không phân
+     * biệt hoa thường; so tên ngắn, tên gọi và ten_goi trong san-pham.json). Có đúng một sản phẩm mới khớp mới chuyển (mơ hồ thì để yên).
+     * Giỏ: mỗi kênh chuyển nếu sản phẩm mới chưa có giỏ ở ô đó, ngược lại bỏ giỏ cũ. Video `new` đổi mã. Bản cũ không còn giỏ.
+     *
+     * @param  list<string>  $seen  các mã còn thư mục trong lượt sync này
+     */
+    private function migrateRenamed(array $seen): void
+    {
+        $fresh = AutoProduct::query()->whereIn('code', $seen)->where('enabled', true)->where('code', '!=', 'video-vuon')->get();
+
+        if ($fresh->isEmpty()) {
+            return;
+        }
+
+        $olds = AutoProduct::query()->whereNotIn('code', $seen)
+            ->where(fn ($q) => $q->where('enabled', true)->orWhere('disabled_reason', AutoProduct::OFF_MISSING_FOLDER))
+            ->get();
+
+        foreach ($olds as $old) {
+            $keys = self::nameKeys($old);
+
+            if ($keys === []) {
+                continue;
+            }
+
+            $match = $fresh->filter(fn (AutoProduct $n): bool => array_intersect($keys, self::nameKeys($n)) !== []);
+
+            if ($match->count() !== 1) {
+                continue;
+            }
+
+            $new = $match->first();
+            $codes = CartRules::quyCachCodes($new);
+
+            DB::transaction(function () use ($old, $new, $codes): void {
+                foreach (ProductLink::query()->where('auto_product_id', $old->code)->get() as $link) {
+                    $qc = filled($link->quy_cach) ? (string) $link->quy_cach : null;
+
+                    if (in_array($qc, $codes, true) && ! ProductLink::slot((string) $link->social_account_id, $new->code, $qc)->exists()) {
+                        $link->update(['auto_product_id' => $new->code]);
+                    } else {
+                        $link->delete();
+                    }
+                }
+
+                AutoVideo::query()->where('product_code', $old->code)->where('status', AutoVideo::NEW)->update(['product_code' => $new->code]);
+            });
+
+            Log::info('Hub: sản phẩm đổi tên thư mục, đã chuyển giỏ và video chờ sang mã mới.', ['old' => $old->code, 'new' => $new->code]);
+        }
+    }
+
+    /** @return list<string> tên đã chuẩn hoá (bỏ dấu, chữ thường, chỉ chữ+số) của sản phẩm, để nhận ra cùng một sản phẩm đổi mã. */
+    private static function nameKeys(AutoProduct $p): array
+    {
+        $facts = is_array($p->facts) ? $p->facts : [];
+        $keys = [];
+
+        foreach ([$p->short_name, $p->name, $facts['ten_goi'] ?? null] as $name) {
+            if (is_string($name)) {
+                $key = preg_replace('/[^a-z0-9]+/', '', Str::lower(Str::ascii($name)));
+
+                if ($key !== '' && $key !== null) {
+                    $keys[$key] = $key;
+                }
+            }
+        }
+
+        return array_values($keys);
     }
 
     /** @return array{new: int, skipped: int, known: int} */
