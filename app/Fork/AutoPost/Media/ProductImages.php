@@ -237,6 +237,7 @@ final class ProductImages
     {
         $links = ProductLink::query()
             ->when($accountIds !== null, fn ($q) => $q->whereIn('social_account_id', $accountIds))
+            ->orderBy('id')
             ->get(['social_account_id', 'auto_product_id', 'quy_cach', 'shop_product_id']);
 
         $shop = ShopProduct::query()
@@ -250,6 +251,14 @@ final class ProductImages
         $byId = ShopProduct::query()->whereIn('product_id', $hubIds->values()->unique()->all())->whereNotNull('cover_url')
             ->orderBy('social_account_id')->get()->unique('product_id')->keyBy('product_id');
         $hubPick = $hubIds->map(fn (string $id): ?string => isset($byId[$id]) ? self::url($byId[$id]) : null)->filter()->all();
+
+        // Xưởng chưa chọn listing: ảnh giỏ gắn sớm nhất của sản phẩm (cố định, không đổi qua lại giữa các kênh).
+        foreach ($links as $l) {
+            $p = $shop[$l->social_account_id.'|'.$l->shop_product_id] ?? null;
+            $hubPick[(string) $l->auto_product_id] ??= $p ? self::url($p) : null;
+        }
+
+        $hubPick = array_filter($hubPick);
 
         return new ProductImageLookup($links, $shop, $hubPick);
     }

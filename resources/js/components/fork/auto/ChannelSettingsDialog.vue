@@ -293,7 +293,7 @@ const labelCls = 'font-medium text-foreground';
 
                 <div
                     v-if="options.length"
-                    class="grid gap-2 rounded-xl border p-4"
+                    class="grid min-w-0 gap-2 rounded-xl border p-4 [&>*]:min-w-0"
                     :data-testid="`fork-auto-products-${account.id}`"
                 >
                     <span :class="labelCls"
@@ -305,11 +305,11 @@ const labelCls = 'font-medium text-foreground';
                         video của sản phẩm đó nữa (bài đã hẹn rồi vẫn giữ
                         nguyên).
                     </span>
-                    <div class="grid gap-1 sm:grid-cols-2">
+                    <div class="grid gap-1">
                         <label
                             v-for="o in options"
                             :key="o.code"
-                            class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-accent/50"
+                            class="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-accent/50"
                         >
                             <input
                                 type="checkbox"
@@ -332,7 +332,7 @@ const labelCls = 'font-medium text-foreground';
                                     class="size-4 text-muted-foreground"
                                 />
                             </span>
-                            <span class="grid min-w-0 gap-0.5">
+                            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <span class="truncate">{{
                                     o.linked && o.cart_name
                                         ? o.cart_name

@@ -784,6 +784,18 @@ const description = computed(
                 data-testid="fork-kho-products"
             >
                 <Button
+                    v-if="filters.ly_do"
+                    size="sm"
+                    variant="secondary"
+                    class="h-8 shrink-0 gap-1 rounded-lg"
+                    data-testid="fork-kho-ly-do-chip"
+                    :title="'Bỏ lọc: ' + (LY_DO_LABEL[filters.ly_do] ?? filters.ly_do)"
+                    @click="go({ ly_do: '' })"
+                >
+                    Chờ vì: {{ LY_DO_LABEL[filters.ly_do] ?? filters.ly_do }}
+                    <IconX class="size-3.5" />
+                </Button>
+                <Button
                     size="sm"
                     :variant="activeProduct === '' ? 'default' : 'outline'"
                     :aria-pressed="activeProduct === ''"
@@ -826,18 +838,6 @@ const description = computed(
                     />
                     Hiện {{ legacy_count }} video cũ
                 </label>
-                <Button
-                    v-if="filters.ly_do"
-                    size="sm"
-                    variant="secondary"
-                    class="h-8 shrink-0 gap-1 rounded-lg"
-                    data-testid="fork-kho-ly-do-chip"
-                    :title="'Bỏ lọc: ' + (LY_DO_LABEL[filters.ly_do] ?? filters.ly_do)"
-                    @click="go({ ly_do: '' })"
-                >
-                    Chờ vì: {{ LY_DO_LABEL[filters.ly_do] ?? filters.ly_do }}
-                    <IconX class="size-3.5" />
-                </Button>
                 <Button
                     v-if="filtered"
                     size="sm"
