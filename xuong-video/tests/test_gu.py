@@ -177,5 +177,22 @@ class GuDataTest(unittest.TestCase):
         self.assertEqual(duyet._dat_tu_goi("da-xoa", 5.0, nho), 5.0)
 
 
+class NguoiTheoGuTest(unittest.TestCase):
+    """dao-dien.nguoi.chot: gu chai (Kid) / gu người làm trung tâm / tự do."""
+    def test_chot(self):
+        import kiem_may
+        chai = {"id": "a", "vai_tro": ["chai_ro"], "soat": {"mat": 0}}
+        nguoi = {"id": "b", "soat": {"mat": 2}}
+        nguoi_hang_khac = {"id": "c", "soat": {"mat": 2, "hang_khac": True}}
+        qua = {"id": "Q-1", "vai_tro": ["chai_ro"], "soat": {"mat": 0}}
+        for che_do, dat, chon in (("chai", [True, True, False], [True, False, False]),
+                                  ("nguoi", [False, True, False], [False, True, False]),
+                                  ("tu_do", [True, True, True], None)):
+            with mock.patch.object(kiem_may, "_NG", gu._doc({"chot": che_do})):
+                self.assertEqual([kiem_may.chot_dat(s) for s in (chai, nguoi, qua)], dat, che_do)
+                if chon:
+                    self.assertEqual([kiem_may.chot_chon(s) for s in (chai, nguoi, nguoi_hang_khac)], chon, che_do)
+
+
 if __name__ == "__main__":
     unittest.main()

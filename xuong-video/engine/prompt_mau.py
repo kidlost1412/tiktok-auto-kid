@@ -296,7 +296,8 @@ HOP_DONG = {
 VAI["dao-dien-agy"] = dict(VAI["dao-dien"], ten="Đạo diễn — bản cho Gemini (Antigravity)",
                            mo_ta="Như đạo diễn, viết riêng cho Gemini: ít trường tuỳ chọn, máy tự đặt chữ né nhãn, luật âm thanh cứng, thực đơn đã lọc để video sau khác video trước.",
                            file="dao-dien-agy.md",
-                           bien=dict(VAI["dao-dien"]["bien"], luat_chuyen="Luật chuyển cảnh theo chế độ đang bật (cắt thẳng / mềm theo gu)"))
+                           bien=dict(VAI["dao-dien"]["bien"], luat_chuyen="Luật chuyển cảnh theo chế độ đang bật (cắt thẳng / mềm theo gu)",
+                                      tran_sfx="Trần số tiếng hiệu ứng / 10 s của phong cách lượt này (lấy từ gói gu)"))
 HOP_DONG["dao-dien-agy"] = HOP_DONG["dao-dien"]
 
 

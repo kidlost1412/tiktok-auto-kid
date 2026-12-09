@@ -1557,7 +1557,6 @@ null,
 "dao-dien.diem.dung_vai": 2,
 "dao-dien.diem.lap_trong_video": 1.2,
 "dao-dien.diem.mo_co_chu_tru": 2.0,
-"dao-dien.du_phong.canh_toi_thieu_s": 1.8,
 "dao-dien.du_phong.cau_dai_s": 4,
 "dao-dien.du_phong.xoay_bo_cuc": [
 "khung_mo",
@@ -1565,6 +1564,9 @@ null,
 "khung_nho",
 "day_zoom"
 ],
+"dao-dien.nguoi.canh_chinh": false,
+"dao-dien.nguoi.chot": "chai",
+"dao-dien.nguoi.khung_nho": true,
 "dao-dien.phong_cach._mo": true,
 "dao-dien.phong_cach.chuyen_gia_tin_nhanh.agy.chuyen_canh": [
 "slideleft",
@@ -1807,7 +1809,7 @@ null,
 ]
 ],
 "khung.chong_reup.aff_don_s": 2.0,
-"khung.chong_reup.dai_day_s": 3.6,
+"khung.chong_reup.dai_day_s": 2.8,
 "khung.chong_reup.doi_khung_phong": 0.11,
 "khung.chong_reup.hue": [
 -2,
@@ -2228,7 +2230,7 @@ null,
 ],
 "khung.o.pip_phai": [
 [
-165,
+270,
 220,
 750,
 600
@@ -2236,7 +2238,7 @@ null,
 ],
 "khung.o.pip_trai": [
 [
-165,
+60,
 220,
 750,
 600

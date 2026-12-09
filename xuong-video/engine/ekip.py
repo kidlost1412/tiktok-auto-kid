@@ -102,6 +102,7 @@ def segs_theo_luat(sents, total, shots, per, rng, y_canh=None):
     from bo_cuc import SO_PHU, la_chai
     from soat_kho import bad, nguoi_noi
     from dao_dien import _diem_lien_quan, _bu_bo_cuc
+    from kiem_may import _NG, chot_chon
     if not sents:
         raise ValueError("không có câu nào để dựng")
     pool = [s for s in shots if not str(s["id"]).startswith(("Q-", "V-")) and not bad(s)] or [s for s in shots if not bad(s)] or list(shots)
@@ -117,15 +118,15 @@ def segs_theo_luat(sents, total, shots, per, rng, y_canh=None):
     used, segs, rot = set(), [], tuple(gu.hien_tai().dao_dien.du_phong.xoay_bo_cuc)
     for k, (a, b) in enumerate(bounds):
         span = b - a
-        n = max(1, min(2 if sents[k]["e"] - sents[k]["s"] > gu.hien_tai().dao_dien.du_phong.cau_dai_s else 1, int(span // gu.hien_tai().dao_dien.du_phong.canh_toi_thieu_s)))      # mỗi cảnh ≥ 1,8 s
+        n = max(1, min(2 if sents[k]["e"] - sents[k]["s"] > gu.hien_tai().dao_dien.du_phong.cau_dai_s else 1, int(span // gu.hien_tai().nhip.canh.toi_thieu_s)))      # cảnh ngắn nhất: cùng số với đạo diễn (nhip.canh)
         dur = span / n
         goi = [by[i] for i in (per[k] if per and k < len(per) else []) if i in by]
         rest = sorted((s for s in pool if s not in goi), key=lambda s: -_diem_lien_quan(s, sents[k]["text"], yc[k] if k < len(yc) else "") - rng.random() * 0.5)
-        cands = sorted(goi + rest, key=lambda s: (float(s.get("den", s["tu"] + s["dai"])) - float(s["tu"]) < dur - 1e-6, nguoi_noi(s)))   # đủ dài trước, người nói sau; giữ thứ tự liên quan
+        cands = sorted(goi + rest, key=lambda s: (float(s.get("den", s["tu"] + s["dai"])) - float(s["tu"]) < dur - 1e-6, nguoi_noi(s) and not _NG.canh_chinh))   # đủ dài trước, người nói sau; giữ thứ tự liên quan
         for j in range(n):
             ds = [s for s in cands if s["id"] not in used] or [s for s in cands if not (segs and s["id"] == segs[-1]["shot"]["id"])] or cands     # kho nhỏ: dùng lại
-            if k == len(sents) - 1 and j == n - 1:      # câu chốt PHẢI thấy chai
-                chai = [s for s in ds if la_chai(s) and not nguoi_noi(s)] or [s for s in cands if la_chai(s) and not nguoi_noi(s)]
+            if k == len(sents) - 1 and j == n - 1 and _NG.chot != "tu_do":      # câu chốt theo gu: chai rõ / người làm trung tâm
+                chai = [s for s in ds if chot_chon(s)] or [s for s in cands if chot_chon(s)]
                 ds = chai or ds
             sh = ds[0]; used.add(sh["id"])
             den = float(sh.get("den", sh["tu"] + sh["dai"])); dep = sh.get("dep") or [sh["tu"], den]
@@ -134,7 +135,7 @@ def segs_theo_luat(sents, total, shots, per, rng, y_canh=None):
             L = rot[len(segs) % len(rot)]
             if segs and L == segs[-1]["bo_cuc"]:
                 L = "khung_mo" if L != "khung_mo" else "day_zoom"
-            if nguoi_noi(sh):
+            if nguoi_noi(sh) and _NG.khung_nho:
                 L = "khung_nho"
             segs.append({"shot": sh, "src_start": round(start, 2), "dur": round(dur, 3), "bo_cuc": L, "phu_shots": [], "cau": k})
     try:                                                # thêm chia khung / ô trời cho đỡ đơn điệu; lỗi thì giữ bản đơn giản

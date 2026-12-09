@@ -1,6 +1,10 @@
 """SÀN CHUẨN (tách gu 08/12): phần "làm cho chuẩn" máy luôn giữ — gói gu chỉ chỉnh mức trong khoảng, không tắt được.
 "<mảng>.<khoá>[.<khoá con>]": (thấp, cao); None = không chặn phía đó. gu.nap kẹp mọi giá trị gói theo bảng này.
 Thêm dòng khi chuyển một núm có sàn chuẩn sang gói (bảng đầy đủ: tach-gu/PHA-0 §2.2)."""
+# Vùng an toàn của chữ trên khung 1080×1920 (trên: thanh tên kênh; dưới: caption + nút giỏ TikTok). Remotion kẹp chữ đúng khoảng này
+# (ChuLon/ChuGsap*.tsx: 230 … 1590 — pha 3 cho tsx đọc chung); đặt chữ và giám khảo dùng cùng số.
+VUNG_AN_TOAN = (230, 1590)
+
 KHOANG = {
     # Âm: mức theo vai ±6 dB quanh mặc định — trần cứng để tiếng hiệu ứng không lấn giọng (limiter/ducking vẫn ở máy)
     "am.muc_theo_vai.hit": (-12.0, 0.0), "am.muc_theo_vai.whoosh": (-15.0, -3.0), "am.muc_theo_vai.foley": (-14.0, -2.0),

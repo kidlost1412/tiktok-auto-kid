@@ -52,7 +52,7 @@ Danh mục khối chữ:
 - CẤM: tiếng vật thật ("phun_suong", "nuoc"…) trên khối chữ lớn; "vut_manh" cho bảng tĩnh hay khối giữa lời đọc; "sai" khi chữ không nói về lỗi/sai/đừng/phí/tốn;
   "tien" trên thẻ quà (máy tự lo tiếng chốt đơn).
 - "am_mo" (tiếng giây đầu, tuỳ chọn): BỎ TRỐNG để máy chọn theo câu mở. KHÔNG ghi "vut_manh" (đuôi gió dài đè chữ đầu).
-- "sfx" (mức chung, chọn 1): máy đã giới hạn số tiếng theo gu (tvc_cao_cap ~2, ke_chuyen_nha_vuon ~3, chuyen_gia_tin_nhanh ~4, viral_soi_dong ~6 tiếng/10 s). "gon" bớt 1, "vua" giữ nguyên, "soi_dong" thêm 1.
+- "sfx" (mức chung, chọn 1): máy đã giới hạn số tiếng theo gu (video này tối đa ~{{tran_sfx}} tiếng/10 s). "gon" bớt 1, "vua" giữ nguyên, "soi_dong" thêm 1.
 Nhóm âm đang có (chỉ để đọc tên khi thật sự cần đổi):
 {{am}}
 

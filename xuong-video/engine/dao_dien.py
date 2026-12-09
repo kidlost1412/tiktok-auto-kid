@@ -315,11 +315,12 @@ VAI_TU = {    # vai trò (tên ASCII trong kho) → từ khoá trong lời tiế
 
 CAY_RE = {   # cây trồng: mã trong canh.json "cay" ↔ cách nói trong lời (né "mục tiêu", "sáng mai", "cải thiện")
     "ca_phe": r"cà phê|ca_phe", "ho_tieu": r"(?<!mục )\btiêu\b(?! (?:chuẩn|hao|dùng|thụ|diệt|độc|biểu|chí))|ho_tieu",
-    "ot": r"\bớt\b|\bot\b", "sau_rieng": r"sầu riêng|sau_rieng", "mai_vang": r"mai vàng|cây mai|vườn mai|gốc mai|mai_vang",
+    "ot": r"\bớt\b|\bot\b", "sau_rieng": r"sầu riêng|sau_rieng", "mai_vang": r"mai vàng|cây mai|vườn mai|gốc mai|cây cảnh|cây kiểng|bonsai|mai_vang",
     "rau_mau": r"\brau\b|\bcải\b(?! (?:thiện|tạo|tiến|cách))|dưa leo|rau_mau", "lua": r"\blúa\b|\blua\b", "thanh_long": r"thanh long|thanh_long",
 }
 DIEM_CAY = _DIEM.dung_cay
-TEN_CAY = {"ca_phe": "cà phê", "ho_tieu": "tiêu", "ot": "ớt", "sau_rieng": "sầu riêng", "mai_vang": "mai vàng", "rau_mau": "rau màu", "lua": "lúa", "thanh_long": "thanh long"}
+TEN_CAY = {"ca_phe": "cà phê", "ho_tieu": "hồ tiêu", "ot": "ớt", "sau_rieng": "sầu riêng", "mai_vang": "mai, cây cảnh",   # một bản cho đạo diễn + biên kịch
+            "rau_mau": "rau màu", "lua": "lúa", "thanh_long": "thanh long"}
 
 
 def cay_trong(text):
@@ -529,7 +530,7 @@ def gioi_han_kho_them(segs, shots, used, ty_le=None):
 
     def lay(chinh):
         for s in own:
-            if s["id"] in used or (chinh and nguoi_noi(s)):
+            if s["id"] in used or (chinh and nguoi_noi(s) and not _NG.canh_chinh):
                 continue
             if not chinh and bad(s, chinh=False):
                 continue
@@ -553,7 +554,7 @@ def gioi_han_kho_them(segs, shots, used, ty_le=None):
                     sg["shot"] = moi
                     if sg["bo_cuc"] in ("pip_troi", "pip_giua") and la_chai(moi):
                         sg["bo_cuc"] = "khung_mo"
-                    if nguoi_noi(moi) and sg["bo_cuc"] in ("day", "day_zoom", "pip_troi", "pip_giua"):
+                    if _NG.khung_nho and nguoi_noi(moi) and sg["bo_cuc"] in ("day", "day_zoom", "pip_troi", "pip_giua"):
                         sg["bo_cuc"] = "khung_nho"
                 else:
                     sg["phu_shots"] = [moi if p is sh else p for p in sg["phu_shots"]] if moi else [p for p in sg["phu_shots"] if p is not sh]
@@ -686,6 +687,7 @@ def bai_hoc_cho(ma):
     return "\n".join(chung + (["Riêng sản phẩm này:"] + rieng if rieng else []))
 
 
+_NG = kiem_may._NG             # người thật theo gu (gu/dao-dien.json › nguoi)
 SO_AFF = _UV.so_aff               # số cảnh AFF (người thật cầm/nói về sản phẩm) luôn có trong tờ ứng viên
 
 
@@ -1054,9 +1056,8 @@ def segs_tu_bang(edl, sents, total, shots):
                 segs[-1]["bo_cuc_may"] = True
     # Câu chốt PHẢI thấy chai sản phẩm (giám khảo bắt lỗi này nhiều nhất): đoạn cuối không phải cảnh chai → đổi sang cảnh chai đẹp chưa dùng
     la_q = lambda s: str(s.get("id", "")).startswith("Q-")
-    if segs and (la_q(segs[-1]["shot"]) or (not la_chai(segs[-1]["shot"]) and not la_aff(segs[-1]["shot"]))):       # chốt bằng người thật cầm chai cũng đạt; chai QUÀ không phải chai sản phẩm
-        sp_chai = sorted([s for s in shots if not str(s["id"]).startswith(("Q-", "V-")) and la_chai(s) and not bad(s) and s["id"] not in used
-                          and not nguoi_noi(s)], key=lambda s: (phat(s) + (PHAT_MO_CHOT if s["id"] in chot_gan else 0), -dep_(s)))
+    if segs and _NG.chot != "tu_do" and (la_q(segs[-1]["shot"]) or not (la_aff(segs[-1]["shot"]) if _NG.chot == "nguoi" else la_chai(segs[-1]["shot"]) or la_aff(segs[-1]["shot"]))):       # chốt bằng người thật cầm chai cũng đạt; chai QUÀ không phải chai sản phẩm
+        sp_chai = sorted([s for s in shots if not str(s["id"]).startswith(("Q-", "V-")) and kiem_may.chot_chon(s) and not bad(s) and s["id"] not in used], key=lambda s: (phat(s) + (PHAT_MO_CHOT if s["id"] in chot_gan else 0), -dep_(s)))
         if sp_chai:
             sh = sp_chai[0]; used.add(sh["id"]); cu = segs[-1]
             mid = (sh["dep"][0] + sh["dep"][1]) / 2
@@ -1096,9 +1097,9 @@ def mot_clip_mot_lan(segs, shots, used, met=None):
             da.add(f_of(cu)); continue
         if j is None:
             pool = [s for s in shots if s["id"] not in used and f_of(s) not in da and not bad(s) and la_chai(s) == la_chai(cu)
-                    and nguoi_noi(s) <= nguoi_noi(cu)]
-            if i == n - 1:
-                pool = [s for s in pool if la_chai(s) and not nguoi_noi(s)]
+                    and (_NG.canh_chinh or nguoi_noi(s) <= nguoi_noi(cu))]
+            if i == n - 1 and _NG.chot != "tu_do":
+                pool = [s for s in pool if kiem_may.chot_chon(s)]
         else:
             q = str(cu.get("id", "")).startswith("Q-")
             pool = [s for s in shots if s["id"] not in used and f_of(s) not in da and not bad(s, chinh=False)
@@ -1164,9 +1165,9 @@ def _doi_mo_chot_anh_em(segs, shots, used, met, mo_gan, chot_gan, anh):
     def thay(i, cam):
         cu = segs[i]["shot"]
         pool = [s for s in shots if s["id"] not in used and s["id"] not in cam and not bad(s) and cung(cu, s)
-                and (nguoi_noi(s) <= nguoi_noi(cu))]
-        if i == n - 1:
-            pool = [s for s in pool if la_chai(s) and not nguoi_noi(s)]
+                and (_NG.canh_chinh or nguoi_noi(s) <= nguoi_noi(cu))]
+        if i == n - 1 and _NG.chot != "tu_do":
+            pool = [s for s in pool if kiem_may.chot_chon(s)]
         if not pool:
             return False
         moi = min(pool, key=muc)

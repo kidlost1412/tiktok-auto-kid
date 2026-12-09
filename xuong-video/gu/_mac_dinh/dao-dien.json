@@ -249,7 +249,6 @@
    "khung_nho",
    "day_zoom"
   ],
-  "canh_toi_thieu_s": 1.8,
   "cau_dai_s": 4
  },
  "thuc_don": {
@@ -277,5 +276,11 @@
    "soi_dong",
    "mo_dau_am"
   ]
+ },
+ "nguoi": {
+  "_ghi_chu": "Người thật (người nói / AFF) trong video. chot: đoạn chốt phải thấy gì — \"chai\" (chai/can rõ nhãn; AFF cầm chai cũng đạt), \"nguoi\" (người làm trung tâm, vd chủ kênh tự quay), \"tu_do\" (máy không ép). canh_chinh: máy được chọn cảnh người nói làm cảnh chính khi tự thay cảnh. khung_nho: cảnh người nói máy tự đặt thì để trong khung nhỏ (false = được toàn màn). Muốn người xuất hiện nhiều hơn: tăng ung_vien.so_aff, buoc_sau.o_phu_nguoi_p.",
+  "chot": "chai",
+  "canh_chinh": false,
+  "khung_nho": true
  }
 }

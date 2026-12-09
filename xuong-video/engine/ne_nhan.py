@@ -6,7 +6,8 @@ RECT = {k: tuple(r[0]) for k, r in _BC.RECTS.items()}     # ô ĐẦU (ô của 
 CAO = {"checklist": 380, "so_sanh": 360, "bang_qua": 430, "so_dem": 200, "hop_qua": 230, "nut_gio_hang": 170, "the_qua": 230,
        "canh_bao": 170, "dai_chay": 130, "hook_tung_tu": 300,
        "chu_dap": 400, "chu_mat_na": 400, "chu_nghieng": 400, "chu_tang": 420, "chu_so": 420, "chu_gach": 400}
-VUNG_PHU_DE = (1380, 1600)
+from san_chuan import VUNG_AN_TOAN
+VUNG_PHU_DE = (1380, VUNG_AN_TOAN[1])
 import gu as _gu
 _N = _gu.hien_tai().nhan_mat
 

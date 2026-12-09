@@ -409,7 +409,6 @@ def giong_that(sp, rng=None, toi_da=8):
 
 _NHAN_VAI_TRO = [("chai_ro", "chai rõ nhãn"), ("nhan_can", "mặt sau nhãn"), ("pha_rot", "pha, rót"), ("phun", "phun, tưới"), ("re", "rễ, gốc"),
                  ("cay_con", "cây con"), ("van_de", "cây bệnh"), ("ket_qua", "cây khoẻ, kết quả"), ("vuon", "toàn cảnh vườn"), ("kho_hang", "kho hàng")]
-_TEN_CAY = {"ca_phe": "cà phê", "ho_tieu": "hồ tiêu", "sau_rieng": "sầu riêng", "ot": "ớt", "rau_mau": "rau màu", "thanh_long": "thanh long"}
 
 
 def _canh_bad(s):
@@ -424,6 +423,7 @@ CAY_DU = 30          # Kid 24/11: kho đạm cá có 17 cảnh sầu riêng (2 v
 
 def kho_canh(ma):
     """Khối "KHO CẢNH ĐANG CÓ" từ san-pham/<ma>/canh.json: số cảnh dùng được (không bad) theo vai trò, số cảnh người nói, cây trồng có trong kho. Chưa có → ""."""
+    from dao_dien import TEN_CAY as _TEN_CAY      # cùng bản tên cây với đạo diễn
     try:
         shots = json.loads((HUB / "san-pham" / ma / "canh.json").read_text(encoding="utf-8"))
         if not isinstance(shots, list):

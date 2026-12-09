@@ -13,6 +13,24 @@ from bo_cuc import la_chai
 from soat_kho import nguoi_noi
 import ne_nhan
 import gu as _gu
+from san_chuan import VUNG_AN_TOAN
+
+_NG = _gu.hien_tai().dao_dien.nguoi       # người thật theo gu: chốt bằng gì, người nói làm cảnh chính được không
+
+
+def chot_dat(s):
+    """Cảnh này đứng ở đoạn chốt có đạt yêu cầu chốt của gu không (chai QUÀ không phải chai sản phẩm)."""
+    if _NG.chot == "tu_do":
+        return True
+    q = str(s.get("id", "")).startswith("Q-")
+    return nguoi_noi(s) if _NG.chot == "nguoi" else (la_chai(s) and not q) or nguoi_noi(s)
+
+
+def chot_chon(s):
+    """Cảnh máy được chọn khi phải đổi cảnh chốt (gu chai: chai rõ, không người nói; gu người: người nói)."""
+    if _NG.chot == "nguoi":
+        return nguoi_noi(s) and not (s.get("soat") or {}).get("hang_khac")      # người cầm hàng KHÁC không chốt được
+    return la_chai(s) and not nguoi_noi(s)
 
 W, H = 1080, 1920
 DAO_DIEN, MAY = "dao_dien", "may"
@@ -105,7 +123,8 @@ def _khoi_chu(props):
     out = []
     for b in (props or {}).get("blocks") or []:
         try:
-            top = float(b.get("top", 250)); cao = ne_nhan.CAO.get(b.get("loai"), 260)
+            cao = ne_nhan.CAO.get(b.get("loai"), 260)
+            top = min(max(float(b.get("top", 250)), VUNG_AN_TOAN[0]), VUNG_AN_TOAN[1] - cao)     # Remotion kẹp chữ vào vùng an toàn như vậy
             out.append((b["f0"], b["f1"], (100.0, top, 980.0, top + cao), b.get("loai")))
         except Exception:
             continue
@@ -192,7 +211,7 @@ def kiem(segs, sents=None, info=None, props=None, co_qua=True, co_canh_qua=False
     n_cau = len(sents or [])
     cuoi = [(s, ab) for s, ab in zip(segs, mo) if n_cau and s.get("cau") == n_cau - 1] or [(segs[-1], mo[-1])]
     t_chot = cuoi[0][1][0]
-    if not any((la_chai(sh) and not str(sh.get("id", "")).startswith("Q-")) or nguoi_noi(sh) for s, _ in cuoi for sh in [s["shot"]] + list(s.get("phu_shots") or [])):   # chai QUÀ không phải chai sản phẩm
+    if not any(chot_dat(sh) for s, _ in cuoi for sh in [s["shot"]] + list(s.get("phu_shots") or [])):   # chai QUÀ không phải chai sản phẩm
         them("chot_chai", t_chot, "đoạn chốt không có cảnh chai/can rõ", "đổi cảnh chốt sang cảnh chai rõ")
     text_cuoi = (sents[-1].get("text") if sents else "") or ""
     if co_qua and sents and (nhac_qua(text_cuoi) or co_canh_qua):       # mọi video chốt bằng quà: kho có cảnh quà thì đoạn chốt phải có, dù lời im
@@ -205,8 +224,8 @@ def kiem(segs, sents=None, info=None, props=None, co_qua=True, co_canh_qua=False
         bl = props.get("blocks") or []
         if not bl or bl[-1].get("loai") not in ("nut_gio_hang", "chot_tinh"):
             them("nut_gio", t_chot, "mũi tên giỏ hàng bị bỏ vì không còn chỗ trống", "", MAY)
-    # 6) vùng an toàn: khối chữ sát mép trên (< 130 px) hoặc tràn xuống vùng giao diện TikTok (> 1650 px)
-    sai = [f0 / 30.0 for f0, f1, r, _l in khoi if r[1] < 130 or r[3] > 1650]
+    # 6) vùng an toàn: khối chữ lên quá thanh tên kênh hoặc tràn xuống caption/nút giỏ TikTok (san_chuan.VUNG_AN_TOAN)
+    sai = [f0 / 30.0 for f0, f1, r, _l in khoi if r[1] < VUNG_AN_TOAN[0] or r[3] > VUNG_AN_TOAN[1]]
     if sai:
         them("vung_an_toan", min(sai), f"khối chữ lọt vùng an toàn lúc {_giay(sai)}", "", MAY)
     return kq

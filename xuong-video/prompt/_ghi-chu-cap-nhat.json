@@ -54,6 +54,7 @@
  },
  "dao-dien-agy": {
   "2.4.6": "Bỏ hẳn tiếng rít đĩa than (xẹt xẹt) khỏi gợi ý tiếng mở đầu. Mỗi cảnh đứng ít nhất 1,6 giây, thường 1,8–3,5 giây (trước 1,1–3 giây, đổi hình quá gấp). Mỗi câu ghi thêm \"nhip\" để máy chọn chuyển cảnh đúng nghĩa; số tiếng do máy giới hạn theo gu.",
-  "2.4.3": "Đề đạo diễn riêng cho Gemini (Antigravity): máy tự đặt chữ né nhãn, tối đa 2 khối tự chọn tiếng, thực đơn nhạc/màu/kiểu dựng xoay vòng để video sau khác video trước. Claude và ChatGPT vẫn dùng đề cũ."
+  "2.4.3": "Đề đạo diễn riêng cho Gemini (Antigravity): máy tự đặt chữ né nhãn, tối đa 2 khối tự chọn tiếng, thực đơn nhạc/màu/kiểu dựng xoay vòng để video sau khác video trước. Claude và ChatGPT vẫn dùng đề cũ.",
+  "2.4.11": "Câu dặn số tiếng hiệu ứng không còn ghi cứng 2–6 tiếng mỗi 10 giây (đã cũ, máy cho tới 10). Giờ máy tự điền đúng con số của gu đang dựng, nên đạo diễn Gemini không tự bó mình chặt hơn mức cho phép."
  }
 }

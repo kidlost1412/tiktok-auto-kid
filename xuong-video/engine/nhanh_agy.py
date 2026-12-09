@@ -68,6 +68,7 @@ def ctx_agy(ctx, gu_key, khung=None, giu_xoay=True):
     nhac = NHAC_GU.get(gu_key) or ctx.get("nhac") or []
     ctx["nhac"] = _cua_so(nhac, _buoc("nhac:" + gu_key, giu_xoay)) if nhac else ctx.get("nhac")
     ctx["mau_nhan"] = _cua_so(MAU_NHAN, _buoc("mau_nhan", giu_xoay))
+    ctx["tran_sfx"] = _PC[gu_key].am.mat_do_10s if gu_key in _PC else ""     # số thật của gói, không ghi cứng trong đề
     if CHUYEN_DONG.get(gu_key):
         ctx["chuyen_dong"] = CHUYEN_DONG[gu_key]
     if khung == "chu_theo_loi":

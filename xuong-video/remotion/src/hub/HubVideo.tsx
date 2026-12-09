@@ -131,7 +131,8 @@ const Caption: React.FC<{p: HubProps}> = ({p}) => {
     st === 'hop_xanh' ? {background: p.colors.brand_green, borderRadius: 22, padding: '10px 26px', boxShadow: '0 10px 30px rgba(0,0,0,0.35)'} :
     st === 'hop_do' ? {background: p.colors.brand_red, borderRadius: 22, padding: '10px 26px', boxShadow: '0 10px 30px rgba(0,0,0,0.35)'} : {};
   const plainText = st === 'hop_den' || st === 'hop_xanh' || st === 'hop_do' ? {} : {textShadow: STROKE(5)};
-  return <div style={{position: 'absolute', left: 105, width: 870, top: p.caption.center_y,   // căn đúng x=540 transform: `translateY(-50%) scale(${0.86 + 0.14 * enter})`,
+  return <div style={{position: 'absolute', left: 105, width: 870, top: p.caption.center_y,   // căn đúng x=540
+    transform: `translateY(-50%) scale(${0.86 + 0.14 * enter})`,
     opacity: Math.min(1, enter * 1.6), display: 'flex', justifyContent: 'center'}}>
     <div style={{...box, textAlign: 'center', maxWidth: 870}}>
       <div style={{fontFamily: FONT, fontWeight: 900, fontSize: size, lineHeight: 1.12, color: p.colors.text, ...plainText}}>

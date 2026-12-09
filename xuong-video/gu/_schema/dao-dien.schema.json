@@ -52,6 +52,24 @@
      }
     }
    }
+  },
+  "nguoi": {
+   "type": "object",
+   "properties": {
+    "chot": {
+     "enum": [
+      "chai",
+      "nguoi",
+      "tu_do"
+     ]
+    },
+    "canh_chinh": {
+     "type": "boolean"
+    },
+    "khung_nho": {
+     "type": "boolean"
+    }
+   }
   }
  }
 }
