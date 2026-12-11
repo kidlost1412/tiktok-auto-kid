@@ -289,6 +289,7 @@ export interface FailedPostRow extends PostFailure {
     id: number;
     path?: string | null;
     username: string | null;
+    avatar_url?: string | null;
     product_code: string | null;
     product_label: string | null;
     product_image?: string | null;

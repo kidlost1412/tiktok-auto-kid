@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Fork\AutoPost;
 
+use App\Fork\AutoPost\Console\AutoAvatarCommand;
 use App\Fork\AutoPost\Console\AutoCleanupCommand;
 use App\Fork\AutoPost\Console\AutoIngestCommand;
 use App\Fork\AutoPost\Console\AutoPlanCommand;
@@ -41,6 +42,7 @@ final class AutoPostServiceProvider extends ServiceProvider
                 AutoPlanCommand::class,
                 AutoStatsCommand::class,
                 AutoCleanupCommand::class,
+                AutoAvatarCommand::class,
                 RiengAiCommand::class,
             ]);
         }
@@ -51,6 +53,8 @@ final class AutoPostServiceProvider extends ServiceProvider
             // Kho riêng tự đăng: AI xem video mới (đoán sản phẩm + viết caption); tự bỏ qua khi chưa bật.
             $schedule->command(RiengAiCommand::class)->everyTwoMinutes()->withoutOverlapping(30)->onOneServer()->runInBackground();
             $schedule->command(AutoStatsCommand::class)->hourly()->withoutOverlapping(10)->onOneServer();
+            // Kênh chưa có ảnh đại diện: app tự đọc trang công khai (dự phòng cho tiện ích), có giãn cách khi lỗi.
+            $schedule->command(AutoAvatarCommand::class)->hourly()->withoutOverlapping(10)->onOneServer()->runInBackground();
             // Mỗi ngày: xoá mp4/json quá hạn lưu giữ trong da-dang.
             $schedule->command(AutoCleanupCommand::class)->dailyAt('03:30')->withoutOverlapping(10)->onOneServer();
         });
