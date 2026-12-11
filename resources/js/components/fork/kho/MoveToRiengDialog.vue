@@ -135,8 +135,9 @@ const count = computed(
         (posted.value ? groups.value.posted.length : 0),
 );
 
+// Đích đứng trước tên file: tên file dài bị cắt bớt thì vẫn thấy video vào thư mục nào.
 const label = (v: Row) =>
-    `${v.file_name}${v.dest ? ` → ${v.dest.sub === '' ? 'thư mục gốc' : `${v.dest.sub}/`}${v.dest.new ? ' (tạo mới)' : ''}` : ''}`;
+    `${v.dest ? `→ ${v.dest.sub === '' ? 'thư mục gốc' : `${v.dest.sub}/`}${v.dest.new ? ' (tạo mới)' : ''} · ` : ''}${v.file_name}`;
 
 const ready = computed(
     () =>
@@ -200,7 +201,7 @@ const confirm = async () => {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[90vh] gap-4 overflow-y-auto sm:max-w-xl"
+            class="max-h-[90vh] gap-4 overflow-y-auto sm:max-w-2xl"
             data-testid="fork-move-dialog"
         >
             <DialogHeader>

@@ -47,9 +47,9 @@ const choose = async (id: string | null) => {
                         <AvatarImage v-if="selected.avatar_url" :src="selected.avatar_url" alt="" />
                         <AvatarFallback class="text-[10px] font-semibold">{{ initial(selected.name) }}</AvatarFallback>
                     </Avatar>
-                    <span class="max-w-28 truncate font-medium">{{ selected.name }}</span>
+                    <span class="max-w-44 truncate font-medium">{{ selected.name }}</span>
                 </template>
-                <span v-else class="text-warning">Chưa chọn kênh</span>
+                <span v-else class="whitespace-nowrap text-warning">Chưa chọn kênh</span>
             </button>
         </PopoverTrigger>
         <PopoverContent align="end" class="w-64 p-1">

@@ -1564,7 +1564,7 @@ defineExpose({ scan, busy });
                 :key="f.id"
                 :class="
                     cn(
-                        'flex max-w-72 items-center rounded-lg border bg-background/60 transition hover:border-foreground/40',
+                        'flex max-w-[34rem] items-center rounded-lg border bg-background/60 transition hover:border-foreground/40',
                         filters.folder === f.id &&
                             'border-primary bg-primary-subtle',
                     )
@@ -1825,7 +1825,7 @@ defineExpose({ scan, busy });
                             <IconDots class="size-4 shrink-0" />
                         </button>
                     </PopoverTrigger>
-                    <PopoverContent class="w-64 p-2" align="end">
+                    <PopoverContent class="w-80 p-2" align="end">
                         <Button
                             size="sm"
                             variant="ghost"

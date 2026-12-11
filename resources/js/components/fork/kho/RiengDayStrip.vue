@@ -32,6 +32,7 @@ const waitingOf = (code: string) => products.value.find((p) => p.code === code)?
 const planOf = (date: string) => plan.value[date] ?? 'mix';
 
 const save = async (days: string[], value: string) => {
+    openDay.value = null;
     const before = { ...plan.value };
 
     for (const d of days) {
