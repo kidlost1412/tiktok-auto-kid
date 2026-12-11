@@ -111,14 +111,14 @@ final class Trash
         unset($meta['removed_by_owner']);
 
         if ($video->isRieng()) {
-            // File về chỗ cũ trước (không dời được thì ném lỗi, video vẫn ở thùng rác). Video anh từng đánh dấu đã đăng thì về lại "đã đăng".
+            // File về chỗ cũ trước (không dời được thì ném lỗi, video vẫn ở thùng rác). Video anh từng đánh dấu đã đăng (riêng hoặc Xưởng) thì về lại "đã đăng".
             app(RiengFiles::class)->fromTrash($video);
             $meta = (array) $video->meta;
             unset($meta['removed_by_owner']);
         }
 
         $video->forceFill([
-            'status' => $video->isRieng() && ! empty($meta['marked_posted']) ? AutoVideo::POSTED : AutoVideo::NEW,
+            'status' => ! empty($meta['marked_posted']) ? AutoVideo::POSTED : AutoVideo::NEW,
             'skip_reason' => null,
             'trashed_at' => null,
             'meta' => $meta === [] ? null : $meta,

@@ -36,6 +36,8 @@ import KhoSwitch from '@/components/fork/kho/KhoSwitch.vue';
 import {
     type AutoPayload,
     type BatchItem,
+    type BulkResult,
+    bulkToast,
     callJson,
     type FolderMusic,
     type Folder,
@@ -85,6 +87,7 @@ import {
     confirm as confirmDialog,
     confirmWithOption,
 } from '@/composables/useConfirm';
+import { useDragSelect } from '@/composables/useDragSelect';
 import dayjs from '@/dayjs';
 import { cn } from '@/lib/utils';
 
@@ -408,376 +411,33 @@ const toggleSelectMode = () => {
     selectMode.value = !selectMode.value;
 };
 
-// Phím tắt khi đang chọn: Ctrl/Cmd+A chọn tất cả, Esc bỏ chọn. Không chạy khi đang gõ chữ hoặc có hộp thoại mở.
-const otherDialogOpen = () =>
-    [
-        ...document.querySelectorAll('[role="dialog"], [role="alertdialog"]'),
-    ].some((d) => !rootEl.value || !d.contains(rootEl.value));
-
-const onShortcut = (e: KeyboardEvent) => {
-    if (drag || e.defaultPrevented || (!selectMode.value && !hasPicked())) {
-        return;
-    }
-
-    const t = e.target as HTMLElement | null;
-
-    if (
-        t?.closest?.(
-            'input, textarea, select, [contenteditable="true"], [contenteditable=""]',
-        ) ||
-        otherDialogOpen()
-    ) {
-        return;
-    }
-
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
-        e.preventDefault();
-        void toggleAll();
-    } else if (e.key === 'Escape') {
-        if (hasPicked()) {
-            clearPicked();
-        } else {
-            selectMode.value = false;
-        }
-    }
-};
-
-// ---- Kéo để chọn (khung chọn): nhấn chuột rồi kéo quét qua các thẻ, không cần Shift hay chế độ "Chọn".
-// Chuột: kéo quá ~6px mới tính là kéo (bấm thường vẫn mở/chọn như cũ). Cảm ứng: nhấn giữ ~0,35 giây rồi kéo.
-// Bắt đầu từ thẻ chưa chọn = thêm vào; bắt đầu từ thẻ đã chọn = quét bỏ chọn. Esc huỷ, về như trước khi kéo.
+// Kéo để chọn, phím tắt Ctrl+A / Esc: dùng chung với Kho Xưởng.
 const grid = ref<HTMLElement | null>(null);
-const DRAG_THRESHOLD = 6;
-const HOLD_MS = 350;
-const EDGE = 90;
+const { band, holdingId, onDragStart, onContextMenu, dragging, suppressed } =
+    useDragSelect({
+        grid,
+        picked,
+        root: rootEl,
+        entry: (id) => {
+            const x = props.videos.data.find((v) => v.id === id);
 
-interface Drag {
-    ax: number; // điểm bắt đầu theo toạ độ trang (đã cộng cuộn)
-    ay: number;
-    cx: number; // con trỏ hiện tại theo màn hình
-    cy: number;
-    on: boolean;
-    base: typeof picked.value;
-    active: boolean; // false = mới nhấn, chưa vượt ngưỡng
-    touch: boolean;
-}
-
-let drag: Drag | null = null;
-let hold: {
-    x: number;
-    y: number;
-    id: number;
-    timer: ReturnType<typeof setTimeout>;
-} | null = null;
-let raf = 0;
-let suppressClick = false;
-
-/** Khung chọn đang vẽ (toạ độ màn hình, position: fixed). */
-const band = ref<{
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-} | null>(null);
-/** Thẻ đang được nhấn giữ (cảm ứng) để nháy báo hiệu sắp vào chế độ kéo. */
-const holdingId = ref<number | null>(null);
-
-const cardIdAt = (el: Element | null): number | null => {
-    const c = el?.closest?.('[data-card-id]') as HTMLElement | null;
-
-    return c ? Number(c.dataset.cardId) : null;
-};
-
-const updateBand = () => {
-    if (!drag?.active) {
-        band.value = null;
-
-        return;
-    }
-
-    const x1 = drag.ax - window.scrollX;
-    const y1 = drag.ay - window.scrollY;
-
-    band.value = {
-        left: Math.min(x1, drag.cx),
-        top: Math.min(y1, drag.cy),
-        width: Math.abs(drag.cx - x1),
-        height: Math.abs(drag.cy - y1),
-    };
-};
-
-// Chọn mọi thẻ chạm khung (cộng/trừ vào tập chọn ban đầu).
-const applyBand = () => {
-    if (!drag?.active || !grid.value || !band.value) {
-        return;
-    }
-
-    const b = band.value;
-    const next = { ...drag.base };
-
-    for (const el of grid.value.querySelectorAll<HTMLElement>(
-        '[data-card-id]',
-    )) {
-        const r = el.getBoundingClientRect();
-
-        if (
-            r.right < b.left ||
-            r.left > b.left + b.width ||
-            r.bottom < b.top ||
-            r.top > b.top + b.height
-        ) {
-            continue;
-        }
-
-        const x = props.videos.data.find(
-            (v) => v.id === Number(el.dataset.cardId),
-        );
-
-        if (!x?.selectable) {
-            continue;
-        }
-
-        if (drag.on) {
-            next[x.id] = { file_name: x.file_name, duplicate: dupOf(x) };
-        } else {
-            delete next[x.id];
-        }
-    }
-
-    picked.value = next;
-};
-
-const refresh = () => {
-    updateBand();
-    applyBand();
-};
-
-// Tự cuộn khi con trỏ gần mép trên/dưới; càng sát mép càng nhanh.
-const tick = () => {
-    raf = 0;
-
-    if (!drag?.active) {
-        return;
-    }
-
-    const top = EDGE - drag.cy;
-    const bottom = drag.cy - (window.innerHeight - EDGE);
-    const speed =
-        top > 0
-            ? -Math.min(28, 4 + top * 0.25)
-            : bottom > 0
-              ? Math.min(28, 4 + bottom * 0.25)
-              : 0;
-
-    if (speed) {
-        window.scrollBy(0, speed);
-        refresh();
-    }
-
-    raf = requestAnimationFrame(tick);
-};
-
-const removeListeners = () => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', endDrag);
-    window.removeEventListener('pointercancel', endDrag);
-    window.removeEventListener('keydown', onKey);
-    document.documentElement.classList.remove('rieng-dragging');
-};
-
-const swallowClick = (e: MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-};
-
-const endDrag = () => {
-    removeListeners();
-
-    if (hold) {
-        clearTimeout(hold.timer);
-        hold = null;
-    }
-
-    holdingId.value = null;
-
-    if (raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-    }
-
-    const wasActive = drag?.active ?? false;
-
-    drag = null;
-    band.value = null;
-
-    // Vừa kéo xong: nuốt cú click đi kèm (mở video, bấm nút trên thẻ) để không làm gì ngoài ý muốn.
-    if (wasActive) {
-        suppressClick = true;
-        window.addEventListener('click', swallowClick, true);
-        setTimeout(() => {
-            suppressClick = false;
-            window.removeEventListener('click', swallowClick, true);
-        }, 0);
-    }
-};
-
-const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && drag) {
-        if (drag.active) {
-            picked.value = drag.base;
-        }
-
-        endDrag();
-    }
-};
-
-const activate = () => {
-    if (!drag || drag.active) {
-        return;
-    }
-
-    drag.active = true;
-    document.documentElement.classList.add('rieng-dragging');
-    window.getSelection()?.removeAllRanges();
-    holdingId.value = null;
-    raf = requestAnimationFrame(tick);
-};
-
-const onMove = (e: PointerEvent) => {
-    if (!drag) {
-        return;
-    }
-
-    drag.cx = e.clientX;
-    drag.cy = e.clientY;
-
-    if (!drag.active) {
-        const moved = Math.hypot(
-            e.clientX - (drag.ax - window.scrollX),
-            e.clientY - (drag.ay - window.scrollY),
-        );
-
-        if (drag.touch) {
-            // Vuốt trước khi nhấn giữ đủ lâu = đang cuộn trang, bỏ.
-            if (moved > 10) {
-                endDrag();
+            return x?.selectable
+                ? { file_name: x.file_name, duplicate: dupOf(x) }
+                : null;
+        },
+        shortcutsActive: () => selectMode.value || hasPicked(),
+        selectAll: () => void toggleAll(),
+        escape: () => {
+            if (hasPicked()) {
+                clearPicked();
+            } else {
+                selectMode.value = false;
             }
-
-            return;
-        }
-
-        if (moved < DRAG_THRESHOLD) {
-            return;
-        }
-
-        activate();
-    }
-
-    refresh();
-};
-
-/**
- * Nơi được bắt đầu quét chọn: trên thẻ video (kể cả nút trên thẻ: kéo đi thì không bấm nút) hoặc khoảng trống
- * ngang hàng lưới (lề hai bên, khe giữa thẻ). Không bắt đầu trong ô nhập, link, hộp thoại hay thanh lọc.
- */
-const canStartBand = (t: HTMLElement, e: PointerEvent): boolean => {
-    const g = grid.value;
-
-    if (
-        !g ||
-        t.closest(
-            'input, select, textarea, a, [contenteditable], [role="dialog"], [data-no-band], header, nav',
-        )
-    ) {
-        return false;
-    }
-
-    if (g.contains(t)) {
-        return true;
-    }
-
-    if (t.closest('button, [role="button"], [role="menu"], [role="listbox"]')) {
-        return false;
-    }
-
-    // Lề ngoài lưới: chỉ khi ngang hàng lưới (để không nhầm với phần trên/dưới trang).
-    const r = g.getBoundingClientRect();
-
-    return e.clientY >= r.top && e.clientY <= r.bottom;
-};
-
-const onPointerDown = (e: PointerEvent) => {
-    const t = e.target as HTMLElement;
-    const id = cardIdAt(t);
-
-    if (!canStartBand(t, e)) {
-        return;
-    }
-
-    if (
-        e.pointerType === 'mouse' &&
-        (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey)
-    ) {
-        return;
-    }
-
-    // Điểm bắt đầu: trên thẻ chưa chọn = thêm; trên thẻ đã chọn = quét bỏ; ở khe giữa các thẻ = thêm.
-    const startsOnPicked = id !== null && id in picked.value;
-    const touch = e.pointerType !== 'mouse';
-
-    drag = {
-        ax: e.clientX + window.scrollX,
-        ay: e.clientY + window.scrollY,
-        cx: e.clientX,
-        cy: e.clientY,
-        on: !startsOnPicked,
-        base: { ...picked.value },
-        active: false,
-        touch,
-    };
-
-    if (touch) {
-        if (id === null) {
-            drag = null;
-
-            return;
-        }
-
-        holdingId.value = id;
-        hold = {
-            x: e.clientX,
-            y: e.clientY,
-            id,
-            timer: setTimeout(() => {
-                hold = null;
-                activate();
-                refresh();
-            }, HOLD_MS),
-        };
-    }
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
-    window.addEventListener('keydown', onKey);
-};
-
-// Đang kéo bằng ngón tay thì chặn trang cuộn theo.
-const onTouchMove = (e: TouchEvent) => {
-    if (drag?.active && e.cancelable) {
-        e.preventDefault();
-    }
-};
-
-// Chặn kéo ảnh gốc của trình duyệt và menu chuột phải/nhấn giữ khi đang kéo chọn.
-const onDragStart = (e: Event) => e.preventDefault();
-const onContextMenu = (e: Event) => {
-    if (drag || hold) {
-        e.preventDefault();
-    }
-};
+        },
+    });
 
 const onCardClick = (v: RiengVideo, shift: boolean) => {
-    if (suppressClick) {
+    if (suppressed()) {
         return;
     }
 
@@ -785,7 +445,7 @@ const onCardClick = (v: RiengVideo, shift: boolean) => {
 };
 
 const onCardOpen = (v: RiengVideo) => {
-    if (suppressClick) {
+    if (suppressed()) {
         return;
     }
 
@@ -1351,33 +1011,6 @@ const dupOk = async (v: RiengVideo) => {
     reloadVideos();
 };
 
-type BulkResult = { id: number; ok: boolean; state: string; message: string };
-
-// Tóm tắt kết quả từng video: "Đã ... N video" + lý do các video bị bỏ qua.
-const bulkToast = (
-    results: BulkResult[],
-    doneText: (n: number) => string,
-    pendingText = '',
-) => {
-    const done = results.filter((r) => r.ok && r.state === 'done').length;
-    const pending = results.filter((r) => r.ok && r.state !== 'done');
-    const skipped = results.filter((r) => !r.ok);
-    const reasons = [...new Set(skipped.map((r) => r.message))].join('; ');
-    const lines = [
-        done ? doneText(done) : '',
-        pending.length && pendingText ? pendingText : '',
-        skipped.length ? `Bỏ qua ${skipped.length} video: ${reasons}` : '',
-    ].filter(Boolean);
-
-    if (!done && !pending.length) {
-        toast.error(lines.join('. ') || 'Chưa làm được, anh thử lại');
-    } else if (skipped.length) {
-        toast.warning(lines.join('. '));
-    } else {
-        toast.success(lines.join('. '));
-    }
-};
-
 const bulkCall = async (url: string, body: Record<string, unknown>) => {
     const r = await callJson<{ ok: boolean; results?: BulkResult[] }>(
         'POST',
@@ -1529,7 +1162,7 @@ watch(
 const poll = async () => {
     if (
         polling ||
-        drag ||
+        dragging() ||
         busy.value !== '' ||
         document.visibilityState !== 'visible' ||
         Date.now() - lastPollAt < 5000
@@ -1576,9 +1209,6 @@ onMounted(() => {
     // 20 giây: mỗi lượt có thể quét cả thư mục (nặng); tab ẩn thì bỏ qua, hiện lại thì quét ngay.
     pollTimer = setInterval(() => void poll(), 20000);
     document.addEventListener('visibilitychange', onVisible);
-    document.addEventListener('keydown', onShortcut);
-    // Quét chọn bắt đầu được cả ở lề ngoài lưới (khi thẻ phủ kín màn hình vẫn kéo được).
-    document.addEventListener('pointerdown', onPointerDown);
 
     // Khung xem video: nút "Đăng / hẹn giờ" và "Thêm vào giỏ chờ" của trang này.
     viewerActions.post = postOne;
@@ -1586,24 +1216,10 @@ onMounted(() => {
     viewerActions.isQueued = (id) => queuedIds.value.has(id);
 });
 
-// Lưới được dựng lại khi chuyển giữa khung xương / video / trang trống: gắn lại bộ bắt cảm ứng mỗi lần.
-watch(
-    grid,
-    (el, old) => {
-        old?.removeEventListener('touchmove', onTouchMove);
-        el?.addEventListener('touchmove', onTouchMove, { passive: false });
-    },
-    { flush: 'post' },
-);
-
 onBeforeUnmount(() => {
     alive = false;
-    document.removeEventListener('keydown', onShortcut);
     clearInterval(pollTimer);
     document.removeEventListener('visibilitychange', onVisible);
-    grid.value?.removeEventListener('touchmove', onTouchMove);
-    document.removeEventListener('pointerdown', onPointerDown);
-    endDrag();
     viewerActions.post = null;
     viewerActions.toggleQueue = null;
     viewerActions.isQueued = null;
@@ -2364,7 +1980,8 @@ defineExpose({ scan, busy });
                           )
                         : cn(
                               'fixed right-4 z-40',
-                              barVisible ? 'bottom-24' : 'bottom-5',
+                              // Màn rộng: thanh chọn nằm bên trái nút, nút giữ nguyên chỗ; màn hẹp: nút nằm trên thanh.
+                              barVisible ? 'bottom-24 lg:bottom-5' : 'bottom-5',
                           ),
                 )
             "
@@ -2389,7 +2006,7 @@ defineExpose({ scan, busy });
                     'flex flex-wrap items-center gap-2 rounded-xl border bg-card/95 p-3 shadow-xl backdrop-blur',
                     embedded
                         ? 'sticky bottom-3 z-30 w-full'
-                        : 'fixed inset-x-3 bottom-3 z-40 mx-auto max-w-6xl',
+                        : 'fixed right-3 bottom-3 left-3 z-40 lg:right-60',
                 )
             "
             data-testid="fork-rieng-bar"
@@ -2518,12 +2135,3 @@ defineExpose({ scan, busy });
         />
     </div>
 </template>
-
-<style>
-/* Đang kéo chọn: không bôi đen chữ, con trỏ hình chữ thập. */
-html.rieng-dragging,
-html.rieng-dragging * {
-    cursor: crosshair !important;
-    user-select: none !important;
-}
-</style>

@@ -35,6 +35,10 @@ export interface KhoVideo {
     scheduled_for: string | null;
     posted_at: string | null;
     reason: string | null;
+    /** Kho Xưởng: chọn được (bấm / kéo / "Chọn tất cả"). */
+    selectable?: boolean;
+    /** Anh đã "Đánh dấu đã đăng" (đăng tay ở chỗ khác). */
+    marked_posted?: boolean;
     /** Bài lỗi chắc chắn chưa lên TikTok: hiện nút "Thử lại". */
     can_retry?: boolean;
     /** Bài không đăng được: lý do tiếng Việt + việc làm được (khung đỏ trong khung xem). */
