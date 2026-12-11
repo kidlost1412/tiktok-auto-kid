@@ -70,6 +70,7 @@ final class RiengScanner
             }
 
             $out['gone'] = $this->markGone();
+            $this->adoptHubCopies();
 
             try {
                 Trash::purgeExpired();
@@ -251,6 +252,46 @@ final class RiengScanner
         }
 
         return $original === null ? 'new' : 'duplicate';
+    }
+
+    /**
+     * Video riêng trùng một video Xưởng chưa từng lên TikTok (anh tự chép / dời tay từ Xưởng sang Kho riêng):
+     * bản Kho riêng là bản dùng, bỏ cờ trùng; bản Xưởng thôi đăng ("Đã chuyển sang Kho riêng") để không lên hai lần.
+     * Video gốc đã đăng / đang hẹn, hay trùng một video riêng khác, vẫn là trùng thật: giữ nguyên.
+     */
+    public function adoptHubCopies(): int
+    {
+        $n = 0;
+        AutoVideo::query()->where('source', AutoVideo::SOURCE_RIENG)->where('status', AutoVideo::NEW)->whereNull('trashed_at')
+            ->whereRaw("(meta->>'duplicate_of') ~ '^[0-9]+$'")
+            ->each(function (AutoVideo $v) use (&$n): void {
+                $meta = (array) $v->meta;
+                $orig = AutoVideo::query()->find((int) $meta['duplicate_of']);
+
+                if ($orig !== null && ($orig->isRieng() || $orig->post_id !== null
+                    || ! in_array($orig->status, [AutoVideo::NEW, AutoVideo::FAILED, AutoVideo::SKIPPED], true))) {
+                    return;
+                }
+
+                if ($orig !== null && $orig->status !== AutoVideo::SKIPPED) {
+                    $orig->forceFill([
+                        'status' => AutoVideo::SKIPPED,
+                        'skip_reason' => 'Đã chuyển sang Kho riêng',
+                        'meta' => [...(array) $orig->meta, 'moved_to_rieng' => (int) $v->id],
+                    ])->save();
+                }
+
+                unset($meta['duplicate_of'], $meta['dup_ok']);
+
+                if (filled($orig?->hub_id)) {
+                    $meta['from_hub_id'] = (string) $orig->hub_id; // hub còn liệt kê file cũ cũng không nạp lại thành video mới
+                }
+
+                $v->forceFill(['meta' => $meta])->save();
+                $n++;
+            });
+
+        return $n;
     }
 
     /**
