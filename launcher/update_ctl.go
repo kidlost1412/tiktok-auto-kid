@@ -291,7 +291,7 @@ func (u *Updater) setState(state, msg string, pct int) {
 func (u *Updater) env() *updateEnv {
 	php := resolveCmd("runtime/php/php.exe", u.root)
 	e := &updateEnv{Root: u.root, Log: u.log, PHP: php, Backup: u.backup, Progress: u.setState}
-	e.StopServices = func() { u.sup.StopExcept("postgres") }
+	e.StopServices = func() { u.sup.StopExcept("postgres"); killStrayPHP(u.root, u.log) }
 	e.Restart = func() error { return u.sup.Restart() }
 	var svcEnv []string
 	for _, s := range u.cfg.Services {

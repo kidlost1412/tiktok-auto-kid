@@ -229,6 +229,28 @@ func procImagePath(pid int) string {
 	return windows.UTF16ToString(buf[:n])
 }
 
+// killStrayPHP diệt mọi php.exe/php-cgi.exe của bundle còn sót sau khi dừng dịch vụ
+// (vd. AI Kho riêng chạy nền bằng "start /b" nên không nằm trong cây tiến trình của dịch vụ) —
+// chúng giữ file artisan/app nên cập nhật không ghi đè được ("Access is denied").
+func killStrayPHP(root string, log *Logger) {
+	phpDir := filepath.Join(root, "runtime", "php")
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return
+	}
+	defer windows.CloseHandle(snap)
+	var e windows.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
+		pid := int(e.ProcessID)
+		if img := procImagePath(pid); img != "" && PathUnder(img, phpDir) {
+			log.Printf("Dừng tiến trình PHP còn sót: %s (PID %d)", img, pid)
+			killTree(pid)
+		}
+	}
+	time.Sleep(500 * time.Millisecond) // đợi Windows nhả file
+}
+
 // startPGWatchdog chạy tiến trình phụ (nằm ngoài Job Object) chờ launcher chết rồi dừng Postgres.
 func startPGWatchdog(root string) {
 	self, err := os.Executable()
