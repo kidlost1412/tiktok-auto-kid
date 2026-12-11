@@ -11,6 +11,23 @@ export interface Folder {
     exists: boolean;
     count: number;
     music?: FolderMusic;
+    /** Kênh TikTok thư mục này đăng lên (một thư mục gốc = một kênh); null = chưa chọn. */
+    account_id?: string | null;
+    /** Kiểu đăng từng ngày: {"YYYY-MM-DD": "mix" | mã sản phẩm}; thiếu ngày = trộn. */
+    day_plan?: Record<string, string>;
+}
+
+export interface TiktokAccount {
+    id: string;
+    name: string;
+    avatar_url?: string | null;
+}
+
+export interface PlanInfo {
+    /** Sản phẩm bật có video đang chờ trong thư mục. */
+    products: { code: string; name: string; waiting: number }[];
+    /** Số bài mỗi ngày của kênh thư mục; null = chưa chọn kênh. */
+    per_day: number | null;
 }
 
 /** Ghép nhạc hàng loạt của thư mục: replace = tắt hẳn tiếng video; mix = trộn, nhạc nhỏ đi gain_db. */
@@ -50,6 +67,8 @@ export interface RiengLoc {
 /** Props của trang Kho riêng (và của KhoRiengBody dùng chung với bàn Thủ kho). */
 export type RiengPageProps = {
     folders: Folder[];
+    tiktok_accounts?: TiktokAccount[];
+    plan_info?: PlanInfo | null;
     filters: {
         folder: number;
         /** Thư mục con đang lọc: '' = tất cả, ':' = ngay thư mục gốc. */
@@ -190,7 +209,6 @@ export interface AutoSettings {
     model: string;
     effort: string;
     fast: boolean;
-    folder_channels: Record<string, string[]>;
 }
 
 /** Một model ChatGPT trong Codex CLI. */

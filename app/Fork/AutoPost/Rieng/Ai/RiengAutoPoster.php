@@ -6,6 +6,8 @@ namespace App\Fork\AutoPost\Rieng\Ai;
 
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Rieng\RiengBatch;
+use App\Fork\AutoPost\Rieng\RiengFolder;
+use App\Fork\AutoPost\Scheduling\Planner;
 use App\Fork\AutoPost\Rieng\RiengInfo;
 use App\Models\SocialAccount;
 use Carbon\CarbonImmutable;
@@ -14,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Kho riêng tự đăng theo khung: Planner gọi `postNext` cho mỗi giờ trống, TRƯỚC video Xưởng.
  * Video được đăng khi: bật tự đăng, còn file, đã có sản phẩm hợp lệ với giỏ của kênh, kênh nằm trong kênh được phép
- * (video > thư mục > mọi kênh), caption sẵn sàng theo cài đặt, và video trùng thì chủ app đã bấm "Vẫn đăng" (khi cài "hỏi trước").
+ * (video > kênh của thư mục gốc; thư mục chưa chọn kênh thì không tự đăng), caption sẵn sàng theo cài đặt, và video trùng thì chủ app đã bấm "Vẫn đăng" (khi cài "hỏi trước").
  * Mỗi video chỉ đăng một lần trên một kênh (giữ chỗ new → reserved như Đăng hàng loạt).
  */
 class RiengAutoPoster
@@ -37,7 +39,7 @@ class RiengAutoPoster
             return false;
         }
 
-        foreach ($this->candidates($social, $allowed, $settings, $now ?? CarbonImmutable::now()) as [$video, $qc, $caption, $tags]) {
+        foreach ($this->candidates($social, $allowed, $settings, $now ?? CarbonImmutable::now(), $slot) as [$video, $qc, $caption, $tags]) {
             $error = $this->batch->postOne($social, (int) $video->id, (string) $video->product_code, $qc, $caption, $tags, $slot);
 
             if ($error === null) {
@@ -62,12 +64,13 @@ class RiengAutoPoster
     }
 
     /**
-     * Video đăng được lên kênh này, theo thứ tự cũ trước. Mỗi phần tử: [video, quy cách, caption, hashtag AI].
+     * Video đăng được lên kênh này (có `$slot` thì theo kế hoạch ngày của thư mục: một sản phẩm, hoặc trộn đều: khác sản phẩm bài trước,
+     * sản phẩm có ít bài nhất trong ngày trước, rồi sản phẩm đăng lâu nhất; trong một sản phẩm thì video cũ trước). Mỗi phần tử: [video, quy cách, caption, hashtag AI].
      *
      * @param  array<string, list<string|null>>  $allowed
      * @return list<array{0: AutoVideo, 1: ?string, 2: string, 3: list<string>}>
      */
-    public function candidates(SocialAccount $social, array $allowed, ?array $settings = null, ?CarbonImmutable $now = null): array
+    public function candidates(SocialAccount $social, array $allowed, ?array $settings = null, ?CarbonImmutable $now = null, ?CarbonImmutable $slot = null): array
     {
         $settings ??= RiengAutoSettings::get();
         $now ??= CarbonImmutable::now();
@@ -83,14 +86,63 @@ class RiengAutoPoster
             ->limit(300)
             ->get();
 
+        $folders = RiengFolder::query()->get()->keyBy('id');
+        $date = $slot?->setTimezone(Planner::zone())->format('Y-m-d');
+
         foreach ($videos as $v) {
             if ($this->blocker($v, (string) $social->id, $allowed, $settings, $now) !== null) {
+                continue;
+            }
+
+            // Ngày chỉ đăng một sản phẩm: video sản phẩm khác không được lấp chỗ (khung thừa để trống cho nguồn khác).
+            $plan = $date !== null ? ($folders[(int) data_get($v->meta, 'folder_id')] ?? null)?->planFor($date) : null;
+
+            if ($plan !== null && $plan !== 'mix' && $plan !== (string) $v->product_code) {
                 continue;
             }
 
             $caption = (string) $this->captionFor($v, $settings);
             $out[] = [$v, $this->quyCachFor($v, $allowed), $caption, $this->hashtagsFor($v, $caption)];
         }
+
+        return $slot !== null ? $this->shuffled($out, $social, $slot) : $out;
+    }
+
+    /**
+     * Trộn thông minh: xếp ứng viên theo (khác sản phẩm bài ngay trước, ít bài nhất trong ngày trên kênh, sản phẩm đăng lâu nhất), video cũ trước.
+     *
+     * @param  list<array{0: AutoVideo, 1: ?string, 2: string, 3: list<string>}>  $out
+     * @return list<array{0: AutoVideo, 1: ?string, 2: string, 3: list<string>}>
+     */
+    private function shuffled(array $out, SocialAccount $social, CarbonImmutable $slot): array
+    {
+        if (count($out) < 2) {
+            return $out;
+        }
+
+        $zone = Planner::zone();
+        $local = $slot->setTimezone($zone);
+        $when = 'coalesce(posted_at, scheduled_for)';
+        $sent = AutoVideo::query()
+            ->where('social_account_id', $social->id)
+            ->whereIn('status', [AutoVideo::RESERVED, AutoVideo::SCHEDULED, AutoVideo::POSTED])
+            ->whereNotNull('product_code')
+            ->whereRaw("$when is not null");
+        $before = (clone $sent)->whereRaw("$when < ?", [$slot->utc()->format('Y-m-d H:i:s')])->orderByRaw("$when desc")->first(['product_code']);
+        $today = (clone $sent)->whereRaw("$when >= ?", [$local->startOfDay()->utc()->format('Y-m-d H:i:s')])
+            ->whereRaw("$when < ?", [$local->addDay()->startOfDay()->utc()->format('Y-m-d H:i:s')])
+            ->selectRaw('product_code, count(*) as n')->groupBy('product_code')->pluck('n', 'product_code');
+        $last = (clone $sent)->whereRaw("$when < ?", [$slot->utc()->format('Y-m-d H:i:s')])
+            ->selectRaw("product_code, max($when) as t")->groupBy('product_code')->pluck('t', 'product_code');
+        $prev = $before?->product_code;
+
+        usort($out, function (array $a, array $b) use ($prev, $today, $last): int {
+            $ka = (string) $a[0]->product_code;
+            $kb = (string) $b[0]->product_code;
+
+            return [$ka === $prev, (int) ($today[$ka] ?? 0), (string) ($last[$ka] ?? ''), $a[0]->id]
+                <=> [$kb === $prev, (int) ($today[$kb] ?? 0), (string) ($last[$kb] ?? ''), $b[0]->id];
+        });
 
         return $out;
     }
@@ -144,9 +196,13 @@ class RiengAutoPoster
                 : 'Chờ anh viết caption';
         }
 
-        $channels = $this->channelsFor($v, $settings);
+        $channels = $this->channelsFor($v);
 
-        if ($channelId !== null && $channels !== [] && ! in_array($channelId, $channels, true)) {
+        if ($channels === []) {
+            return 'Thư mục chưa chọn kênh đăng';
+        }
+
+        if ($channelId !== null && ! in_array($channelId, $channels, true)) {
             return 'Không thuộc kênh này';
         }
 
@@ -157,8 +213,8 @@ class RiengAutoPoster
         return null;
     }
 
-    /** Kênh được đăng: chọn riêng cho video > chọn cho thư mục > [] (mọi kênh có giỏ). @return list<string> */
-    public function channelsFor(AutoVideo $v, ?array $settings = null): array
+    /** Kênh được đăng: chọn riêng cho video > kênh của thư mục gốc > [] (chưa chọn kênh thì không tự đăng). @return list<string> */
+    public function channelsFor(AutoVideo $v): array
     {
         $own = RiengAutoSettings::ids(data_get($v->meta, 'channels'));
 
@@ -167,8 +223,9 @@ class RiengAutoPoster
         }
 
         $folder = data_get($v->meta, 'folder_id');
+        $account = is_numeric($folder) ? RiengFolder::query()->whereKey((int) $folder)->value('social_account_id') : null;
 
-        return is_numeric($folder) ? (($settings ?? RiengAutoSettings::get())['folder_channels'][(string) (int) $folder] ?? []) : [];
+        return filled($account) ? [(string) $account] : [];
     }
 
     /**

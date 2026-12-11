@@ -28,6 +28,7 @@ import { toast } from 'vue-sonner';
 
 import MixDialog from '@/components/fork/auto/MixDialog.vue';
 import BatchDialog from '@/components/fork/kho/BatchDialog.vue';
+import FolderChannel from '@/components/fork/kho/FolderChannel.vue';
 import KhoPager from '@/components/fork/kho/KhoPager.vue';
 import KhoSwitch from '@/components/fork/kho/KhoSwitch.vue';
 import {
@@ -47,6 +48,7 @@ import RiengAiStatus from '@/components/fork/kho/RiengAiStatus.vue';
 import RiengAutoDialog from '@/components/fork/kho/RiengAutoDialog.vue';
 import RiengAutoEdit from '@/components/fork/kho/RiengAutoEdit.vue';
 import RiengCard from '@/components/fork/kho/RiengCard.vue';
+import RiengDayStrip from '@/components/fork/kho/RiengDayStrip.vue';
 import RiengMusicDialog from '@/components/fork/kho/RiengMusicDialog.vue';
 import RiengQueueDialog from '@/components/fork/kho/RiengQueueDialog.vue';
 import RiengSteps from '@/components/fork/kho/RiengSteps.vue';
@@ -103,6 +105,7 @@ const RELOAD_ONLY = [
     'selectable_count',
     'days',
     'folders',
+    'plan_info',
     'subfolders',
     'queue',
     'scan_sig',
@@ -1510,6 +1513,11 @@ defineExpose({ scan, busy });
                         >{{ f.count }} video</span
                     >
                 </button>
+                <FolderChannel
+                    :folder="f"
+                    :accounts="tiktok_accounts ?? []"
+                    @changed="reloadVideos"
+                />
                 <Popover
                     :open="openMenu === f.id"
                     @update:open="(o: boolean) => (openMenu = o ? f.id : null)"
@@ -1652,6 +1660,14 @@ defineExpose({ scan, busy });
                 >Chưa có thư mục nào: thêm thư mục chứa video của anh.</span
             >
         </section>
+
+        <!-- Kiểu đăng 7 ngày tới của thư mục gốc đang xem. -->
+        <RiengDayStrip
+            v-if="filters.folder && folders.find((x) => x.id === filters.folder)"
+            :folder="folders.find((x) => x.id === filters.folder)!"
+            :info="plan_info ?? null"
+            @changed="reloadVideos"
+        />
 
         <!-- Thư mục con của thư mục đang xem: lọc riêng từng thư mục con (chỉ hiện khi thư mục có thư mục con). -->
         <section

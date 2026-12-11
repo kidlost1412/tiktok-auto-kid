@@ -60,6 +60,9 @@ beforeEach(function (): void {
     AutoProduct::create(['code' => 'nano-dong', 'name' => 'Nano Đồng', 'short_name' => 'NanoĐồng', 'facts' => [], 'enabled' => true]);
     AutoProduct::create(['code' => 'tc01', 'name' => 'TC01', 'short_name' => 'TC01', 'facts' => [], 'enabled' => true]);
 
+    // Thư mục gốc mặc định của video thử; kênh tạo đầu tiên là kênh đăng của nó (mỗi thư mục gốc một kênh).
+    $this->folder = fn (): RiengFolder => $this->defaultFolder ??= RiengFolder::create(['path' => $this->own, 'name' => 'Mặc định']);
+
     $this->account = function (array $auto = []): SocialAccount {
         $account = SocialAccount::factory()->tiktok()->create([
             'workspace_id' => $this->workspace->id, 'status' => AccountStatus::Connected, 'timezone' => 'Asia/Ho_Chi_Minh',
@@ -69,6 +72,11 @@ beforeEach(function (): void {
         $pid = '17293847560'.random_int(10000000, 99999999);
         ShopProduct::create(['social_account_id' => $account->id, 'product_id' => $pid, 'source' => 'my_shop', 'title' => 'Nano Đồng 1L', 'stock_num' => 5, 'synced_at' => now()]);
         ProductLink::create(['social_account_id' => $account->id, 'auto_product_id' => 'nano-dong', 'shop_product_id' => $pid, 'display_name' => 'Nano Đồng 1L']);
+        $folder = ($this->folder)();
+
+        if ($folder->social_account_id === null) {
+            $folder->update(['social_account_id' => $account->id]);
+        }
 
         return $account;
     };
@@ -79,7 +87,7 @@ beforeEach(function (): void {
 
         return AutoVideo::create([
             'hash' => hash('sha256', $name), 'path' => $path, 'source' => 'rieng', 'batch_date' => '2026-11-09',
-            'file_name' => $name, 'status' => 'new', 'meta' => ['folder_id' => 1, 'rel_path' => $name, ...$meta], ...$attrs,
+            'file_name' => $name, 'status' => 'new', 'meta' => ['folder_id' => ($this->folder)()->id, 'rel_path' => $name, ...$meta], ...$attrs,
         ]);
     };
 
@@ -206,19 +214,113 @@ test('caption options: own caption wins, empty caption posts when allowed and wa
     expect($none->status)->toBe('scheduled')->and($none->caption)->toBe('')->and($post->meta['fork_caption_optional'] ?? false)->toBeTrue();
 });
 
-test('channel choice: a video set to another channel or a folder set to another channel is never posted here', function () {
+test('channel choice: a video set to another channel is never posted here; a folder posts only on its own account', function () {
     $a = ($this->account)();
     $b = ($this->account)();
     RiengAutoSettings::update(['enabled' => true]);
     $forB = ($this->ready)('cho-b.mp4', [], ['channels' => [$b->id]]);
-    $folderB = ($this->ready)('thu-muc-b.mp4', [], ['folder_id' => 7]);
-    RiengAutoSettings::update(['folder_channels' => ['7' => [$b->id]]]);
+    $folderB = RiengFolder::create(['path' => $this->own.'/b', 'social_account_id' => $b->id]);
+    $inB = ($this->ready)('thu-muc-b.mp4', [], ['folder_id' => $folderB->id]);
 
     app(Planner::class)->planAll($this->now, [$a->id]);
-    expect($forB->refresh()->status)->toBe('new')->and($folderB->refresh()->status)->toBe('new');
+    expect($forB->refresh()->status)->toBe('new')->and($inB->refresh()->status)->toBe('new');
 
     app(Planner::class)->planAll($this->now, [$b->id]);
-    expect($forB->refresh()->social_account_id)->toBe($b->id)->and($folderB->refresh()->social_account_id)->toBe($b->id);
+    expect($forB->refresh()->social_account_id)->toBe($b->id)->and($inB->refresh()->social_account_id)->toBe($b->id);
+});
+
+test('a folder without an account is not auto-posted anywhere and says why', function () {
+    $a = ($this->account)();
+    RiengAutoSettings::update(['enabled' => true]);
+    $loose = RiengFolder::create(['path' => $this->own.'/loose']);
+    $v = ($this->ready)('loose.mp4', [], ['folder_id' => $loose->id]);
+
+    app(Planner::class)->planAll($this->now, [$a->id]);
+
+    expect($v->refresh()->status)->toBe('new')
+        ->and(app(RiengAutoPoster::class)->blocker($v, null, null, RiengAutoSettings::get()))->toBe('Thư mục chưa chọn kênh đăng');
+});
+
+test('folder account endpoint: only own TikTok accounts, null clears', function () {
+    $a = ($this->account)();
+    $folder = RiengFolder::create(['path' => $this->own.'/x']);
+    $other = SocialAccount::factory()->tiktok()->create(['workspace_id' => Workspace::factory()->create()->id]);
+    $url = "/auto/kho/rieng/thu-muc/{$folder->id}/kenh";
+
+    $this->actingAs($this->owner)->patchJson($url, ['social_account_id' => $other->id])->assertUnprocessable();
+    expect($folder->refresh()->social_account_id)->toBeNull();
+
+    $this->actingAs($this->owner)->patchJson($url, ['social_account_id' => $a->id])->assertOk();
+    expect($folder->refresh()->social_account_id)->toBe($a->id);
+
+    $this->actingAs($this->owner)->patchJson($url, ['social_account_id' => null])->assertOk();
+    expect($folder->refresh()->social_account_id)->toBeNull();
+});
+
+test('migration carries a single folder channel over to the folder account', function () {
+    $a = ($this->account)();
+    $b = ($this->account)();
+    $one = RiengFolder::create(['path' => $this->own.'/1']);
+    $two = RiengFolder::create(['path' => $this->own.'/2']);
+    $none = RiengFolder::create(['path' => $this->own.'/3']);
+    \App\Fork\AutoPost\Models\AutoSetting::write('rieng.auto', json_encode(['folder_channels' => [(string) $one->id => [$a->id], (string) $two->id => [$a->id, $b->id]]]));
+    RiengFolder::query()->update(['social_account_id' => null]);
+
+    $m = require base_path('database/migrations/fork/2026_12_11_000300_add_account_and_day_plan_to_fork_rieng_folders.php');
+    \Illuminate\Support\Facades\Schema::table('fork_rieng_folders', fn ($t) => $t->dropColumn(['social_account_id', 'day_plan']));
+    $m->up();
+
+    expect($one->refresh()->social_account_id)->toBe($a->id)->and($two->refresh()->social_account_id)->toBeNull()->and($none->refresh()->social_account_id)->toBeNull();
+});
+
+test('day plan: a single-product day only takes that product, other days mix', function () {
+    $a = ($this->account)();
+    ($this->account)(); // kênh thứ hai không dùng
+    RiengAutoSettings::update(['enabled' => true]);
+    ProductLink::create(['social_account_id' => $a->id, 'auto_product_id' => 'tc01', 'shop_product_id' => ShopProduct::query()->where('social_account_id', $a->id)->value('product_id'), 'display_name' => 'TC01']);
+    $nano = ($this->ready)('n.mp4');
+    $tc = ($this->ready)('t.mp4', ['product_code' => 'tc01'], [], ['product_code' => 'tc01']);
+    $folder = ($this->folder)();
+    $day = $this->now->setTimezone(Planner::zone())->format('Y-m-d');
+    $folder->update(['day_plan' => [$day => 'tc01']]);
+
+    $poster = app(RiengAutoPoster::class);
+    $allowed = ['nano-dong' => [null], 'tc01' => [null]];
+    $codes = fn ($slot) => collect($poster->candidates(SocialAccount::query()->findOrFail($a->id), $allowed, null, $this->now, $slot))->map(fn ($c) => $c[0]->product_code)->all();
+
+    expect($codes($this->now->addHour()))->toBe(['tc01'])
+        ->and($codes($this->now->addDays(1)->addHour()))->toHaveCount(2);
+});
+
+test('mix day spreads products: no two neighbours the same and each product evenly', function () {
+    $a = ($this->account)();
+    RiengAutoSettings::update(['enabled' => true]);
+    AutoProduct::create(['code' => 'kr', 'name' => 'KR', 'short_name' => 'KR', 'facts' => [], 'enabled' => true]);
+    $pid = ShopProduct::query()->where('social_account_id', $a->id)->value('product_id');
+    foreach (['tc01', 'kr'] as $code) {
+        ProductLink::create(['social_account_id' => $a->id, 'auto_product_id' => $code, 'shop_product_id' => $pid, 'display_name' => $code]);
+    }
+    // Nhiều video nano trước (id nhỏ) để thứ tự cũ-trước thuần sẽ đăng toàn nano.
+    foreach ([1, 2, 3, 4] as $i) {
+        ($this->ready)("n$i.mp4");
+    }
+    foreach ([1, 2, 3] as $i) {
+        ($this->ready)("t$i.mp4", ['product_code' => 'tc01'], [], ['product_code' => 'tc01']);
+        ($this->ready)("k$i.mp4", ['product_code' => 'kr'], [], ['product_code' => 'kr']);
+    }
+    $slot = $this->now->setTime(10, 0);
+    $social = SocialAccount::query()->findOrFail($a->id);
+    $allowed = ['nano-dong' => [null], 'tc01' => [null], 'kr' => [null]];
+
+    foreach (range(0, 5) as $i) {
+        expect(app(RiengAutoPoster::class)->postNext($social, $allowed, $slot->addHours($i), $this->now))->toBeTrue();
+    }
+
+    $posted = AutoVideo::query()->where('social_account_id', $a->id)->orderBy('scheduled_for')->pluck('product_code')->all();
+    foreach (range(1, 5) as $i) {
+        expect($posted[$i])->not->toBe($posted[$i - 1]);
+    }
+    expect(array_count_values($posted))->toBe(['nano-dong' => 2, 'tc01' => 2, 'kr' => 2]);
 });
 
 test('a product with no valid cart on the channel is never attached there', function () {
@@ -449,10 +551,10 @@ test('settings save, folder channels keep only own channels and the cards carry 
 
     $r = $this->actingAs($owner)->patchJson('/auto/kho/rieng/tu-dong', [
         'enabled' => true, 'caption_mode' => 'ai', 'approve_first' => true, 'model' => 'gpt-6.1-terra', 'effort' => 'high',
-        'folder_channels' => [(string) $folder->id => [$a->id, 'kenh-la'], '999' => [$a->id]],
+        'folder_channels' => [(string) $folder->id => [$a->id]],
     ])->assertOk()->json();
 
-    expect($r['settings']['model'])->toBe('gpt-6.1-terra')->and($r['settings']['folder_channels'])->toBe([(string) $folder->id => [$a->id]])
+    expect($r['settings']['model'])->toBe('gpt-6.1-terra')->and($r['settings'])->not->toHaveKey('folder_channels')
         ->and($r['channels'][0]['id'])->toBe($a->id)->and($r['products'])->toHaveCount(2);
 
     $this->actingAs($owner)->patchJson('/auto/kho/rieng/tu-dong', ['model' => 'gpt-4'])->assertUnprocessable();

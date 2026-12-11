@@ -49,17 +49,7 @@ final class RiengAutoController extends Controller
             'model' => ['sometimes', 'string', 'in:'.implode(',', RiengAutoSettings::LADDER)],
             'effort' => ['sometimes', 'string', 'in:'.implode(',', array_keys(RiengAutoSettings::EFFORTS))],
             'fast' => ['sometimes', 'boolean'],
-            'folder_channels' => ['sometimes', 'array'],
         ]);
-
-        if (isset($in['folder_channels'])) {
-            $mine = $this->tiktokAccounts($accountId)->pluck('id')->map(fn ($id): string => (string) $id)->all();
-            $folders = RiengFolder::query()->pluck('id')->map(fn ($id): string => (string) $id)->all();
-            $in['folder_channels'] = collect($in['folder_channels'])
-                ->filter(fn ($list, $id): bool => in_array((string) $id, $folders, true))
-                ->map(fn ($list): array => array_values(array_intersect(RiengAutoSettings::ids($list), $mine)))
-                ->all();
-        }
 
         $before = RiengAutoSettings::get();
         RiengAutoSettings::update($in);
@@ -345,7 +335,7 @@ final class RiengAutoController extends Controller
             'kid_caption' => $v->caption_source === 'kid' ? $v->caption : null,
             'final_caption' => $isNew ? $poster->captionFor($v, $settings) : null,
             'channels' => RiengAutoSettings::ids(data_get($v->meta, 'channels')),
-            'effective_channels' => $poster->channelsFor($v, $settings),
+            'effective_channels' => $poster->channelsFor($v),
             'dup_ok' => (bool) data_get($v->meta, 'dup_ok', false),
             'auto_error' => data_get($v->meta, 'auto_error'),
             'ready' => $isNew && $blocker === null,

@@ -30,6 +30,7 @@ use App\Fork\AutoPost\Scheduling\ScheduleState;
 use App\Fork\Update\LauncherClient;
 use App\Http\Controllers\Controller;
 use App\Models\SocialAccount;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -124,8 +125,16 @@ final class RiengController extends Controller
                     'exists' => is_dir((string) $f->path),
                     'count' => (int) ($folderCounts[(string) $f->id] ?? 0),
                     'music' => RiengMusic::settings($f),
+                    'account_id' => $f->social_account_id,
+                    'day_plan' => $this->currentPlan($f),
                 ])->values()->all();
             },
+            // Kênh TikTok của chủ app: chọn kênh đăng cho thư mục gốc.
+            'tiktok_accounts' => fn (): array => $this->tiktokAccounts($accountId)
+                ->map(fn (SocialAccount $a): array => ['id' => (string) $a->id, 'name' => '@'.($a->username ?: $a->display_name), 'avatar_url' => $a->avatar_url])
+                ->values()->all(),
+            // Kiểu đăng của thư mục đang chọn: sản phẩm bật có video chờ + số bài/ngày của kênh.
+            'plan_info' => fn (): ?array => ($f = $folders->firstWhere('id', $folderId)) === null ? null : $this->planInfo($f),
             'filters' => ['folder' => $folderId, 'sub' => $sub, 'status' => $status, 'day' => $day, 'q' => $search, 'sort' => $sort],
             // Thư mục con của thư mục đang xem (kèm số video): '' = video nằm ngay thư mục gốc.
             'subfolders' => function () use ($folderId, $base): array {
@@ -544,6 +553,74 @@ final class RiengController extends Controller
         $folder->forceFill(['name' => $name !== '' ? $name : null])->save();
 
         return response()->json(['ok' => true, 'name' => $folder->displayName()]);
+    }
+
+    /** Kế hoạch ngày của thư mục, chỉ từ hôm nay trở đi. @return array<string, string> */
+    private function currentPlan(RiengFolder $f): array
+    {
+        $today = CarbonImmutable::now(Planner::zone())->format('Y-m-d');
+
+        return array_filter((array) $f->day_plan, fn ($v, $d): bool => is_string($v) && is_string($d) && $d >= $today, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /** @return array{products: list<array{code: string, name: string, waiting: int}>, per_day: ?int} */
+    private function planInfo(RiengFolder $f): array
+    {
+        $waiting = $f->videosQuery()->where('status', AutoVideo::NEW)->whereNull('files_deleted_at')->whereNull('trashed_at')
+            ->whereNotNull('product_code')->selectRaw('product_code, count(*) as n')->groupBy('product_code')->pluck('n', 'product_code');
+        $products = AutoProduct::query()->where('enabled', true)->orderBy('code')->get()
+            ->filter(fn (AutoProduct $p): bool => ($waiting[$p->code] ?? 0) > 0)
+            ->map(fn (AutoProduct $p): array => ['code' => (string) $p->code, 'name' => (string) ($p->short_name ?: $p->name), 'waiting' => (int) $waiting[$p->code]])
+            ->values()->all();
+        $cap = filled($f->social_account_id) ? AutoAccount::query()->where('social_account_id', $f->social_account_id)->value('daily_cap') : null;
+
+        return ['products' => $products, 'per_day' => $cap === null ? null : (int) $cap];
+    }
+
+    /** Chọn kênh TikTok đăng cho thư mục gốc (null = chưa chọn: video thư mục này không tự đăng). */
+    public function saveChannel(Request $request, RiengFolder $folder): JsonResponse
+    {
+        $accountId = $this->authorizeOwner($request);
+        $data = $request->validate(['social_account_id' => ['present', 'nullable', 'string', 'max:64']]);
+        $id = $data['social_account_id'] ?? null;
+
+        if ($id !== null && ! $this->tiktokAccounts($accountId)->contains(fn (SocialAccount $a): bool => (string) $a->id === $id)) {
+            return response()->json(['ok' => false, 'error' => 'Kênh này không phải của anh.'], 422);
+        }
+
+        $folder->forceFill(['social_account_id' => $id])->save();
+
+        return response()->json(['ok' => true, 'account_id' => $id]);
+    }
+
+    /** Lưu kiểu đăng từng ngày: days = {Y-m-d: "mix" | mã sản phẩm}. Ngày đã qua bị bỏ, "mix" = mặc định nên không lưu. */
+    public function saveDayPlan(Request $request, RiengFolder $folder): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        $data = $request->validate(['days' => ['required', 'array', 'max:60'], 'days.*' => ['required', 'string', 'max:100']]);
+        $plan = $this->currentPlan($folder);
+        $today = CarbonImmutable::now(Planner::zone())->format('Y-m-d');
+        $codes = AutoProduct::query()->where('enabled', true)->pluck('code')->map(fn ($c): string => (string) $c)->all();
+
+        foreach ($data['days'] as $date => $value) {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date) !== 1 || ! checkdate((int) substr((string) $date, 5, 2), (int) substr((string) $date, 8, 2), (int) substr((string) $date, 0, 4))) {
+                return response()->json(['ok' => false, 'error' => 'Ngày không hợp lệ.'], 422);
+            }
+
+            if ($value !== 'mix' && ! in_array($value, $codes, true)) {
+                return response()->json(['ok' => false, 'error' => 'Sản phẩm này không bật hoặc không có.'], 422);
+            }
+
+            if ($date >= $today) {
+                $plan[$date] = $value;
+            }
+        }
+
+        $plan = array_filter($plan, fn (string $v): bool => $v !== 'mix');
+        ksort($plan);
+        $folder->forceFill(['day_plan' => $plan === [] ? null : $plan])->save();
+
+        return response()->json(['ok' => true, 'day_plan' => $plan]);
     }
 
     /** Lưu cài đặt "Ghép nhạc" của thư mục video: bật/tắt, thư mục nhạc, thay hẳn hay trộn, mức giảm dB của nhạc. */

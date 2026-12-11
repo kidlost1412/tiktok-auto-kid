@@ -119,6 +119,9 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
         Route::delete('video/{video}', [RiengController::class, 'forgetVideo'])->whereNumber('video')->middleware('throttle:60,1')->name('video.forget');
         Route::delete('thu-muc/{folder}', [RiengController::class, 'removeFolder'])->whereNumber('folder')->name('folders.remove');
         Route::patch('thu-muc/{folder}', [RiengController::class, 'renameFolder'])->whereNumber('folder')->name('folders.rename');
+        // Mỗi thư mục gốc đăng lên một kênh; kiểu đăng (trộn / một sản phẩm) theo từng ngày.
+        Route::patch('thu-muc/{folder}/kenh', [RiengController::class, 'saveChannel'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.channel');
+        Route::patch('thu-muc/{folder}/ke-hoach', [RiengController::class, 'saveDayPlan'])->whereNumber('folder')->middleware('throttle:120,1')->name('folders.plan');
         Route::patch('thu-muc/{folder}/nhac', [RiengController::class, 'saveMusic'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.music');
         Route::post('nhac/dem', [RiengController::class, 'countMusic'])->middleware('throttle:60,1')->name('folders.music.count');
         // Nhạc trong hộp Đăng hàng loạt: mặc định theo thư mục video, danh sách bài, nghe thử.

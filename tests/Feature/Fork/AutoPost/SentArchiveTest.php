@@ -52,7 +52,7 @@ beforeEach(function (): void {
     ChromeAccount::query()->create(['social_account_id' => $this->social->id, 'enabled' => true, 'tiktok_user_id' => '7012345678901234501', 'chrome_only' => false]);
     AutoAccount::query()->create(['social_account_id' => $this->social->id, 'enabled' => true, 'daily_cap' => 8, 'window_start' => 0, 'window_end' => 24]);
     AutoProduct::create(['code' => 'nano-dong', 'name' => 'Nano Đồng', 'short_name' => 'NanoĐồng', 'facts' => [], 'enabled' => true]);
-    $this->folder = RiengFolder::create(['path' => $this->own]);
+    $this->folder = RiengFolder::create(['path' => $this->own, 'social_account_id' => (string) \Illuminate\Support\Str::uuid()]);
 
     // Video riêng đã xếp lịch trên kênh (có bài + job Chrome); $jobState = trạng thái job Chrome của bài.
     $this->sent = function (string $rel, string $jobState = 'posted', string $status = 'scheduled', string $mode = 'scheduled'): AutoVideo {
