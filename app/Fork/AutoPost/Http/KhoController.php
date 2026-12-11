@@ -459,6 +459,11 @@ final class KhoController extends Controller
         // Bài không đăng được: lý do tiếng Việt + việc làm được (khung đỏ trong khung xem video).
         $row['failure'] = app(FailedPosts::class)->forVideo($video);
 
+        // Lỗi thắng "Đã hẹn giờ": bài hẹn giờ mà lượt Chrome lỗi phải hiện nhãn lỗi.
+        if ($row['failure'] !== null) {
+            $row['status'] = AutoVideo::FAILED;
+        }
+
         return response()->json($row);
     }
 

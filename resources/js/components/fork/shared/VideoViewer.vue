@@ -176,6 +176,28 @@ const retryPost = () => {
     );
 };
 
+// "Đã giải quyết": ẩn bài lỗi khỏi khối ở Tổng quan; server không trả lỗi này nữa nên khung đỏ biến mất.
+const resolveFailure = () => {
+    const v = video.value;
+
+    if (!v || retrying.value) {
+        return;
+    }
+
+    retrying.value = true;
+    router.post(
+        `/auto/videos/${v.id}/da-giai-quyet`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                retrying.value = false;
+                void loadVideo(v.id, true);
+            },
+        },
+    );
+};
+
 const timeRow = computed<[string, string] | null>(() => {
     const v = video.value;
 
@@ -583,6 +605,16 @@ const statLine = computed(() => {
                                 @click="editPanel?.openEdit()"
                             >
                                 <IconPencil class="size-4" /> Sửa bài
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                class="bg-background text-foreground"
+                                :disabled="retrying"
+                                data-testid="fork-viewer-failure-resolve"
+                                @click="resolveFailure"
+                            >
+                                <IconCheck class="size-4" /> Đã giải quyết
                             </Button>
                             <Button v-if="cartFix" as-child size="sm" variant="outline" class="bg-background text-foreground">
                                 <Link href="/auto/gio-hang" @click="viewer.open = false">

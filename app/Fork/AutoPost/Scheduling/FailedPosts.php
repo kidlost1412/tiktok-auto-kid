@@ -16,6 +16,7 @@ use App\Fork\Chrome\Models\ChromeJob;
 use App\Fork\Chrome\Support\ChromeRefusal;
 use App\Models\Post;
 use App\Models\SocialAccount;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -35,6 +36,9 @@ final class FailedPosts
 
     /** Post meta: chủ app đã bấm "Đăng lại" lúc kênh bận, chờ kênh rảnh thì app tự giao. */
     public const string RETRY_WANTED = 'fork_retry_wanted';
+
+    /** Video meta: chủ app bấm "Đã giải quyết", khối này không hiện bài lỗi đó nữa (xoá khi thử/đăng lại). */
+    public const string RESOLVED = 'failure_resolved_at';
 
     public function __construct(private readonly ChromeJobs $chrome, private readonly RetryFailed $retry) {}
 
@@ -67,8 +71,10 @@ final class FailedPosts
             ->where(fn ($q) => $q
                 ->where(fn ($j) => $j->whereIn('post_id', $jobs->pluck('post_id')->all())->whereIn('status', [AutoVideo::SCHEDULED, AutoVideo::RESERVED, AutoVideo::FAILED]))
                 ->orWhere(fn ($f) => $f->where('status', AutoVideo::FAILED)->where('updated_at', '>=', $since)))
-            ->get();
+            ->get()
+            ->reject(fn (AutoVideo $v): bool => filled(data_get($v->meta, self::RESOLVED)) || $v->trashed_at !== null);
 
+        $reposted = $this->repostedElsewhere($videos);
         $hub = AutoProduct::query()->get()->keyBy('code');
         $postIds = $videos->pluck('post_id')->filter()->all();
         $posts = Post::query()->whereIn('id', $postIds)->get()->keyBy('id');
@@ -80,6 +86,10 @@ final class FailedPosts
             $post = $v->post_id !== null ? ($posts[$v->post_id] ?? null) : null;
 
             if ($post !== null && ($post->status === PostStatus::Published || filled($post->platform_post_id))) {
+                continue;
+            }
+
+            if (isset($reposted[$v->id])) {
                 continue;
             }
 
@@ -99,6 +109,7 @@ final class FailedPosts
                 'product_image' => $images->forSlot((string) $v->social_account_id, $v->product_code, $v->quy_cach),
                 'source' => $v->source,
                 'caption' => $this->snippet($v->caption),
+                'video_state' => $this->videoState($v, $post, $row['kind']),
             ];
         }
 
@@ -114,6 +125,10 @@ final class FailedPosts
      */
     public function forVideo(AutoVideo $video): ?array
     {
+        if (filled(data_get($video->meta, self::RESOLVED))) {
+            return null;
+        }
+
         if (! in_array($video->status, [AutoVideo::SCHEDULED, AutoVideo::RESERVED, AutoVideo::FAILED], true)) {
             return null;
         }
@@ -125,6 +140,61 @@ final class FailedPosts
         }
 
         return $this->describe($video, $post, $post !== null ? $this->chrome->latestForPost($post) : null);
+    }
+
+    /**
+     * Video lỗi mà CÙNG file (content_hash hoặc đường dẫn) đã có bản khác đăng/hẹn/giữ chỗ sau đó: coi như đã xong.
+     *
+     * @param  Collection<int, AutoVideo>  $videos
+     * @return array<int, true> id video lỗi => true
+     */
+    private function repostedElsewhere(Collection $videos): array
+    {
+        if ($videos->isEmpty()) {
+            return [];
+        }
+
+        $hashes = $videos->pluck('content_hash')->filter()->unique()->all();
+        $paths = $videos->pluck('path')->filter()->unique()->all();
+        $others = AutoVideo::query()
+            ->whereNotIn('id', $videos->pluck('id')->all())
+            ->whereNull('trashed_at')
+            ->whereIn('status', [AutoVideo::POSTED, AutoVideo::SCHEDULED, AutoVideo::RESERVED])
+            ->where(fn ($q) => $q->whereIn('path', $paths)->orWhereIn('content_hash', $hashes ?: ['']))
+            ->get();
+
+        $out = [];
+
+        foreach ($videos as $v) {
+            $hit = $others->first(fn (AutoVideo $o): bool => $o->updated_at >= $v->created_at
+                && ($o->path === $v->path || (filled($v->content_hash) && $o->content_hash === $v->content_hash)));
+
+            if ($hit !== null) {
+                $out[$v->id] = true;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Một câu: hiện giờ video này ra sao (hiện trên dòng bài lỗi). */
+    private function videoState(AutoVideo $v, ?Post $post, string $kind): string
+    {
+        if ($kind === 'job') {
+            $at = ($post?->scheduled_at ?? $v->scheduled_for)?->format('H:i d/m');
+
+            return filled(data_get($post?->meta, self::RETRY_WANTED))
+                ? 'Video này: đang xếp hàng, app tự đăng lại khi kênh rảnh.'
+                : 'Video này: vẫn đang hẹn'.($at ? " lúc {$at}" : '').' nhưng lượt gửi lên TikTok bị lỗi, chưa lên.';
+        }
+
+        return 'Video này: chưa đăng lại, chưa lên TikTok. Bấm "Thử lại" để đưa về kho hoặc "Đã giải quyết" nếu anh đã xử lý.';
+    }
+
+    /** "Đã giải quyết": ẩn bài lỗi này khỏi khối "Bài không đăng được" (ghi trên meta của video). */
+    public function resolve(AutoVideo $video): void
+    {
+        $video->forceFill(['meta' => [...(array) $video->meta, self::RESOLVED => now()->toIso8601String()]])->save();
     }
 
     /** @return array<string, mixed>|null */
@@ -237,7 +307,7 @@ final class FailedPosts
      * Như retryJob, nhưng kênh đang bận một bài khác thì KHÔNG bắt chủ app bấm lại: đánh dấu bài "chờ đăng lại"
      * (post meta fork_retry_wanted), ScheduledDispatcher giao ngay khi kênh rảnh.
      *
-     * @return array{error: ?string, queued: bool}
+     * @return array{error: ?string, queued: bool, at?: mixed}
      */
     public function retryOrQueue(AutoVideo $video): array
     {
@@ -250,6 +320,13 @@ final class FailedPosts
             return ['error' => $refusal, 'queued' => false];
         }
 
+        $post = $this->moveToNextFreeSlot($post, $video);
+
+        // Giao lại thì lỗi mới (nếu có) phải hiện lại, dù trước đó anh bấm "Đã giải quyết".
+        $meta = (array) $video->meta;
+        unset($meta[self::RESOLVED]);
+        $video->forceFill(['meta' => $meta === [] ? null : $meta])->save();
+
         try {
             $this->chrome->queueForPost($post, 'scheduled');
         } catch (ChromeRefusal $e) {
@@ -260,12 +337,12 @@ final class FailedPosts
             // Ghi thẳng (không qua sự kiện model): ChromePostWatcher coi mọi lần lưu bài là "sửa bài" và thu hồi job.
             Post::query()->whereKey($post->id)->update(['meta' => json_encode([...(array) $post->meta, self::RETRY_WANTED => now()->toIso8601String()], JSON_UNESCAPED_UNICODE)]);
 
-            return ['error' => null, 'queued' => true];
+            return ['error' => null, 'queued' => true, 'at' => $post->scheduled_at];
         }
 
         self::clearRetryWanted($post);
 
-        return ['error' => null, 'queued' => false];
+        return ['error' => null, 'queued' => false, 'at' => $post->scheduled_at];
     }
 
     /**
@@ -288,6 +365,8 @@ final class FailedPosts
                 continue;
             }
 
+            $post = $this->moveToNextFreeSlot($post, $video);
+
             try {
                 $this->chrome->queueForPost($post, 'scheduled');
             } catch (ChromeRefusal $e) {
@@ -306,6 +385,38 @@ final class FailedPosts
         }
 
         return false;
+    }
+
+    /**
+     * Giờ hẹn của bài đã qua hoặc quá gần (Chrome cần SCHEDULE_LEAD để tải video): dời tới giờ gần nhất hợp lệ của kênh,
+     * cách các bài đang hẹn khác của kênh ít nhất khoảng cách tối thiểu. Ghi thẳng (không qua sự kiện model, xem retryOrQueue).
+     */
+    public function moveToNextFreeSlot(Post $post, AutoVideo $video): Post
+    {
+        $earliest = CarbonImmutable::now()->addSeconds(ChromeJobs::SCHEDULE_LEAD + 300)->startOfMinute()->addMinute();
+
+        if ($post->scheduled_at === null || CarbonImmutable::instance($post->scheduled_at)->greaterThan($earliest->subMinutes(5))) {
+            return $post;
+        }
+
+        $gap = max(1, (int) config('fork.auto.min_gap_minutes', 20)) * 60;
+        $busy = Post::query()->where('social_account_id', $post->social_account_id)->where('status', PostStatus::Scheduled)
+            ->whereKeyNot($post->id)->where('scheduled_at', '>=', $earliest->subSeconds($gap))
+            ->pluck('scheduled_at')->map(fn ($t): int => CarbonImmutable::instance($t)->getTimestamp())->sort()->values()->all();
+
+        $ts = $earliest->getTimestamp();
+
+        foreach ($busy as $b) {
+            if (abs($b - $ts) < $gap) {
+                $ts = $b + $gap;
+            }
+        }
+
+        $at = CarbonImmutable::createFromTimestampUTC($ts);
+        Post::query()->whereKey($post->id)->update(['scheduled_at' => $at]);
+        AutoVideo::query()->whereKey($video->id)->update(['scheduled_for' => $at]);
+
+        return Post::query()->find($post->id) ?? $post;
     }
 
     private static function clearRetryWanted(Post $post): void

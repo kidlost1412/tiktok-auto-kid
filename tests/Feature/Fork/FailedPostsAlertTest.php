@@ -291,3 +291,68 @@ test('pressing retry on several posts of a busy channel queues them and the app 
     expect($jobs)->toHaveCount(2)->and($jobs[1]->state)->toBe('queued')
         ->and(data_get(Post::query()->find($b->post_id)->meta, FailedPosts::RETRY_WANTED))->toBeNull();
 });
+
+// ---------------------------------------------------------------- Đã giải quyết / tự ẩn
+
+test('"Đã giải quyết" hides the failure, shows the video state, and a retry brings it back', function () {
+    $v = faMake($this, 1);
+
+    $row = $this->actingAs($this->owner)->get('/auto')->viewData('page')['props']['failed_posts'][0];
+    expect($row['video_state'])->toContain('Video này');
+
+    $this->actingAs($this->owner)->post("/auto/videos/{$v->id}/da-giai-quyet")->assertRedirect()->assertSessionHas('flash.success');
+    expect(data_get($v->fresh()->meta, FailedPosts::RESOLVED))->not->toBeNull();
+    $this->actingAs($this->owner)->get('/auto')->assertInertia(fn (AssertableInertia $p) => $p->has('failed_posts', 0));
+    expect($this->actingAs($this->owner)->getJson("/auto/kho/video/{$v->id}/info")->json('failure'))->toBeNull();
+
+    $this->actingAs($this->owner)->post("/auto/videos/{$v->id}/dang-lai");
+    expect(data_get($v->fresh()->meta, FailedPosts::RESOLVED))->toBeNull();
+});
+
+test('resolve is refused for a video of another account', function () {
+    $v = faMake($this, 1);
+    $v->update(['social_account_id' => null]);
+
+    $this->actingAs($this->owner)->post("/auto/videos/{$v->id}/da-giai-quyet")->assertNotFound();
+});
+
+test('a failed video whose same file was posted later is dropped from the list', function () {
+    $failed = faMake($this, 1);
+    $failed->update(['status' => AutoVideo::FAILED, 'skip_reason' => 'x']);
+    $this->actingAs($this->owner)->get('/auto')->assertInertia(fn (AssertableInertia $p) => $p->has('failed_posts', 1));
+
+    AutoVideo::query()->create([
+        'hash' => hash('sha256', 'again'), 'path' => $failed->path, 'batch_date' => '2026-01-05', 'file_name' => 'fa1.mp4',
+        'product_code' => 'dam-ca', 'source' => 'hub', 'status' => AutoVideo::POSTED, 'posted_at' => now(),
+    ]);
+
+    $this->actingAs($this->owner)->get('/auto')->assertInertia(fn (AssertableInertia $p) => $p->has('failed_posts', 0));
+});
+
+test('a trashed failed video is not listed', function () {
+    $v = faMake($this, 1);
+    $v->update(['status' => AutoVideo::FAILED, 'trashed_at' => now()]);
+
+    $this->actingAs($this->owner)->get('/auto')->assertInertia(fn (AssertableInertia $p) => $p->has('failed_posts', 0));
+});
+
+test('retrying a failed post whose time is past moves it to the nearest free slot and says so', function () {
+    $v = faMake($this, 1, post: ['scheduled_at' => now()->subHours(2)]);
+    $other = faMake($this, 2, withJob: false, post: ['scheduled_at' => now()->addMinutes(31)]);
+
+    $this->actingAs($this->owner)->post("/auto/videos/{$v->id}/dang-lai")->assertRedirect()->assertSessionHas('flash.success');
+
+    $at = Post::query()->find($v->post_id)->scheduled_at;
+    expect($at->greaterThan(now()->addMinutes(25)))->toBeTrue()
+        ->and(abs($at->diffInMinutes($other->post->scheduled_at, false)))->toBeGreaterThanOrEqual(20)
+        ->and($v->fresh()->scheduled_for->equalTo($at))->toBeTrue()
+        ->and(ChromeJob::query()->where('post_id', $v->post_id)->max('attempt'))->toBe(2);
+});
+
+test('the viewer info shows status failed (not scheduled) for a scheduled post whose Chrome job failed', function () {
+    $v = faMake($this, 1);
+    expect($this->actingAs($this->owner)->getJson("/auto/kho/video/{$v->id}/info")->json('status'))->toBe('failed');
+
+    $ok = faMake($this, 2, withJob: false);
+    expect($this->actingAs($this->owner)->getJson("/auto/kho/video/{$ok->id}/info")->json('status'))->toBe('scheduled');
+});
