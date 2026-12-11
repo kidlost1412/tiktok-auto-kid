@@ -22,6 +22,9 @@ class RiengAutoPoster
     /** Video vừa tạo bài lỗi thì không thử lại tự động trong ngần này giờ. */
     public const int ERROR_PAUSE_HOURS = 6;
 
+    /** Đuôi lý do khi video trùng đang chờ anh: thẻ video không lặp lại lý do này (đã có khung "Trùng video"). */
+    public const string DUP_HOLD = ', chờ anh bấm "Vẫn đăng"';
+
     public function __construct(private readonly RiengBatch $batch) {}
 
     /**
@@ -131,11 +134,11 @@ class RiengAutoPoster
 
         // Trùng với video ĐÃ gửi TikTok (hẹn giờ/đã đăng): không tự đăng lại dù cài đặt trùng là "cứ đăng", trừ khi anh bấm "Vẫn đăng".
         if (! ($meta['dup_ok'] ?? false) && (is_numeric($meta['duplicate_of'] ?? null) || is_array($meta['sent_print'] ?? null)) && ($sent = (new RiengInfo)->sentDuplicate($v)) !== null) {
-            return $sent['text'].', chờ anh bấm "Vẫn đăng"';
+            return $sent['text'].self::DUP_HOLD;
         }
 
         if (is_numeric($meta['duplicate_of'] ?? null) && $settings['duplicates'] === 'ask' && ! ($meta['dup_ok'] ?? false)) {
-            return 'Trùng video, chờ anh bấm "Vẫn đăng"';
+            return 'Trùng video'.self::DUP_HOLD;
         }
 
         if ($this->captionFor($v, $settings) === null) {

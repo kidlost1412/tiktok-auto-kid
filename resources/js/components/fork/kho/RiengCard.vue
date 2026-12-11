@@ -49,11 +49,29 @@ const emit = defineEmits<{
     retry: [];
     auto: [];
     forget: [];
+    dupOk: [];
+    discard: [];
 }>();
 
 // Phần "tự đăng theo khung" chỉ hiện cho video còn chờ đăng.
 const auto = () =>
     props.video.status === 'new' && !props.video.gone ? props.video.auto : null;
+
+// Ô tự đăng còn gì để hiện ngoài lý do chặn (caption / hashtag sẽ đăng)?
+const captionShown = (): boolean => {
+    const a = auto();
+
+    if (!a) {
+        return false;
+    }
+
+    return (
+        !!(a.final_caption ?? a.kid_caption ?? a.ai_caption) ||
+        a.final_caption === '' ||
+        (!!(a.kid_hashtags ?? a.ai_hashtags)?.length &&
+            a.final_caption !== '')
+    );
+};
 
 const thumbFailed = ref(false);
 const thumbLoaded = ref(false);
@@ -65,6 +83,10 @@ const status = (): { label: string; tone: Tone } => {
 
     if (v.gone && v.status === 'new') {
         return { label: 'Mất file', tone: 'warn' };
+    }
+
+    if (v.dup_held) {
+        return { label: 'Trùng · chờ anh', tone: 'warn' };
     }
 
     // Đã xếp: nói rõ đã lên TikTok chưa (chưa lên thì sửa / xoá thoải mái).
@@ -110,6 +132,29 @@ const detail = (): string => {
 
     return v.reason ?? '';
 };
+
+// Khung "Trùng video": tiêu đề theo việc video gốc đã đăng hay mới hẹn; dòng 2 là kênh · giờ (kèm link nếu có).
+const dupTitle = computed(() => {
+    const d = props.video.duplicate;
+
+    if (!d?.sent) {
+        return 'Trùng video';
+    }
+
+    return d.state === 'posted' ? 'Trùng video đã đăng' : 'Trùng video đã hẹn';
+});
+const dupLine = computed(() => {
+    const d = props.video.duplicate;
+
+    if (!d) {
+        return '';
+    }
+
+    return d.sent ? `${d.channel ?? 'TikTok'} · ${fmt(d.at ?? null)}` : d.text;
+});
+const dupActions = computed(
+    () => props.video.status === 'new' && !props.video.gone,
+);
 
 // Bấm vào thẻ: bình thường mở chi tiết; đang ở chế độ "Chọn" (hoặc giữ Shift/Ctrl) thì chọn/bỏ chọn.
 const onClick = (e: MouseEvent) => {
@@ -301,7 +346,7 @@ const onClick = (e: MouseEvent) => {
 
             <!-- Tự đăng theo khung: sẵn sàng / đang chờ gì, caption sẽ đăng -->
             <button
-                v-if="auto()"
+                v-if="auto() && !(auto()!.dup_hold && !captionShown())"
                 type="button"
                 :class="
                     cn(
@@ -315,7 +360,10 @@ const onClick = (e: MouseEvent) => {
                 :data-testid="`fork-rieng-auto-${video.id}`"
                 @click.stop="emit('auto')"
             >
-                <span class="flex items-start gap-1 font-medium">
+                <span
+                    v-if="!auto()!.dup_hold"
+                    class="flex items-start gap-1 font-medium"
+                >
                     <IconCircleCheck
                         v-if="auto()!.ready"
                         class="mt-px size-3.5 shrink-0 text-success-text"
@@ -367,25 +415,61 @@ const onClick = (e: MouseEvent) => {
                 >
             </button>
 
-            <!-- Cờ trùng video -->
+            <!-- Cờ trùng video: một khung duy nhất (kèm nút), anh đã cho đăng thì gọn thành một chip -->
             <div
-                v-if="video.duplicate"
-                class="mt-1 flex items-start gap-1.5 rounded-md border border-l-2 border-l-warning bg-secondary px-2 py-1.5 text-xs leading-snug text-foreground"
-                :class="video.duplicate.sent ? 'font-medium' : ''"
+                v-if="video.duplicate && video.dup_ok && video.status === 'new'"
+                class="mt-1 inline-flex w-fit items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-muted-foreground"
                 :data-testid="`fork-rieng-dup-${video.id}`"
             >
-                <IconAlertTriangle class="mt-px size-3.5 shrink-0" />
-                <span>
-                    {{ video.duplicate.text }}
-                    <a
-                        v-if="video.duplicate.link"
-                        :href="video.duplicate.link"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="underline"
-                        >(mở link)</a
+                <IconAlertTriangle class="size-3.5 shrink-0" />
+                Trùng · anh đã cho đăng
+            </div>
+            <div
+                v-else-if="video.duplicate"
+                class="mt-1 flex flex-col gap-1.5 rounded-md border border-l-2 border-l-warning bg-secondary px-2 py-1.5 text-xs leading-snug text-foreground"
+                :data-testid="`fork-rieng-dup-${video.id}`"
+            >
+                <div class="flex items-start gap-1.5">
+                    <IconAlertTriangle
+                        class="mt-px size-3.5 shrink-0 text-warning"
+                    />
+                    <div class="min-w-0">
+                        <div class="font-medium">{{ dupTitle }}</div>
+                        <div class="break-words text-muted-foreground">
+                            {{ dupLine }}
+                            <template v-if="video.duplicate.link">
+                                ·
+                                <a
+                                    :href="video.duplicate.link"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="text-primary underline"
+                                    @click.stop
+                                    >mở link</a
+                                >
+                            </template>
+                        </div>
+                    </div>
+                </div>
+                <div v-if="dupActions" class="flex flex-wrap gap-1.5">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        class="h-7 px-2 text-xs"
+                        :data-testid="`fork-rieng-dup-ok-${video.id}`"
+                        @click.stop="emit('dupOk')"
+                        >Vẫn đăng</Button
                     >
-                </span>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        class="h-7 px-2 text-xs"
+                        title="Cho video này vào thùng rác (khôi phục được)"
+                        :data-testid="`fork-rieng-dup-discard-${video.id}`"
+                        @click.stop="emit('discard')"
+                        >Bỏ video này</Button
+                    >
+                </div>
             </div>
 
             <a

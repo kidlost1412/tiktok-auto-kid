@@ -11,6 +11,7 @@ use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Models\ProductLink;
 use App\Fork\AutoPost\Models\ShopProduct;
+use App\Fork\AutoPost\Rieng\RiengProductGone;
 use App\Fork\AutoPost\Persona\Hashtags;
 use App\Fork\AutoPost\Shop\CartRefresh;
 use App\Fork\AutoPost\Shop\CartRules;
@@ -504,6 +505,7 @@ final class GioHangController extends Controller
         }
 
         $product->update(['enabled' => false, 'disabled_reason' => AutoProduct::OFF_DELETED]);
+        RiengProductGone::release($product->code);
         app(VideoLibrary::class)->syncProducts();
 
         $msg = 'Đã xoá sản phẩm "'.$product->short_name.'" (hồ sơ nằm trong Thùng rác của Windows nếu anh cần lấy lại).';

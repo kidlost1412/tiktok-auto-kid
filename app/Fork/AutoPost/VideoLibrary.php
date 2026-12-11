@@ -11,6 +11,7 @@ use App\Fork\AutoPost\Models\AutoAccount;
 use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Models\ProductLink;
+use App\Fork\AutoPost\Rieng\RiengProductGone;
 use App\Fork\AutoPost\Scheduling\Planner;
 use App\Fork\AutoPost\Shop\CartRules;
 use App\Fork\Notify\Telegram;
@@ -124,6 +125,7 @@ final class VideoLibrary
             // (PostBuilder/Chrome không xét sản phẩm bật/tắt); video `new` ở lại Kho với lý do "sản phẩm đã xoá ở Xưởng".
             foreach (AutoProduct::query()->whereNotIn('code', $seen)->where('enabled', true)->get() as $gone) {
                 $gone->update(['enabled' => false, 'disabled_reason' => AutoProduct::OFF_MISSING_FOLDER]);
+                RiengProductGone::release($gone->code);
 
                 Log::info('Hub: không thấy thư mục sản phẩm, đã tắt sản phẩm (bài đã xếp lịch vẫn đăng nốt).', ['code' => $gone->code]);
             }
