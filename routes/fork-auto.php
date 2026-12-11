@@ -101,6 +101,9 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
     Route::post('ping', [KhoController::class, 'ping'])->name('ping');
     Route::post('scan', [KhoController::class, 'scan'])->name('scan');
     // "Thử lại (N)" nhiều video lỗi một lần (mỗi video vẫn qua RetryFailed, chỉ thử lại khi chắc chắn chưa lên TikTok).
+    // "Chuyển sang Kho riêng": video Xưởng làm được dời (không sao chép) sang một thư mục Kho riêng.
+    Route::post('chuyen-rieng/kiem-tra', [KhoController::class, 'moveCheck'])->middleware('throttle:60,1')->name('move.check');
+    Route::post('chuyen-rieng', [KhoController::class, 'moveToRieng'])->middleware('throttle:20,1')->name('move');
     Route::post('thu-lai-nhieu', [KhoController::class, 'retryMany'])->middleware('throttle:20,1')->name('retry.many');
     Route::get('video/{video}', [KhoController::class, 'video'])->whereNumber('video')->name('video');
     Route::get('video/{video}/info', [KhoController::class, 'info'])->whereNumber('video')->name('info');

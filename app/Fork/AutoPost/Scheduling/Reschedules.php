@@ -524,6 +524,15 @@ final class Reschedules
 
         Log::info('Đổi giờ: kết quả xoá bài hẹn cũ', ['reschedule' => $row->id, 'outcome' => $outcome, 'verified' => $verified, 'state' => $state]);
 
+        // Video Xưởng đang chờ "Chuyển sang Kho riêng": bài hẹn đã xoá và kiểm lại, video về kho -> dời file ngay.
+        if ($state === 'done' && (string) $row->action === 'unschedule') {
+            try {
+                app(\App\Fork\AutoPost\Rieng\HubToRieng::class)->finishPending((int) $row->auto_video_id);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         if ($state === 'done') {
             // Sửa bài có thể đã chuyển sang kênh khác: giao bài cho kênh hiện tại của bài.
             $this->dispatch((string) (Post::query()->whereKey($row->post_id)->value('social_account_id') ?? $row->social_account_id));
