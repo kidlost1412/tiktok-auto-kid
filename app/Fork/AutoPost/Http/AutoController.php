@@ -597,6 +597,8 @@ final class AutoController extends Controller
                     'caption' => $this->snippet($slot['video']['caption'] ?? null),
                     'video_id' => $slot['video']['id'] ?? null,
                     'empty_reason' => $slot['reason'],
+                    'empty_why' => $slot['why'] ?? null,
+                    'empty_detail' => $slot['why_detail'] ?? null,
                     // Giờ dự kiến rơi vào khung đăng thẳng: tới giờ Chrome đăng ngay, không hẹn trước.
                     'direct' => DirectWindow::covers((string) $a->id, $at, $window),
                     'link' => null,

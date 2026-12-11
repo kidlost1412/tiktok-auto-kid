@@ -106,6 +106,9 @@ export interface LichItem {
     product_image?: string | null;
     caption?: string | null;
     empty_reason?: string | null;
+    /** Lý do giờ trống từ video Kho riêng (nhiều nhất) + danh sách từng lý do kèm số lượng. */
+    empty_why?: string | null;
+    empty_detail?: string[] | null;
     /** Giờ dự kiến nằm trong khung đăng thẳng. */
     direct?: boolean;
     link: string | null;

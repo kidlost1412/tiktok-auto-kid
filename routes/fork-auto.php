@@ -107,6 +107,11 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
     Route::post('chuyen-rieng/kiem-tra', [KhoController::class, 'moveCheck'])->middleware('throttle:60,1')->name('move.check');
     Route::post('chuyen-rieng', [KhoController::class, 'moveToRieng'])->middleware('throttle:20,1')->name('move');
     Route::post('thu-lai-nhieu', [KhoController::class, 'retryMany'])->middleware('throttle:20,1')->name('retry.many');
+    // Chọn nhiều video Xưởng: "Chọn tất cả", "Đánh dấu đã đăng" (và bỏ dấu), "Xoá video" (thùng rác hoặc xoá hẳn luôn).
+    Route::get('chon-tat-ca', [KhoController::class, 'selectAll'])->middleware('throttle:60,1')->name('select.all');
+    Route::post('danh-dau-da-dang', [KhoController::class, 'markPosted'])->middleware('throttle:30,1')->name('mark-posted');
+    Route::post('bo-danh-dau-da-dang', [KhoController::class, 'unmarkPosted'])->middleware('throttle:30,1')->name('unmark-posted');
+    Route::post('xoa-video', [KhoController::class, 'deleteVideos'])->middleware('throttle:30,1')->name('delete-videos');
     Route::get('video/{video}', [KhoController::class, 'video'])->whereNumber('video')->name('video');
     Route::get('video/{video}/info', [KhoController::class, 'info'])->whereNumber('video')->name('info');
     Route::get('video/{video}/cover', [KhoController::class, 'cover'])->whereNumber('video')->name('cover');
@@ -171,6 +176,7 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
         Route::get('tu-dong/chatgpt/{id}', [RiengAutoController::class, 'chatGptStatus'])->where('id', 'tk-[a-z0-9]{8}')->name('auto.chatgpt.status');
         Route::get('tu-dong/chatgpt/{id}/han-muc', [RiengAutoController::class, 'chatGptLimits'])->where('id', 'tk-[a-z0-9]{8}')->middleware('throttle:30,1')->name('auto.chatgpt.limits');
         Route::delete('tu-dong/chatgpt/{id}', [RiengAutoController::class, 'removeChatGpt'])->where('id', 'tk-[a-z0-9]{8}')->name('auto.chatgpt.remove');
+        Route::post('video/duyet-caption', [RiengAutoController::class, 'approveMany'])->middleware('throttle:30,1')->name('auto.approve.many');
         Route::post('video/{video}/tu-dong', [RiengAutoController::class, 'updateVideo'])->whereNumber('video')->middleware('throttle:120,1')->name('auto.video');
         Route::get('video/{video}/trang-thai', [RiengAutoController::class, 'videoState'])->whereNumber('video')->name('auto.rieng.video.state');
         Route::post('video/{video}/ai-xem-lai', [RiengAutoController::class, 'reanalyze'])->whereNumber('video')->middleware('throttle:20,1')->name('auto.reanalyze');

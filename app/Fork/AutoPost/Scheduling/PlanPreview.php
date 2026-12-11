@@ -8,6 +8,9 @@ use App\Fork\AutoPost\Models\AutoAccount;
 use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Models\ProductLink;
+use App\Fork\AutoPost\Rieng\Ai\RiengAutoPoster;
+use App\Fork\AutoPost\Rieng\Ai\RiengAutoSettings;
+use App\Fork\AutoPost\Rieng\RiengFolder;
 use App\Fork\AutoPost\Shop\CartRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -88,6 +91,8 @@ final class PlanPreview
         $links = $this->linksOf($id);
         $hub = AutoProduct::query()->get()->keyBy('code');
 
+        $riengWhy = null;
+
         foreach ($slots as $slot) {
             $video = $this->pick($pool, $recent, $today);
 
@@ -97,7 +102,15 @@ final class PlanPreview
                     $cart['allowed'] === [] => 'chưa chọn giỏ hàng',
                     default => 'hết video có giỏ',
                 };
-                $out['slots'][] = ['at' => $slot->toIso8601String(), 'video' => null, 'reason' => $reason];
+                $extra = [];
+
+                // Kênh nhận video Kho riêng: nói rõ vì sao các video đó chưa lấp được giờ trống.
+                if ($auto->usesRieng() && $reason !== 'chưa chọn giỏ hàng') {
+                    $riengWhy ??= $this->riengWhy($id, $cart['allowed']);
+                    $extra = $this->riengSlotWhy($riengWhy, $slot->setTimezone($tz)->format('Y-m-d'));
+                }
+
+                $out['slots'][] = ['at' => $slot->toIso8601String(), 'video' => null, 'reason' => $reason] + $extra;
 
                 continue;
             }
@@ -124,6 +137,71 @@ final class PlanPreview
         }
 
         return $out;
+    }
+
+    /**
+     * Video Kho riêng chưa đăng của kênh: số lượng theo lý do bị chặn (RiengAutoPoster::blocker) và danh sách video đăng được.
+     *
+     * @param  array<string, list<string|null>>  $allowed
+     * @return array{blocked: array<string, int>, ready: list<AutoVideo>, folders: Collection<int, RiengFolder>}
+     */
+    private function riengWhy(string $channelId, array $allowed): array
+    {
+        $settings = RiengAutoSettings::get();
+        $out = ['blocked' => [], 'ready' => [], 'folders' => collect()];
+
+        if (! $settings['enabled']) {
+            return $out;
+        }
+
+        $poster = app(RiengAutoPoster::class);
+        $out['folders'] = RiengFolder::query()->get()->keyBy('id');
+
+        // Cùng truy vấn với RiengAutoPoster::candidates (tối đa 300), thêm video chưa gắn sản phẩm.
+        $videos = AutoVideo::query()->where('source', AutoVideo::SOURCE_RIENG)->where('status', AutoVideo::NEW)
+            ->whereNull('files_deleted_at')->notHeld()
+            ->where(fn ($q) => $q->whereNull('product_code')->orWhereIn('product_code', array_keys($allowed)))
+            ->orderBy('id')->limit(300)->get();
+
+        foreach ($videos as $v) {
+            $b = $poster->blocker($v, $channelId, $allowed, $settings);
+
+            if ($b === 'Không thuộc kênh này') {
+                continue;
+            }
+
+            if ($b === null) {
+                $out['ready'][] = $v;
+            } else {
+                $out['blocked'][$b] = ($out['blocked'][$b] ?? 0) + 1;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array{blocked: array<string, int>, ready: list<AutoVideo>, folders: Collection<int, RiengFolder>}  $why
+     * @return array{why?: string, why_detail?: list<string>}
+     */
+    private function riengSlotWhy(array $why, string $date): array
+    {
+        if ($why['ready'] !== []) {
+            // Có video đăng được nhưng kế hoạch ngày chỉ cho một sản phẩm khác.
+            $plans = array_map(fn (AutoVideo $v): string => ($why['folders'][(int) data_get($v->meta, 'folder_id')] ?? null)?->planFor($date) ?? 'mix', $why['ready']);
+            $off = array_filter($why['ready'], fn (AutoVideo $v, int $i): bool => $plans[$i] !== 'mix' && $plans[$i] !== (string) $v->product_code, ARRAY_FILTER_USE_BOTH);
+
+            return count($off) === count($why['ready']) ? ['why' => 'ngày này chỉ đăng '.strtoupper($plans[0]).', hết video'] : [];
+        }
+
+        if ($why['blocked'] === []) {
+            return [];
+        }
+
+        arsort($why['blocked']);
+        $lines = array_map(fn (string $b, int $n): string => "{$n} video Kho riêng — {$b}", array_keys($why['blocked']), $why['blocked']);
+
+        return ['why' => $lines[0], 'why_detail' => $lines];
     }
 
     /**

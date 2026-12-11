@@ -688,7 +688,9 @@ const hintCls = 'text-sm leading-snug text-foreground/70';
                                     >Chưa có caption vẫn đăng</span
                                 >
                                 <span :class="hintCls"
-                                    >Đăng không chữ thay vì chờ</span
+                                    >Khi AI không viết được caption: vẫn đăng
+                                    video không chữ thay vì chờ. Video có
+                                    caption đang chờ anh duyệt thì vẫn chờ.</span
                                 >
                             </span>
                             <Switch
@@ -708,8 +710,9 @@ const hintCls = 'text-sm leading-snug text-foreground/70';
                                     >Duyệt caption AI trước khi đăng</span
                                 >
                                 <span :class="hintCls"
-                                    >Bấm "Duyệt" trên thẻ video thì mới
-                                    đăng</span
+                                    >Caption AI viết phải chờ anh bấm "Duyệt"
+                                    trên thẻ video; chưa duyệt thì video không
+                                    được đăng.</span
                                 >
                             </span>
                             <Switch

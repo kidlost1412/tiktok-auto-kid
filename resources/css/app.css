@@ -807,3 +807,10 @@
     }
 }
 
+
+/* Đang kéo chọn video (Kho riêng, Kho Xưởng): không bôi đen chữ, con trỏ hình chữ thập. */
+html.rieng-dragging,
+html.rieng-dragging * {
+    cursor: crosshair !important;
+    user-select: none !important;
+}

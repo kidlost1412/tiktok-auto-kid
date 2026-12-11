@@ -3,10 +3,12 @@
 import { router } from '@inertiajs/vue3';
 import {
     IconCheck,
+    IconCircleCheck,
     IconExternalLink,
     IconMovie,
     IconPlayerPlayFilled,
     IconRefresh,
+    IconTrash,
 } from '@tabler/icons-vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
 
@@ -22,31 +24,48 @@ import ProductThumb from '@/components/fork/shared/ProductThumb.vue';
 import { toneClasses } from '@/components/fork/shared/status';
 import StatusChip from '@/components/fork/shared/StatusChip.vue';
 import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const props = defineProps<{
     video: KhoVideo;
     /** Dùng trong popup "Bàn làm việc": "Thử lại" giữ nguyên trang đang mở và báo `retried`. */
     inPlace?: boolean;
-    /** Đang ở chế độ "Chọn" (Kho Xưởng Video): thẻ thử lại được hiện ô chọn, bấm vào thẻ là chọn / bỏ chọn. */
+    /** Trang Kho Xưởng: thẻ có ô chọn (luôn thấy), kéo chọn, và nút "Đánh dấu đã đăng" / "Xoá". */
+    pickable?: boolean;
+    /** Đang ở chế độ "Chọn": bấm vào thẻ là chọn / bỏ chọn (giữ Shift / Ctrl cũng vậy). */
     selectMode?: boolean;
     selected?: boolean;
+    /** Đang nhấn giữ (cảm ứng) chờ vào chế độ kéo chọn: thẻ thu nhẹ + viền nháy. */
+    holding?: boolean;
 }>();
 const emit = defineEmits<{
     open: [];
     retried: [];
     toggle: [shift: boolean];
+    markPosted: [];
+    unmarkPosted: [];
+    remove: [];
 }>();
 
-// Chọn được: video lỗi chắc chắn chưa lên TikTok ("Thử lại" hàng loạt) và video Xưởng làm ("Chuyển sang Kho riêng").
-const selectable = computed(
+const selectable = computed(() => !!props.pickable && !!props.video.selectable);
+
+// "Đánh dấu đã đăng" cho video còn chờ / lỗi; "Xoá" cho video chưa đăng thật (kể cả đã hẹn: đi đường xoá bài hẹn).
+const canMark = computed(
     () =>
-        !!props.selectMode &&
-        (!!props.video.can_retry || props.video.source === 'hub'),
+        !!props.pickable && ['new', 'failed'].includes(props.video.status),
+);
+const canRemove = computed(
+    () =>
+        !!props.pickable &&
+        (!!props.video.marked_posted ||
+            ['new', 'failed', 'reserved', 'scheduled'].includes(
+                props.video.status,
+            )),
 );
 
 const onCardClick = (e: MouseEvent) => {
-    if (selectable.value) {
+    if (selectable.value && (props.selectMode || e.shiftKey || e.ctrlKey || e.metaKey)) {
         emit('toggle', e.shiftKey);
 
         return;
@@ -56,7 +75,7 @@ const onCardClick = (e: MouseEvent) => {
 };
 
 const onCardKey = () =>
-    selectable.value ? emit('toggle', false) : emit('open');
+    selectable.value && props.selectMode ? emit('toggle', false) : emit('open');
 
 const coverFailed = ref(false);
 const coverLoaded = ref(false);
@@ -115,8 +134,10 @@ const retry = () => {
             cn(
                 'group flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-left shadow-sm transition duration-200 hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 selected && 'ring-2 ring-primary',
+                holding && 'scale-[0.97] ring-2 ring-primary/60',
             )
         "
+        :data-card-id="video.id"
         :data-testid="`fork-kho-card-${video.id}`"
         @click="onCardClick"
         @keydown.enter.self.prevent="onCardKey"
@@ -139,6 +160,7 @@ const retry = () => {
                 v-if="video.has_cover && !coverFailed"
                 :src="coverUrl(video.id)"
                 :alt="video.file_name"
+                draggable="false"
                 loading="lazy"
                 decoding="async"
                 :class="
@@ -201,7 +223,7 @@ const retry = () => {
                 <IconPlayerPlayFilled class="size-10 text-white drop-shadow" />
             </span>
 
-            <!-- Ô chọn (chế độ "Chọn", chỉ video thử lại được) -->
+            <!-- Ô chọn to, luôn thấy -->
             <button
                 v-if="selectable"
                 type="button"
@@ -226,8 +248,12 @@ const retry = () => {
 
             <!-- Thao tác nhanh -->
             <div
-                v-if="!selectable"
-                class="absolute top-2 right-2 flex flex-col gap-1.5 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100"
+                :class="
+                    cn(
+                        'absolute right-2 flex flex-col gap-1.5 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100',
+                        selectable ? 'top-12' : 'top-2',
+                    )
+                "
             >
                 <a
                     v-if="video.tiktok_link"
@@ -279,6 +305,46 @@ const retry = () => {
                     />{{ line.channel }}
                 </template>
             </p>
+            <div v-if="canMark || canRemove || video.marked_posted" class="mt-1 flex flex-wrap gap-1.5">
+                <Button
+                    v-if="canMark"
+                    size="sm"
+                    variant="ghost"
+                    class="h-8 px-2 text-xs text-muted-foreground"
+                    title="Video anh đã đăng tay ở chỗ khác: app sẽ không đăng nữa (file ở yên trong thư mục Xưởng)"
+                    :data-testid="`fork-kho-mark-${video.id}`"
+                    @click.stop="emit('markPosted')"
+                    @keydown.enter.stop
+                    @keydown.space.stop
+                >
+                    <IconCircleCheck class="size-4" /> Đánh dấu đã đăng
+                </Button>
+                <Button
+                    v-if="pickable && video.marked_posted"
+                    size="sm"
+                    variant="ghost"
+                    class="h-8 px-2 text-xs text-muted-foreground"
+                    :data-testid="`fork-kho-unmark-${video.id}`"
+                    @click.stop="emit('unmarkPosted')"
+                    @keydown.enter.stop
+                    @keydown.space.stop
+                >
+                    Bỏ đánh dấu đã đăng
+                </Button>
+                <Button
+                    v-if="canRemove"
+                    size="sm"
+                    variant="ghost"
+                    class="h-8 px-2 text-xs text-muted-foreground hover:text-destructive-text"
+                    title="Xoá video (vào thùng rác của app, khôi phục được)"
+                    :data-testid="`fork-kho-remove-${video.id}`"
+                    @click.stop="emit('remove')"
+                    @keydown.enter.stop
+                    @keydown.space.stop
+                >
+                    <IconTrash class="size-4" /> Xoá
+                </Button>
+            </div>
             <button
                 v-if="video.status === 'failed' && video.can_retry"
                 type="button"

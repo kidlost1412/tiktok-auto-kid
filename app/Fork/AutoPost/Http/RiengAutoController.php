@@ -260,6 +260,44 @@ final class RiengAutoController extends Controller
         return response()->json(['ok' => true, 'auto' => self::videoAuto($video->refresh(), RiengAutoSettings::get())]);
     }
 
+    /** Duyệt caption AI cho nhiều video cùng lúc: chỉ video đã có caption AI (ok/unsure); video khác bị bỏ qua kèm lý do. */
+    public function approveMany(Request $request): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        $in = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:500'], 'ids.*' => ['integer']]);
+        $approved = 0;
+        $skipped = [];
+
+        foreach (AutoVideo::query()->whereIn('id', array_map('intval', $in['ids']))->get() as $v) {
+            $ai = (array) data_get($v->meta, 'ai', []);
+
+            $why = match (true) {
+                ! $v->isRieng() => 'Không phải video Kho riêng.',
+                $v->status !== AutoVideo::NEW => 'Đã hẹn giờ hoặc đã đăng.',
+                $v->caption_source === 'kid' && filled($v->caption) => 'Caption anh tự viết, không cần duyệt.',
+                ! in_array($ai['state'] ?? null, ['ok', 'unsure'], true) || blank($ai['caption'] ?? null) => 'AI chưa viết caption.',
+                default => null,
+            };
+
+            if ($why !== null) {
+                $skipped[] = ['id' => (int) $v->id, 'name' => (string) $v->file_name, 'reason' => $why];
+
+                continue;
+            }
+
+            if (! ($ai['approved'] ?? false)) {
+                $meta = (array) $v->meta;
+                $meta['ai']['approved'] = true;
+                unset($meta['auto_error'], $meta['auto_error_at']);
+                $v->forceFill(['meta' => $meta])->save();
+            }
+
+            $approved++;
+        }
+
+        return response()->json(['ok' => true, 'approved' => $approved, 'skipped' => $skipped]);
+    }
+
     /**
      * Cho AI xem lại video ngay: chạy ở nền liền (không đợi lịch 2 phút), trang hỏi tiến độ qua videoState().
      * Giữ lời nói đã nghe lần trước (đỡ nghe lại).

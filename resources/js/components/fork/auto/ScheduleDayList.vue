@@ -418,6 +418,7 @@ const timeW = computed(() => (props.compact ? 'w-[46px]' : 'w-[58px]'));
                             dayjs(e.at).format('HH:mm')
                         }}</span>
                         <span
+                            :title="e.empty_detail?.join('\n') || undefined"
                             :class="
                                 cn(
                                     'truncate rounded-md border border-dashed',
@@ -427,9 +428,10 @@ const timeW = computed(() => (props.compact ? 'w-[46px]' : 'w-[58px]'));
                         >
                             Giờ trống —
                             {{
-                                e.empty_reason === 'chưa chọn giỏ hàng'
+                                e.empty_why ||
+                                (e.empty_reason === 'chưa chọn giỏ hàng'
                                     ? 'chưa chọn giỏ hàng'
-                                    : 'hết video đã có giỏ'
+                                    : 'hết video đã có giỏ')
                             }}
                         </span>
                     </div>

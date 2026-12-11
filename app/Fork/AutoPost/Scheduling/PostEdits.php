@@ -259,10 +259,10 @@ final class PostEdits
         ])->save();
     }
 
-    /** Video riêng anh đã "Đánh dấu đã đăng" (không có bài, không có kênh). */
+    /** Video (riêng hoặc Xưởng) anh đã "Đánh dấu đã đăng" (không có bài, không có kênh). */
     private static function isMarkedPosted(AutoVideo $video): bool
     {
-        return $video->isRieng() && $video->status === AutoVideo::POSTED && (bool) data_get($video->meta, 'marked_posted');
+        return $video->status === AutoVideo::POSTED && (bool) data_get($video->meta, 'marked_posted');
     }
 
     /** Video AI đã bỏ xếp lịch: cho bộ xếp lịch tự động lấy lại. */

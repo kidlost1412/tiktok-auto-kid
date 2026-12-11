@@ -6,6 +6,7 @@ namespace App\Fork\AutoPost\Http;
 
 use App\Fork\AutoPost\Hub\HubApi;
 use App\Fork\AutoPost\Hub\HubFiles;
+use App\Fork\AutoPost\Hub\HubOwnerActions;
 use App\Fork\AutoPost\Hub\HubOutboxItem;
 use App\Fork\AutoPost\HubText;
 use App\Fork\AutoPost\KhoStore;
@@ -54,6 +55,9 @@ final class KhoController extends Controller
 
     private const int PER_PAGE = 30;
 
+    /** "Chọn tất cả" và thao tác hàng loạt: tối đa bấy nhiêu video một lần. */
+    private const int SELECT_ALL_MAX = 1000;
+
     /** Mã lý do chờ (Readiness) dùng để lọc "video đang chờ vì ...". */
     private const array LY_DO = [
         Readiness::NO_CAPTION, Readiness::NO_CART, Readiness::CART_BROKEN, Readiness::PRODUCT_OFF, Readiness::CHANNEL_OFF,
@@ -101,11 +105,13 @@ final class KhoController extends Controller
         };
     }
 
-    public function index(Request $request): Response
+    /**
+     * Bộ lọc đang xem (tab, sản phẩm, lý do chờ, video cũ, tìm kiếm, ngày): dùng cho trang và cho "Chọn tất cả".
+     *
+     * @return array{tab: string, product: string, lyDo: string, showLegacy: bool, search: string, day: string}
+     */
+    private function readFilters(Request $request): array
     {
-        $this->authorizeOwner($request);
-        $kho = app(KhoStore::class);
-
         $tab = $request->query('tab');
         $tab = is_string($tab) && ($tab === 'all' || isset(self::TABS[$tab])) ? $tab : 'cho';
         $product = $request->query('product');
@@ -114,19 +120,68 @@ final class KhoController extends Controller
         $lyDo = is_string($lyDo) && in_array($lyDo, self::LY_DO, true) ? $lyDo : '';
         // Lọc theo lý do chờ chỉ có nghĩa với video `new` (tab "Chờ đăng").
         $lyDo !== '' && $tab = 'cho';
-        $showLegacy = $request->boolean('legacy');
-        $sort = $request->query('sort') === 'sap-dang' ? 'sap-dang' : 'moi';
         $search = $request->query('q');
         $search = is_string($search) ? trim(mb_substr($search, 0, 100)) : '';
-        $like = '%'.addcslashes($search, '%_'.chr(92)).'%';
-
-        // Bản ghi cũ (nguồn `ra`) ẩn mặc định.
-        // Video riêng của chủ app có trang "Kho riêng" riêng, không lẫn vào kho hub.
-        // Video của kênh đã xoá chỉ xem ở trang "Kênh đã xoá", không lẫn vào kho.
-        $base = fn () => AutoVideo::query()->notRieng()->whereNull('trashed_at')->when(! $showLegacy, fn ($q) => $q->where('source', '!=', 'ra'))
-            ->where(fn ($q) => $q->whereNull('social_account_id')->orWhereNotIn('social_account_id', DB::table('social_accounts')->whereNotNull('archived_at')->select('id')));
         $day = $request->query('day');
         $day = is_string($day) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) === 1 ? $day : '';
+
+        return ['tab' => $tab, 'product' => $product, 'lyDo' => $lyDo, 'showLegacy' => $request->boolean('legacy'), 'search' => $search, 'day' => $day];
+    }
+
+    /**
+     * Video của kho Xưởng: không lấy video riêng của chủ app (có trang "Kho riêng" riêng), video đã vào thùng rác,
+     * bản ghi cũ (nguồn `ra`, ẩn mặc định) và video của kênh đã xoá (chỉ xem ở trang "Kênh đã xoá").
+     *
+     * @return Builder<AutoVideo>
+     */
+    private function baseQuery(bool $showLegacy): Builder
+    {
+        return AutoVideo::query()->notRieng()->whereNull('trashed_at')->when(! $showLegacy, fn ($q) => $q->where('source', '!=', 'ra'))
+            ->where(fn ($q) => $q->whereNull('social_account_id')->orWhereNotIn('social_account_id', DB::table('social_accounts')->whereNotNull('archived_at')->select('id')));
+    }
+
+    /**
+     * Áp bộ lọc của trang lên `$q`. `$assessed` (đánh giá sẵn sàng) chỉ được gọi khi lọc theo lý do chờ.
+     *
+     * @param  Builder<AutoVideo>  $q
+     * @param  array{tab: string, product: string, lyDo: string, showLegacy: bool, search: string, day: string}  $f
+     * @param  callable(): array<int, array<string, mixed>>  $assessed
+     * @return Builder<AutoVideo>
+     */
+    private function applyFilters(Builder $q, array $f, callable $assessed): Builder
+    {
+        $like = '%'.addcslashes($f['search'], '%_'.chr(92)).'%';
+
+        return $q->tap(fn ($q) => $this->applyTab($q, $f['tab']))
+            ->when($f['day'] !== '', fn ($q) => $q->whereRaw($this->dayExpression($f['tab']).' = ?', [$f['day']]))
+            ->when($f['product'] !== '', fn ($q) => $q->where('product_code', $f['product']))
+            ->when($f['lyDo'] !== '', fn ($q) => $q->whereIn('id', collect($assessed())->filter(fn (array $a): bool => $a['code'] === $f['lyDo'])->keys()->all()))
+            ->when($f['search'] !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('caption', 'ilike', $like)
+                ->orWhere('file_name', 'ilike', $like)));
+    }
+
+    /**
+     * Video chọn được ở trang Kho Xưởng (bấm, kéo, "Chọn tất cả"): còn chờ hoặc lỗi, và mọi video Xưởng làm (để chuyển sang Kho riêng).
+     *
+     * @param  Builder<AutoVideo>  $q
+     * @return Builder<AutoVideo>
+     */
+    private function onlySelectable(Builder $q): Builder
+    {
+        return $q->where(fn ($w) => $w->whereIn('status', [AutoVideo::NEW, AutoVideo::FAILED])->orWhere('source', 'hub'));
+    }
+
+    public function index(Request $request): Response
+    {
+        $this->authorizeOwner($request);
+        $kho = app(KhoStore::class);
+
+        $filters = $this->readFilters($request);
+        ['tab' => $tab, 'product' => $product, 'lyDo' => $lyDo, 'showLegacy' => $showLegacy, 'search' => $search, 'day' => $day] = $filters;
+        $sort = $request->query('sort') === 'sap-dang' ? 'sap-dang' : 'moi';
+
+        $base = fn () => $this->baseQuery($showLegacy);
         $dayExpr = $this->dayExpression($tab);
 
         // Mỗi prop nặng nằm trong closure (Inertia chỉ chạy closure của prop được xin ở partial reload của bàn Thủ kho);
@@ -164,15 +219,7 @@ final class KhoController extends Controller
         $waiting = fn () => $once('waiting', fn () => $base()->where('status', AutoVideo::NEW)->get());
         $assessed = fn () => $once('assessed', fn () => $readiness->assess($waiting()));
 
-        $videos = fn () => $once('videos', fn () => $base()
-            ->with(['socialAccount:id,username,display_name,avatar_url', 'post:id,meta'])
-            ->tap(fn ($q) => $this->applyTab($q, $tab))
-            ->when($day !== '', fn ($q) => $q->whereRaw($dayExpr.' = ?', [$day]))
-            ->when($product !== '', fn ($q) => $q->where('product_code', $product))
-            ->when($lyDo !== '', fn ($q) => $q->whereIn('id', collect($assessed())->filter(fn (array $a): bool => $a['code'] === $lyDo)->keys()->all()))
-            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->where('caption', 'ilike', $like)
-                ->orWhere('file_name', 'ilike', $like)))
+        $videos = fn () => $once('videos', fn () => $this->applyFilters($base()->with(['socialAccount:id,username,display_name,avatar_url', 'post:id,meta']), $filters, $assessed)
             ->when(
                 $sort === 'sap-dang',
                 fn ($q) => $q->orderByRaw('scheduled_for asc nulls last'),
@@ -214,6 +261,8 @@ final class KhoController extends Controller
                 ->selectRaw($dayExpr.' as d')->whereRaw($dayExpr.' is not null')->groupByRaw($dayExpr)->orderByRaw($dayExpr.' desc')->limit(120)->pluck('d')
                 ->map(fn ($d): string => (string) $d)->values()->all(),
             'counts' => $counts,
+            // "Chọn tất cả N video (mọi trang)": số video chọn được theo bộ lọc đang xem.
+            'selectable_count' => fn (): int => $this->onlySelectable($this->applyFilters($base(), $filters, $assessed))->count(),
             'legacy_count' => fn (): int => AutoVideo::query()->where('source', 'ra')->count(),
             'blockers' => fn (): array => $this->blockers($readiness->summarize($assessed(), $waiting()), $assessed(), $waiting(), $products()),
             'videos' => function () use ($videos, $products, $assessed, $images, $readiness): array {
@@ -341,6 +390,92 @@ final class KhoController extends Controller
         }
 
         return response()->json(['ok' => true, 'retried' => $done, 'refused' => $refused]);
+    }
+
+    /** "Chọn tất cả": video chọn được theo bộ lọc đang xem (mọi trang), tối đa SELECT_ALL_MAX. Chỉ tính khi anh bấm. */
+    public function selectAll(Request $request): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        $f = $this->readFilters($request);
+        $readiness = app(Readiness::class);
+        $assessed = fn (): array => $readiness->assess($this->baseQuery($f['showLegacy'])->where('status', AutoVideo::NEW)->get());
+        $query = fn (): Builder => $this->onlySelectable($this->applyFilters($this->baseQuery($f['showLegacy']), $f, $assessed));
+        $total = $query()->count();
+
+        return response()->json([
+            'ok' => true,
+            'total' => $total,
+            'max' => self::SELECT_ALL_MAX,
+            'capped' => $total > self::SELECT_ALL_MAX,
+            'items' => $query()->orderByDesc('id')->limit(self::SELECT_ALL_MAX)->get(['id', 'file_name', 'status', 'source'])
+                ->map(fn (AutoVideo $v): array => ['id' => $v->id, 'file_name' => $v->file_name, 'status' => $v->status, 'source' => $v->source])->values()->all(),
+        ]);
+    }
+
+    /** "Đánh dấu đã đăng" hàng loạt: video Xưởng anh đăng tay ở chỗ khác. File ở yên chỗ cũ; mỗi video một kết quả. */
+    public function markPosted(Request $request, HubOwnerActions $actions): JsonResponse
+    {
+        return $this->bulk($request, fn (AutoVideo $v): array => ($why = $actions->markPosted($v)) === null
+            ? ['ok' => true, 'state' => 'done', 'message' => 'Đã đánh dấu đã đăng']
+            : ['ok' => false, 'state' => 'skipped', 'message' => $why]);
+    }
+
+    /** Bỏ dấu "đã đăng" đã đánh: video lại là "Chờ đăng". */
+    public function unmarkPosted(Request $request, HubOwnerActions $actions): JsonResponse
+    {
+        return $this->bulk($request, fn (AutoVideo $v): array => ($why = $actions->unmarkPosted($v)) === null
+            ? ['ok' => true, 'state' => 'done', 'message' => 'Đã bỏ đánh dấu đã đăng']
+            : ['ok' => false, 'state' => 'skipped', 'message' => $why]);
+    }
+
+    /**
+     * Xoá video Xưởng: vào thùng rác (file hub không bị đụng), hoặc `permanent` = xoá file mp4 ngay (chỉ video chưa xếp lịch).
+     * Video đã xếp lịch đi đường xoá sẵn có của PostEdits (có thể là "đang chờ xoá trên TikTok").
+     */
+    public function deleteVideos(Request $request, PostEdits $edits, HubOwnerActions $actions): JsonResponse
+    {
+        $permanent = $request->boolean('permanent');
+
+        return $this->bulk($request, function (AutoVideo $v) use ($edits, $actions, $permanent): array {
+            if ($permanent) {
+                return ($why = $actions->deleteNow($v)) === null
+                    ? ['ok' => true, 'state' => 'done', 'message' => 'Đã xoá vĩnh viễn']
+                    : ['ok' => false, 'state' => 'skipped', 'message' => $why];
+            }
+
+            try {
+                $r = $edits->remove($v);
+
+                return ['ok' => true, 'state' => (string) ($r['state'] ?? 'done'), 'message' => (string) ($r['message'] ?? '')];
+            } catch (RuntimeException $e) {
+                return ['ok' => false, 'state' => 'skipped', 'message' => $e->getMessage()];
+            }
+        });
+    }
+
+    /**
+     * Chạy `$fn` cho từng video Xưởng của chủ app trong `ids`, trả kết quả từng video.
+     *
+     * @param  callable(AutoVideo): array{ok: bool, state: string, message: string}  $fn
+     */
+    private function bulk(Request $request, callable $fn): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        $data = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:'.self::SELECT_ALL_MAX], 'ids.*' => ['integer'], 'permanent' => ['sometimes', 'boolean']]);
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $videos = $this->moveVideos($request, $ids)->keyBy('id');
+        $results = [];
+
+        foreach ($ids as $id) {
+            $v = $videos[$id] ?? null;
+            $results[] = ['id' => $id, ...($v === null ? ['ok' => false, 'state' => 'skipped', 'message' => 'Không tìm thấy video'] : $fn($v))];
+        }
+
+        return response()->json([
+            'ok' => true,
+            'done' => count(array_filter($results, fn (array $r): bool => $r['ok'] && $r['state'] === 'done')),
+            'results' => $results,
+        ]);
     }
 
     /** Video Xưởng của chủ app trong danh sách id (video kênh khác tài khoản bị bỏ). @return Collection<int, AutoVideo> */
@@ -793,6 +928,9 @@ final class KhoController extends Controller
             'posted_at' => $held ? null : $v->posted_at?->copy()->timezone($tz)->toIso8601String(),
             'reason' => $v->skip_reason,
             // Bài lỗi chắc chắn chưa lên TikTok thì hiện nút "Thử lại" (máy chủ vẫn kiểm lại khi bấm).
+            // Chọn được ở trang Kho Xưởng (bấm / kéo): còn chờ, lỗi, hoặc video Xưởng làm.
+            'marked_posted' => $v->status === AutoVideo::POSTED && (bool) data_get($v->meta, 'marked_posted'),
+            'selectable' => in_array($v->status, [AutoVideo::NEW, AutoVideo::FAILED], true) || $v->source === 'hub',
             'can_retry' => $v->status === AutoVideo::FAILED && app(RetryFailed::class)->refusal($v) === null,
             'readiness' => $assessment,
             'has_cover' => $v->isRieng() || (is_string(data_get($v->meta, 'anh_bia')) && data_get($v->meta, 'anh_bia') !== '') || app(HubFiles::class)->hasCoverUrl($v),

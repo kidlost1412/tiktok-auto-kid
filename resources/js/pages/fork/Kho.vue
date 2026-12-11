@@ -5,6 +5,7 @@ import { Link, router } from '@inertiajs/vue3';
 import {
     IconArchive,
     IconChecks,
+    IconCircleCheck,
     IconChevronDown,
     IconFolder,
     IconFolderShare,
@@ -12,6 +13,7 @@ import {
     IconRefresh,
     IconSearch,
     IconTable,
+    IconTrash,
     IconVideoOff,
     IconX,
 } from '@tabler/icons-vue';
@@ -23,7 +25,12 @@ import { groupByDay, type KhoVideo } from '@/components/fork/kho/kho';
 import KhoPager from '@/components/fork/kho/KhoPager.vue';
 import KhoSwitch from '@/components/fork/kho/KhoSwitch.vue';
 import MoveToRiengDialog from '@/components/fork/kho/MoveToRiengDialog.vue';
-import { postJson } from '@/components/fork/kho/rieng';
+import {
+    type BulkResult,
+    bulkToast,
+    callJson,
+    postJson,
+} from '@/components/fork/kho/rieng';
 import VideoCard from '@/components/fork/kho/VideoCard.vue';
 import AutoShell from '@/components/fork/shared/AutoShell.vue';
 import Callout from '@/components/fork/shared/Callout.vue';
@@ -49,6 +56,11 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+    confirm as confirmDialog,
+    confirmWithOption,
+} from '@/composables/useConfirm';
+import { useDragSelect } from '@/composables/useDragSelect';
 import dayjs from '@/dayjs';
 import { cn } from '@/lib/utils';
 
@@ -114,6 +126,8 @@ const props = defineProps<{
     };
     days: string[];
     counts: Record<string, number>;
+    /** Số video chọn được theo bộ lọc đang xem (cho "Chọn tất cả"). */
+    selectable_count?: number;
     legacy_count: number;
     blockers: Blocker[];
     videos: {
@@ -398,12 +412,32 @@ const openVideo = (v: KhoVideo) =>
         props.videos.data,
     );
 
-// ----- Chọn nhiều video lỗi để "Thử lại" một lần (chỉ video thử lại được mới chọn được).
+// ----- Chọn nhiều video (như Kho riêng): bấm / kéo / Shift, "Chọn tất cả", rồi chuyển Kho riêng, thử lại, đánh dấu đã đăng, xoá.
+// Nhớ cả khi sang trang khác: id -> thông tin đủ để biết làm được việc gì (không cần video còn ở trang đang xem).
+interface Pick {
+    file_name: string;
+    status: string;
+    source: string | null;
+}
+
+const SELECT_MAX = 1000;
 const selectMode = ref(false);
-const picked = ref<Record<number, true>>({});
+const picked = ref<Record<number, Pick>>({});
 const pickedIds = computed(() => Object.keys(picked.value).map(Number));
 const retrying = ref(false);
+const barVisible = computed(() => pickedIds.value.length > 0 || selectMode.value);
+const grid = ref<HTMLElement | null>(null);
 let lastIdx = -1;
+
+const pickOf = (v: {
+    file_name: string;
+    status: string;
+    source?: string | null;
+}): Pick => ({
+    file_name: v.file_name,
+    status: v.status,
+    source: v.source ?? null,
+});
 
 const clearPicked = () => {
     picked.value = {};
@@ -412,14 +446,21 @@ const clearPicked = () => {
 
 const toggleSelectMode = () => {
     selectMode.value = !selectMode.value;
+};
 
-    if (!selectMode.value) {
-        clearPicked();
-    }
+// Luôn gán một object MỚI cho `picked` (không sửa tại chỗ) để giao diện chắc chắn cập nhật.
+const setPicked = (fn: (next: typeof picked.value) => void) => {
+    const next = { ...picked.value };
+    fn(next);
+    picked.value = next;
 };
 
 // Bấm chọn / bỏ chọn; giữ Shift thì chọn cả đoạn từ video bấm trước đó.
 const togglePick = (v: KhoVideo, shift: boolean) => {
+    if (!v.selectable) {
+        return;
+    }
+
     const list = props.videos.data;
     const i = list.findIndex((x) => x.id === v.id);
     const on = !(v.id in picked.value);
@@ -427,34 +468,179 @@ const togglePick = (v: KhoVideo, shift: boolean) => {
         shift && lastIdx >= 0 && lastIdx !== i
             ? list.slice(Math.min(lastIdx, i), Math.max(lastIdx, i) + 1)
             : [v];
-    const next = { ...picked.value };
 
-    for (const x of range) {
-        if (!x.can_retry && x.source !== 'hub') {
-            continue;
+    setPicked((next) => {
+        for (const x of range) {
+            if (!x.selectable) {
+                continue;
+            }
+
+            if (on) {
+                next[x.id] = pickOf(x);
+            } else {
+                delete next[x.id];
+            }
         }
+    });
 
-        if (on) {
-            next[x.id] = true;
-        } else {
-            delete next[x.id];
-        }
-    }
-
-    picked.value = next;
     lastIdx = i;
 };
 
-// "Thử lại" chỉ áp cho video lỗi thử lại được; "Chuyển sang Kho riêng" cho video Xưởng làm.
-const pickedVideos = computed(() =>
-    props.videos.data.filter((v) => v.id in picked.value),
+// "Chọn tất cả" chọn mọi video chọn được theo bộ lọc hiện tại (mọi trang, tối đa 1000); danh sách chỉ tải khi anh bấm.
+const selectableCount = computed(() => props.selectable_count ?? 0);
+const capped = computed(() => selectableCount.value > SELECT_MAX);
+const selectAllIds = ref<number[]>([]);
+const selectingAll = ref(false);
+const allSelected = computed(
+    () =>
+        selectAllIds.value.length > 0 &&
+        selectAllIds.value.every((id) => id in picked.value),
 );
+const pagePlain = computed(() => props.videos.data.filter((v) => v.selectable));
+
+// Đổi bộ lọc hoặc số lượng thì danh sách "Chọn tất cả" đã tải không còn đúng nữa.
+watch(
+    () => JSON.stringify([props.filters, props.selectable_count]),
+    () => {
+        selectAllIds.value = [];
+    },
+);
+
+const selectAllQuery = (): string => {
+    const f = props.filters;
+    const q = new URLSearchParams({ tab: f.tab });
+
+    if (f.product) {
+        q.set('product', f.product);
+    }
+
+    if (f.legacy) {
+        q.set('legacy', '1');
+    }
+
+    for (const k of ['q', 'day', 'ly_do'] as const) {
+        if (f[k]) {
+            q.set(k, f[k]);
+        }
+    }
+
+    return q.toString();
+};
+
+// Ô "Chọn tất cả": để trình duyệt tự đổi dấu tick rồi đặt lại theo trạng thái thật sau khi chọn/bỏ chọn xong.
+const onSelectAllChange = (e: Event) => {
+    const el = e.target as HTMLInputElement;
+    void toggleAll().finally(() => {
+        el.checked = allSelected.value;
+    });
+};
+
+const toggleAll = async () => {
+    if (selectingAll.value) {
+        return;
+    }
+
+    if (allSelected.value) {
+        const ids = selectAllIds.value;
+
+        setPicked((next) => {
+            for (const id of ids) {
+                delete next[id];
+            }
+        });
+
+        return;
+    }
+
+    selectingAll.value = true;
+
+    try {
+        const r = await callJson<{
+            total: number;
+            max: number;
+            capped: boolean;
+            items: (Pick & { id: number })[];
+        }>('GET', `/auto/kho/chon-tat-ca?${selectAllQuery()}`);
+
+        if (!r.ok || !r.data) {
+            toast.error('Chưa chọn được, anh thử lại');
+
+            return;
+        }
+
+        selectAllIds.value = r.data.items.map((s) => s.id);
+        setPicked((next) => {
+            for (const s of r.data!.items) {
+                next[s.id] = pickOf(s);
+            }
+        });
+
+        if (!r.data.items.length) {
+            toast.info('Không có video nào để chọn');
+        } else if (r.data.capped) {
+            toast.info(
+                `Chỉ chọn tối đa ${r.data.max} video một lần (còn ${r.data.total - r.data.items.length} video nữa, làm xong anh chọn tiếp)`,
+            );
+        }
+    } finally {
+        selectingAll.value = false;
+    }
+};
+
+// Chọn các video chọn được ngay trên trang đang xem.
+const selectPage = () => {
+    setPicked((next) => {
+        for (const v of pagePlain.value) {
+            next[v.id] = pickOf(v);
+        }
+    });
+};
+
+// Kéo để chọn, phím tắt Ctrl+A / Esc: dùng chung với Kho riêng.
+const { band, holdingId, onDragStart, onContextMenu, dragging, suppressed } =
+    useDragSelect({
+        grid,
+        picked,
+        entry: (id) => {
+            const x = props.videos.data.find((v) => v.id === id);
+
+            return x?.selectable ? pickOf(x) : null;
+        },
+        shortcutsActive: () => selectMode.value || pickedIds.value.length > 0,
+        selectAll: () => void toggleAll(),
+        escape: () => {
+            if (pickedIds.value.length) {
+                clearPicked();
+            } else {
+                selectMode.value = false;
+            }
+        },
+    });
+
+const onCardToggle = (v: KhoVideo, shift: boolean) => {
+    if (!suppressed()) {
+        togglePick(v, shift);
+    }
+};
+
+const onCardOpen = (v: KhoVideo) => {
+    if (!suppressed()) {
+        openVideo(v);
+    }
+};
+
+// "Thử lại" cho video lỗi (máy chủ kiểm lại từng video); "Chuyển sang Kho riêng" cho video Xưởng làm.
 const retryIds = computed(() =>
-    pickedVideos.value.filter((v) => v.can_retry).map((v) => v.id),
+    Object.entries(picked.value)
+        .filter(([, p]) => p.status === 'failed')
+        .map(([id]) => Number(id)),
 );
 const moveIds = computed(() =>
-    pickedVideos.value.filter((v) => v.source === 'hub').map((v) => v.id),
+    Object.entries(picked.value)
+        .filter(([, p]) => p.source === 'hub')
+        .map(([id]) => Number(id)),
 );
+const MOVE_MAX = 300;
 const moveOpen = ref(false);
 
 const moved = () => {
@@ -471,34 +657,141 @@ const retryPicked = async () => {
 
     retrying.value = true;
 
-    const r = await postJson<{
-        retried: number;
-        refused: { id: number; reason: string }[];
-    }>('/auto/kho/thu-lai-nhieu', { ids });
+    let retried = 0;
+    const refused: { id: number; reason: string }[] = [];
+    let failed = false;
+
+    // Máy chủ nhận tối đa 200 video mỗi lần.
+    for (let i = 0; i < ids.length && !failed; i += 200) {
+        const r = await postJson<{
+            retried: number;
+            refused: { id: number; reason: string }[];
+        }>('/auto/kho/thu-lai-nhieu', { ids: ids.slice(i, i + 200) });
+
+        if (r) {
+            retried += r.retried;
+            refused.push(...r.refused);
+        } else {
+            failed = true;
+        }
+    }
 
     retrying.value = false;
 
-    if (!r) {
+    if (failed && !retried && !refused.length) {
         toast.error('Chưa thử lại được, anh thử lại sau.');
 
         return;
     }
 
-    if (r.retried > 0) {
+    if (retried > 0) {
         toast.success(
-            `Đã đưa ${r.retried} video về kho. App sẽ xếp lịch đăng lại ở lượt kế tiếp.`,
+            `Đã đưa ${retried} video về kho. App sẽ xếp lịch đăng lại ở lượt kế tiếp.`,
         );
     }
 
-    if (r.refused.length) {
+    if (refused.length) {
         toast.warning(
-            `${r.refused.length} video chưa thử lại được: ${r.refused[0].reason}`,
+            `${refused.length} video chưa thử lại được: ${refused[0].reason}`,
         );
     }
 
     clearPicked();
     // reload() giữ nguyên bộ lọc, trang đang xem và vị trí cuộn.
     router.reload();
+};
+
+const reloadVideos = () => router.reload();
+
+const bulkCall = async (url: string, body: Record<string, unknown>) => {
+    const r = await callJson<{ ok: boolean; results?: BulkResult[] }>(
+        'POST',
+        url,
+        body,
+    );
+
+    if (!r.ok || !r.data?.results) {
+        toast.error('Chưa làm được, anh thử lại');
+
+        return null;
+    }
+
+    return r.data.results;
+};
+
+// "Đánh dấu đã đăng": video Xưởng anh đã đăng tay ở chỗ khác; app thôi không đăng, file ở yên.
+const markPosted = async (ids: number[]) => {
+    if (
+        !(await confirmDialog({
+            title: `Đánh dấu ${ids.length} video là đã đăng?`,
+            description: `Đánh dấu ${ids.length} video là đã đăng? App sẽ không đăng các video này nữa. File video vẫn ở yên trong thư mục Xưởng.`,
+            confirmText: 'Đánh dấu đã đăng',
+        }))
+    ) {
+        return;
+    }
+
+    const results = await bulkCall('/auto/kho/danh-dau-da-dang', { ids });
+
+    if (results) {
+        bulkToast(results, (n) => `Đã đánh dấu ${n} video đã đăng`);
+        clearPicked();
+        reloadVideos();
+    }
+};
+
+const unmarkPosted = async (ids: number[]) => {
+    const results = await bulkCall('/auto/kho/bo-danh-dau-da-dang', { ids });
+
+    if (results) {
+        bulkToast(
+            results,
+            (n) => `Đã bỏ đánh dấu ${n} video, về lại Chờ đăng`,
+        );
+        reloadVideos();
+    }
+};
+
+// Xoá video: vào thùng rác (khôi phục được), hoặc tick "xoá hẳn luôn" để xoá file mp4 trong thư mục Xưởng ngay.
+const removeVideos = async (ids: number[]) => {
+    const n = ids.length;
+    const trashDays = (
+        await callJson<{ days?: number }>('GET', '/auto/thung-rac/so-ngay')
+    ).data?.days;
+    const { ok, ticked } = await confirmWithOption({
+        title: `Xoá ${n} video?`,
+        description: `Xoá ${n} video? Video được chuyển vào thùng rác của app (khôi phục được trong ${trashDays ?? 30} ngày). File trong thư mục Xưởng không bị đụng tới.`,
+        confirmText: 'Xoá',
+        destructive: true,
+        option: {
+            label: 'Xoá hẳn luôn, không vào thùng rác (xoá file mp4 ngay)',
+            checked: {
+                title: 'Xoá vĩnh viễn?',
+                description: `Xoá vĩnh viễn ${n} video? File mp4 trong thư mục Xưởng bị xoá, video trả về Xưởng. Không khôi phục được.`,
+                confirmText: 'Xoá vĩnh viễn',
+            },
+        },
+    });
+
+    if (!ok) {
+        return;
+    }
+
+    const results = await bulkCall('/auto/kho/xoa-video', {
+        ids,
+        permanent: ticked,
+    });
+
+    if (results) {
+        bulkToast(
+            results,
+            (c) =>
+                ticked ? `Đã xoá vĩnh viễn ${c} video` : `Đã xoá ${c} video`,
+            'Có video đang chờ xoá trên TikTok, xong sẽ vào thùng rác.',
+        );
+        clearPicked();
+        reloadVideos();
+    }
 };
 
 // Không đọc số cũ: tự làm mới mỗi 30 giây khi tab đang mở (chỉ tải lại dữ liệu, không đặt lại bộ lọc hay hộp thoại).
@@ -510,6 +803,7 @@ const pollProps = (): string[] => [
     'filters',
     'videos',
     'counts',
+    'selectable_count',
     'products',
     'hub',
     'updated_at',
@@ -549,7 +843,8 @@ onMounted(() => {
             document.visibilityState !== 'visible' ||
             visiting ||
             pollCancel ||
-            retrying.value
+            retrying.value ||
+            dragging()
         ) {
             return;
         }
@@ -714,6 +1009,7 @@ const description = computed(
                 )
             "
             data-testid="fork-kho-filters"
+            data-no-band
         >
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div class="max-w-full overflow-x-auto">
@@ -786,7 +1082,7 @@ const description = computed(
                         :variant="selectMode ? 'default' : 'outline'"
                         :aria-pressed="selectMode"
                         aria-label="Chọn nhiều video"
-                        title="Bật để chọn nhiều video lỗi rồi thử lại một lần (giữ Shift để chọn một dãy)"
+                        title="Bật để bấm vào video là chọn, hoặc kéo ngón tay / chuột qua nhiều video để chọn cả loạt"
                         data-testid="fork-kho-select-mode"
                         @click="toggleSelectMode"
                     >
@@ -868,7 +1164,59 @@ const description = computed(
                     <IconX class="size-3.5" /> Xoá bộ lọc
                 </Button>
             </div>
+
+            <div
+                class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+            >
+                <label class="flex cursor-pointer items-center gap-2">
+                    <input
+                        type="checkbox"
+                        class="size-5 cursor-pointer accent-[var(--primary)]"
+                        :checked="allSelected"
+                        :disabled="!selectableCount || selectingAll"
+                        data-testid="fork-kho-select-all"
+                        @change="onSelectAllChange"
+                    />
+                    Chọn tất cả {{ selectableCount }} video (mọi trang)
+                </label>
+                <button
+                    v-if="pagePlain.length"
+                    type="button"
+                    class="text-primary underline-offset-2 hover:underline"
+                    data-testid="fork-kho-select-page"
+                    @click="selectPage"
+                >
+                    Chọn {{ pagePlain.length }} video trong trang này
+                </button>
+                <span
+                    v-if="capped"
+                    class="text-xs text-warning"
+                    data-testid="fork-kho-select-cap"
+                    >Chỉ chọn tối đa {{ SELECT_MAX }} video một lần</span
+                >
+            </div>
+            <p
+                v-if="selectMode"
+                class="w-full text-xs text-muted-foreground"
+                data-testid="fork-kho-hint"
+            >
+                Mẹo: giữ Shift để chọn một dãy, kéo chuột để quét chọn, Ctrl+A
+                chọn tất cả, Esc bỏ chọn.
+            </p>
         </section>
+
+        <!-- Khung chọn khi kéo -->
+        <div
+            v-if="band"
+            class="pointer-events-none fixed z-50 rounded-sm border border-primary bg-primary/15"
+            :style="{
+                left: band.left + 'px',
+                top: band.top + 'px',
+                width: band.width + 'px',
+                height: band.height + 'px',
+            }"
+            data-testid="fork-kho-band"
+        />
 
         <!-- Lưới video -->
         <section
@@ -908,31 +1256,47 @@ const description = computed(
                     @go="(n: number) => go({ page: n })"
                 />
                 <div
-                    v-for="g in groups"
-                    :key="g.key"
-                    class="flex flex-col gap-3"
+                    ref="grid"
+                    class="flex flex-col gap-6 select-none [-webkit-touch-callout:none]"
+                    data-testid="fork-kho-grid"
+                    @dragstart="onDragStart"
+                    @contextmenu="onContextMenu"
                 >
-                    <h3
-                        v-if="grouped"
-                        class="flex items-baseline gap-2 text-sm font-semibold"
-                    >
-                        {{ g.label }}
-                        <span class="text-xs font-normal text-muted-foreground"
-                            >{{ g.items.length }} video</span
-                        >
-                    </h3>
                     <div
-                        class="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(232px,1fr))]"
+                        v-for="g in groups"
+                        :key="g.key"
+                        class="flex flex-col gap-3"
                     >
-                        <VideoCard
-                            v-for="v in g.items"
-                            :key="v.id"
-                            :video="v"
-                            :select-mode="selectMode"
-                            :selected="v.id in picked"
-                            @open="openVideo(v)"
-                            @toggle="(shift: boolean) => togglePick(v, shift)"
-                        />
+                        <h3
+                            v-if="grouped"
+                            class="flex items-baseline gap-2 text-sm font-semibold"
+                        >
+                            {{ g.label }}
+                            <span
+                                class="text-xs font-normal text-muted-foreground"
+                                >{{ g.items.length }} video</span
+                            >
+                        </h3>
+                        <div
+                            class="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(232px,1fr))]"
+                        >
+                            <VideoCard
+                                v-for="v in g.items"
+                                :key="v.id"
+                                :video="v"
+                                pickable
+                                :select-mode="selectMode"
+                                :selected="v.id in picked"
+                                :holding="holdingId === v.id"
+                                @open="onCardOpen(v)"
+                                @toggle="
+                                    (shift: boolean) => onCardToggle(v, shift)
+                                "
+                                @mark-posted="markPosted([v.id])"
+                                @unmark-posted="unmarkPosted([v.id])"
+                                @remove="removeVideos([v.id])"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>
@@ -993,13 +1357,14 @@ const description = computed(
             />
         </section>
 
-        <!-- Thanh thao tác dính ở đáy: video lỗi đã chọn -->
+        <!-- Thanh thao tác dính ở đáy: số video đã chọn + việc làm tiếp -->
         <div
-            v-if="selectMode"
-            class="sticky bottom-3 z-30 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-md"
+            v-if="barVisible"
+            class="sticky bottom-3 z-30 flex flex-wrap items-center gap-2 rounded-xl border bg-card/95 p-3 shadow-xl backdrop-blur"
             data-testid="fork-kho-bar"
+            data-no-band
         >
-            <div class="min-w-0 flex-1 text-sm">
+            <div class="min-w-fit flex-1 text-sm whitespace-nowrap">
                 <b
                     v-if="pickedIds.length"
                     class="tabular-nums"
@@ -1007,9 +1372,7 @@ const description = computed(
                     >Đã chọn {{ pickedIds.length }} video</b
                 >
                 <span v-else class="text-muted-foreground"
-                    >Bấm vào video để chọn, giữ Shift để chọn một dãy. Video lỗi
-                    chắc chắn chưa lên TikTok thì thử lại được; video Xưởng làm
-                    thì chuyển được sang Kho riêng.</span
+                    >Chạm hoặc kéo qua các video để chọn.</span
                 >
             </div>
             <Button
@@ -1021,15 +1384,41 @@ const description = computed(
                 <IconX class="size-4" /> Bỏ chọn
             </Button>
             <Button
-                v-if="!pickedIds.length"
+                v-if="selectMode && !pickedIds.length"
                 variant="outline"
                 size="sm"
-                @click="toggleSelectMode"
+                @click="selectMode = false"
                 >Xong</Button
             >
+            <template v-if="pickedIds.length">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="fork-kho-pick-mark"
+                    @click="markPosted(pickedIds)"
+                >
+                    <IconCircleCheck class="size-4" /> Đánh dấu đã đăng
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    class="text-destructive-text"
+                    data-testid="fork-kho-pick-delete"
+                    @click="removeVideos(pickedIds)"
+                >
+                    <IconTrash class="size-4" /> Xoá video
+                </Button>
+            </template>
             <Button
                 v-if="moveIds.length"
                 variant="outline"
+                size="sm"
+                :disabled="moveIds.length > MOVE_MAX"
+                :title="
+                    moveIds.length > MOVE_MAX
+                        ? `Chuyển tối đa ${MOVE_MAX} video một lần`
+                        : undefined
+                "
                 data-testid="fork-kho-move-many"
                 @click="moveOpen = true"
             >
@@ -1038,6 +1427,7 @@ const description = computed(
             </Button>
             <Button
                 v-if="retryIds.length"
+                size="sm"
                 :disabled="retrying"
                 data-testid="fork-kho-retry-many"
                 @click="retryPicked"

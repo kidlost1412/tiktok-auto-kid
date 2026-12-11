@@ -1,5 +1,7 @@
 // Kiểu dữ liệu + hàm gọi máy chủ dùng chung của trang Kho riêng.
 
+import { toast } from 'vue-sonner';
+
 import type { BatchAccount } from '@/components/fork/kho/BatchDialog.vue';
 import type { ScheduleWhere } from '@/components/fork/kho/kho';
 
@@ -386,3 +388,30 @@ export async function postJson<T = Record<string, unknown>>(
         return null;
     }
 }
+
+export type BulkResult = { id: number; ok: boolean; state: string; message: string };
+
+// Tóm tắt kết quả từng video: "Đã ... N video" + lý do các video bị bỏ qua.
+export const bulkToast = (
+    results: BulkResult[],
+    doneText: (n: number) => string,
+    pendingText = '',
+) => {
+    const done = results.filter((r) => r.ok && r.state === 'done').length;
+    const pending = results.filter((r) => r.ok && r.state !== 'done');
+    const skipped = results.filter((r) => !r.ok);
+    const reasons = [...new Set(skipped.map((r) => r.message))].join('; ');
+    const lines = [
+        done ? doneText(done) : '',
+        pending.length && pendingText ? pendingText : '',
+        skipped.length ? `Bỏ qua ${skipped.length} video: ${reasons}` : '',
+    ].filter(Boolean);
+
+    if (!done && !pending.length) {
+        toast.error(lines.join('. ') || 'Chưa làm được, anh thử lại');
+    } else if (skipped.length) {
+        toast.warning(lines.join('. '));
+    } else {
+        toast.success(lines.join('. '));
+    }
+};
