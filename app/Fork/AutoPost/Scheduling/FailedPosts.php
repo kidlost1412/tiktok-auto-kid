@@ -182,7 +182,7 @@ final class FailedPosts
     private function videoState(AutoVideo $v, ?Post $post, string $kind): string
     {
         if ($kind === 'job') {
-            $at = ($post?->scheduled_at ?? $v->scheduled_for)?->format('H:i d/m');
+            $at = CarbonImmutable::make($post?->scheduled_at ?? $v->scheduled_for)?->setTimezone(Planner::zone())->format('H:i d/m');
 
             return filled(data_get($post?->meta, self::RETRY_WANTED))
                 ? 'Video này: đang xếp hàng, app tự đăng lại khi kênh rảnh.'
