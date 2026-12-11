@@ -29,7 +29,7 @@ class RiengAiCommand extends Command
     public static function launch(?int $videoId = null): void
     {
         // Không bao giờ tự sinh tiến trình con khi chạy test (từng làm treo máy).
-        if (app()->runningUnitTests()) {
+        if (app()->runningUnitTests() || RiengAiStatus::paused()) {
             return;
         }
 
@@ -53,8 +53,35 @@ class RiengAiCommand extends Command
         (new Process(['sh', '-c', 'nohup '.escapeshellarg($php).' '.escapeshellarg(base_path('artisan')).' '.implode(' ', $args).' > /dev/null 2>&1 &'], base_path()))->setTimeout(15)->run();
     }
 
+    /**
+     * Tắt mọi tiến trình `fork:rieng-ai` đang chạy (cả cây con: codex...) và trả khoá "đang xem" của các video.
+     * Không bao giờ chạy khi test.
+     */
+    public static function stopWorkers(): void
+    {
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
+        $kill = PHP_OS_FAMILY === 'Windows'
+            ? ['powershell', '-NoProfile', '-Command', 'Get-CimInstance Win32_Process -Filter "CommandLine LIKE \'%fork:rieng-ai%\' AND ProcessId <> '.getmypid().' AND Name <> \'powershell.exe\'" | ForEach-Object { taskkill /PID $_.ProcessId /T /F }']
+            : ['pkill', '-f', 'fork:rieng-ai'];
+
+        try {
+            (new Process($kill))->setTimeout(30)->run();
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     public function handle(RiengAnalyzer $analyzer, ChatGptAccounts $accounts): int
     {
+        if (RiengAiStatus::paused()) {
+            $this->line('AI xem video đang tạm dừng.');
+
+            return self::SUCCESS;
+        }
+
         if (filled($this->option('video'))) {
             $video = AutoVideo::query()->find((int) $this->option('video'));
 
@@ -90,7 +117,7 @@ class RiengAiCommand extends Command
         RiengAiStatus::beat(['dang' => true]);
 
         foreach ($analyzer->pending(max(1, (int) $this->option('limit'))) as $video) {
-            if (microtime(true) > $until) {
+            if (microtime(true) > $until || RiengAiStatus::paused()) {
                 break;
             }
 

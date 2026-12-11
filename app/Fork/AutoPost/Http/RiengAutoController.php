@@ -99,10 +99,38 @@ final class RiengAutoController extends Controller
     public function aiRunNow(Request $request, ChatGptAccounts $accounts, RiengAnalyzer $analyzer): JsonResponse
     {
         $this->authorizeOwner($request);
+
+        if (RiengAiStatus::paused()) {
+            return response()->json(['ok' => false, 'error' => 'AI đang tạm dừng, anh bấm "Tiếp tục AI xem video" trước nhé.'], 422);
+        }
+
         $analyzer->retryNow();
         RiengAiStatus::beat(['dang' => true, 'note' => 'anh vừa bấm cho AI xem ngay']);
         RiengAiCommand::launch();
         Cache::forget('fork-rieng:ai-status');
+
+        return response()->json(RiengAiStatus::get($accounts));
+    }
+
+    /** Nút "Dừng AI xem video": tắt tiến trình AI đang chạy, trả khoá video, và nhớ lại để lịch không tự chạy tiếp. */
+    public function aiStop(Request $request, ChatGptAccounts $accounts, RiengAnalyzer $analyzer): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        RiengAiStatus::setPaused(true);
+        RiengAiCommand::stopWorkers();
+        $analyzer->releaseStuck();
+        RiengAiStatus::beat(['dang' => false, 'note' => 'anh đã dừng AI']);
+        Cache::forget('fork-rieng:ai-status');
+
+        return response()->json(RiengAiStatus::get($accounts));
+    }
+
+    /** Nút "Tiếp tục AI xem video": bỏ cờ tạm dừng, AI chạy lại theo lịch (và chạy ngay một lượt). */
+    public function aiResume(Request $request, ChatGptAccounts $accounts): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        RiengAiStatus::setPaused(false);
+        RiengAiCommand::launch();
 
         return response()->json(RiengAiStatus::get($accounts));
     }
@@ -152,7 +180,7 @@ final class RiengAutoController extends Controller
         $limits = $accounts->limits($id);
         $known = self::accountModels($accounts);
 
-        return response()->json(['ok' => $limits !== null, 'limits' => $limits, 'models' => $known === [] ? RiengAutoSettings::MODELS : $known, 'models_from_accounts' => $known !== [], 'model_effective' => $this->effectiveModel($accounts, $known)]);
+        return response()->json(['ok' => $limits !== null, 'limits' => $limits, 'models' => self::ladderModels($known), 'models_from_accounts' => $known !== [], 'model_effective' => $this->effectiveModel($accounts, $known)]);
     }
 
     public function removeChatGpt(Request $request, ChatGptAccounts $accounts, string $id): JsonResponse
@@ -252,6 +280,10 @@ final class RiengAutoController extends Controller
 
         if ($video->status !== AutoVideo::NEW) {
             return response()->json(['ok' => false, 'error' => 'Video này đã hẹn giờ hoặc đã đăng.'], 422);
+        }
+
+        if (RiengAiStatus::paused()) {
+            return response()->json(['ok' => false, 'error' => 'AI đang tạm dừng, anh bấm "Tiếp tục AI xem video" trước nhé.'], 422);
         }
 
         $meta = (array) $video->meta;
@@ -386,6 +418,7 @@ final class RiengAutoController extends Controller
             // Model tài khoản dùng được đã biết: model đã chọn không có thì app dùng model mặc định của tài khoản.
             'models_from_accounts' => $known !== [],
             'model_effective' => $this->effectiveModel($accounts, $known),
+            'ai_paused' => RiengAiStatus::paused(),
             'efforts' => RiengAutoSettings::EFFORTS,
             'codex_installed' => ($cli = $accounts->cliStatus())['installed'],
             'speech' => app(RiengSpeech::class)->status(),

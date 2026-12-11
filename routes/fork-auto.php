@@ -148,6 +148,8 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
         Route::post('tu-dong/codex-cli', [RiengAutoController::class, 'installCli'])->middleware('throttle:6,1')->name('auto.codex.install');
         Route::get('tu-dong/ai-trang-thai', [RiengAutoController::class, 'aiStatus'])->name('auto.rieng.ai.status');
         Route::post('tu-dong/ai-chay-ngay', [RiengAutoController::class, 'aiRunNow'])->middleware('throttle:10,1')->name('auto.rieng.ai.run');
+        Route::post('tu-dong/ai-dung', [RiengAutoController::class, 'aiStop'])->middleware('throttle:10,1')->name('auto.rieng.ai.stop');
+        Route::post('tu-dong/ai-tiep-tuc', [RiengAutoController::class, 'aiResume'])->middleware('throttle:10,1')->name('auto.rieng.ai.resume');
         Route::post('tu-dong/ai-thu-lai', [RiengAutoController::class, 'retryAi'])->middleware('throttle:10,1')->name('auto.rieng.ai.retry');
         Route::post('tu-dong/chatgpt', [RiengAutoController::class, 'addChatGpt'])->middleware('throttle:10,1')->name('auto.chatgpt.add');
         Route::get('tu-dong/chatgpt/{id}', [RiengAutoController::class, 'chatGptStatus'])->where('id', 'tk-[a-z0-9]{8}')->name('auto.chatgpt.status');

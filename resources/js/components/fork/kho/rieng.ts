@@ -229,6 +229,7 @@ export interface AutoPayload {
     models_from_accounts: boolean;
     /** Model app thật sự dùng khi model đã chọn không có ở tài khoản nào. */
     model_effective: string | null;
+    ai_paused: boolean;
     efforts: Record<string, string>;
     codex_installed: boolean;
     cli: CliStatus;
@@ -285,6 +286,7 @@ export interface AiStatus {
     detail: string | null;
     fix?: 'settings';
     can_run: boolean;
+    paused: boolean;
     running: {
         id: number;
         file_name: string;
