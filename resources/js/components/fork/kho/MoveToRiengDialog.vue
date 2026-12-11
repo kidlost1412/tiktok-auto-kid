@@ -153,11 +153,14 @@ const confirm = async () => {
     }
 
     sending.value = true;
+    // Xoá thông báo của lần chuyển trước (cảnh báo giữ 12 giây) để không lẫn với kết quả lần này.
+    toast.dismiss();
     const r = await postJson<{
         ok: boolean;
         folder: string;
         moved: number;
         queued: number;
+        stale?: number;
         skipped: { id: number; name: string; reason: string }[];
     }>('/auto/kho/chuyen-rieng', {
         ...payload(),
@@ -175,6 +178,10 @@ const confirm = async () => {
 
     if (r.moved > 0) {
         toast.success(`Đã chuyển ${r.moved} video sang Kho riêng ${r.folder}.`);
+    }
+
+    if (r.stale) {
+        toast.info('File cũ trong Xưởng đang bận, app sẽ tự xoá sau — video đã chuyển xong.');
     }
 
     if (r.queued > 0) {

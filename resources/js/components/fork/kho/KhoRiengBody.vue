@@ -889,6 +889,34 @@ const openBatch = (items: BatchItem[]) => {
 };
 
 const postPicked = () => openBatch(pickedItems.value);
+
+// Duyệt caption AI của các video đang chọn (video chưa có caption AI được bỏ qua).
+const approvePicked = async () => {
+    const r = await postJson<{
+        approved: number;
+        skipped: { reason: string }[];
+    }>('/auto/kho/rieng/video/duyet-caption', {
+        ids: pickedItems.value.map((i) => i.id),
+    });
+
+    if (!r) {
+        toast.error('Chưa duyệt được, anh thử lại');
+
+        return;
+    }
+
+    if (r.approved > 0) {
+        toast.success(`Đã duyệt ${r.approved} caption`);
+    }
+
+    if (r.skipped.length) {
+        toast.info(
+            `${r.skipped.length} video chưa duyệt: ${r.skipped[0].reason}`,
+        );
+    }
+
+    reloadVideos();
+};
 const postQueue = () => {
     queueOpen.value = false;
     openBatch(
@@ -2444,6 +2472,16 @@ defineExpose({ scan, busy });
                 </Button>
             </template>
             <template v-if="pickedItems.length">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="fork-rieng-pick-approve"
+                    @click="approvePicked"
+                >
+                    <IconChecks class="size-4" /> Duyệt caption ({{
+                        pickedItems.length
+                    }})
+                </Button>
                 <Button
                     variant="outline"
                     size="sm"
