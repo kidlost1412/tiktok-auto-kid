@@ -5,6 +5,7 @@ import {
     IconAlertTriangle,
     IconCircleCheck,
     IconLoader2,
+    IconPlayerPause,
     IconPlayerPlay,
     IconEye,
 } from '@tabler/icons-vue';
@@ -97,6 +98,23 @@ const runNow = async () => {
     }
 };
 
+const toggle = async (stop: boolean) => {
+    starting.value = true;
+    const r = await callJson<AiStatus>(
+        'POST',
+        `/auto/kho/rieng/tu-dong/${stop ? 'ai-dung' : 'ai-tiep-tuc'}`,
+    );
+    starting.value = false;
+
+    if (r.ok && r.data) {
+        st.value = r.data;
+        toast.success(stop ? 'Đã dừng AI xem video' : 'AI xem video chạy lại');
+        emit('changed');
+    } else {
+        toast.error('Chưa làm được, anh bấm lại nhé');
+    }
+};
+
 onMounted(async () => {
     await load();
     schedule();
@@ -165,6 +183,17 @@ defineExpose({ reload: load });
             >Mở cài đặt</Button
         >
         <Button
+            v-else-if="st.paused"
+            size="sm"
+            class="h-8"
+            :disabled="starting"
+            data-testid="fork-rieng-ai-resume"
+            @click="toggle(false)"
+        >
+            <IconPlayerPlay class="size-4" />
+            Tiếp tục AI xem video
+        </Button>
+        <Button
             v-else-if="st.can_run && !st.running"
             size="sm"
             variant="outline"
@@ -176,6 +205,18 @@ defineExpose({ reload: load });
             <IconLoader2 v-if="starting" class="size-4 animate-spin" />
             <IconPlayerPlay v-else class="size-4" />
             Cho AI xem ngay
+        </Button>
+        <Button
+            v-if="st.running && !st.paused"
+            size="sm"
+            variant="outline"
+            class="h-8 bg-background"
+            :disabled="starting"
+            data-testid="fork-rieng-ai-stop"
+            @click="toggle(true)"
+        >
+            <IconPlayerPause class="size-4" />
+            Dừng AI xem video
         </Button>
     </div>
 </template>
