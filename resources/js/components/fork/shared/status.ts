@@ -127,7 +127,7 @@ export const statusMeta: Record<string, StatusMeta> = {
         tone: 'info',
     },
     posted: { label: 'Đã đăng', icon: IconCircleCheck, tone: 'success' },
-    failed: { label: 'Lỗi', icon: IconAlertCircle, tone: 'danger' },
+    failed: { label: 'Lỗi đăng', icon: IconAlertCircle, tone: 'danger' },
     skipped: { label: 'Bỏ qua', icon: IconPlayerSkipForward, tone: 'neutral' },
     projected: {
         label: 'Dự kiến',

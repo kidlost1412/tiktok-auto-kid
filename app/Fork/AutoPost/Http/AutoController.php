@@ -19,6 +19,7 @@ use App\Fork\AutoPost\Onboarding;
 use App\Fork\AutoPost\Scheduling\FailedPosts;
 use App\Fork\AutoPost\Scheduling\FutureUploads;
 use App\Fork\AutoPost\Scheduling\Planner;
+use App\Models\Post;
 use App\Fork\AutoPost\Scheduling\PlanPreview;
 use App\Fork\AutoPost\Scheduling\ProductMix;
 use App\Fork\AutoPost\Scheduling\Reschedules;
@@ -369,15 +370,35 @@ final class AutoController extends Controller
 
         abort_if($video->social_account_id === null || ! $accounts->contains('id', $video->social_account_id), 404);
 
+        $before = $video->post_id !== null ? Post::query()->find($video->post_id)?->scheduled_at : null;
         $r = app(FailedPosts::class)->retryOrQueue($video);
 
         if ($r['error'] !== null) {
             return back()->with('flash.error', $r['error']);
         }
 
+        // Giờ cũ đã qua/quá gần: app tự dời sang giờ gần nhất còn trống, nói rõ giờ mới.
+        if ($before !== null && $r['at'] !== null && ! $before->equalTo($r['at'])) {
+            return back()->with('flash.success', 'Đã hẹn lại lúc '.CarbonImmutable::instance($r['at'])->setTimezone(Planner::zone())->format('H:i d/m').'. '.($r['queued']
+                ? 'Kênh đang bận bài khác, app tự giao cho Chrome ngay khi kênh rảnh.'
+                : 'Đã giao cho Chrome.'));
+        }
+
         return back()->with('flash.success', $r['queued']
             ? 'Đã xếp hàng đăng lại. Kênh đang bận bài khác, app tự giao bài này cho Chrome ngay khi kênh rảnh.'
             : 'Đã giao lại cho Chrome. Nếu vẫn lỗi, app sẽ báo lại lý do.');
+    }
+
+    /** "Đã giải quyết": ẩn bài lỗi khỏi khối "Bài không đăng được" (anh đã tự xử lý). */
+    public function resolveFailure(Request $request, AutoVideo $video): RedirectResponse
+    {
+        $accounts = $this->tiktokAccounts($this->authorizeOwner($request));
+
+        abort_if($video->social_account_id === null || ! $accounts->contains('id', $video->social_account_id), 404);
+
+        app(FailedPosts::class)->resolve($video);
+
+        return back()->with('flash.success', 'Đã ẩn bài lỗi này khỏi danh sách.');
     }
 
     public function pause(Request $request, string $socialAccount): RedirectResponse

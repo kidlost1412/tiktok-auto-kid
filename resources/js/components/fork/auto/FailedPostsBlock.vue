@@ -2,7 +2,7 @@
 // "Bài không đăng được": khối đỏ ở Tổng quan, hiện ngay khi Chrome báo lỗi một bài (hết hàng, sai tài khoản...), không đợi tới
 // giờ đăng. Mỗi dòng: ảnh bìa, giờ hẹn, kênh, lý do bằng tiếng Việt và việc nên làm. Bấm dòng để mở khung xem bài.
 import { router } from '@inertiajs/vue3';
-import { IconAlertTriangle, IconRefresh } from '@tabler/icons-vue';
+import { IconAlertTriangle, IconCheck, IconRefresh } from '@tabler/icons-vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 
@@ -60,6 +60,21 @@ const retry = async (r: FailedPostRow, checked = false) => {
     await post(r, checked);
     busy.value = null;
     confirming.value = null;
+};
+
+// "Đã giải quyết": anh đã tự xử lý, ẩn bài lỗi này khỏi khối.
+const resolve = (r: FailedPostRow) => {
+    busy.value = r.id;
+    router.post(
+        `/auto/videos/${r.id}/da-giai-quyet`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                busy.value = null;
+            },
+        },
+    );
 };
 
 // Lần lượt từng bài (không gửi dồn một lúc để khỏi nghẽn).
@@ -185,6 +200,13 @@ const when = (iso: string | null) => {
                             {{ r.fix }}
                         </p>
                         <p
+                            v-if="r.video_state"
+                            class="mt-0.5 text-[0.75rem] text-foreground"
+                            :data-testid="`fork-auto-failed-post-state-${r.id}`"
+                        >
+                            {{ r.video_state }}
+                        </p>
+                        <p
                             v-if="!r.can_retry && r.retry_note"
                             class="mt-0.5 text-[0.75rem] text-muted-foreground"
                         >
@@ -222,6 +244,17 @@ const when = (iso: string | null) => {
                 >
                     <IconRefresh class="size-3.5" />
                     Đã kiểm tra
+                </Button>
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    class="h-8 shrink-0 px-3 text-[0.8125rem] text-muted-foreground"
+                    :disabled="busy !== null"
+                    :data-testid="`fork-auto-failed-post-resolve-${r.id}`"
+                    @click="resolve(r)"
+                >
+                    <IconCheck class="size-3.5" />
+                    Đã giải quyết
                 </Button>
             </li>
         </ul>
