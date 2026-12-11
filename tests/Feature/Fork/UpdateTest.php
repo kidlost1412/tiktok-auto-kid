@@ -143,3 +143,15 @@ test('non-github release links are dropped from the page props', function () {
 
     $this->actingAs($this->owner)->get('/settings')->assertInertia(fn ($p) => $p->where('update.latest.page_url', null));
 });
+
+test('close app asks the launcher to quit with the token', function () {
+    Http::swap(new Factory);
+    Http::fake(['127.0.0.1:8009/api/quit' => Http::sequence()
+        ->push(['ok' => true], 202)
+        ->push(['ok' => false, 'error' => 'đang cập nhật, chưa thoát được'], 409)]);
+
+    $this->actingAs($this->owner)->post('/settings/cap-nhat/quit')->assertSessionHas('flash.success', 'Đang đóng app.');
+    Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/quit') && $r->header('X-TTA-Token') === ['secret-token']);
+
+    $this->actingAs($this->owner)->post('/settings/cap-nhat/quit')->assertSessionHas('flash.error', 'đang cập nhật, chưa thoát được');
+});

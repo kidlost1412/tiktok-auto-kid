@@ -127,6 +127,18 @@ final class UpdateController extends Controller
             : back()->with('flash.error', $r['error']);
     }
 
+    /** Đóng cả app như "Thoát" ở khay: launcher dừng mọi dịch vụ rồi tự thoát. */
+    public function quit(Request $request): RedirectResponse
+    {
+        $this->authorizeOwner($request);
+
+        $r = LauncherClient::post('/api/quit', [], 5);
+
+        return $r['ok']
+            ? back()->with('flash.success', 'Đang đóng app.')
+            : back()->with('flash.error', $r['error']);
+    }
+
     public function prefs(Request $request): RedirectResponse
     {
         $this->authorizeOwner($request);
