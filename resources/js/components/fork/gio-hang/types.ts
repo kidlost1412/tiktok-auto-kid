@@ -39,6 +39,7 @@ export interface Row {
     off_note?: string | null;
     /** Tên các sản phẩm khác có tên gần giống (gợi ý "Có thể trùng với …"). */
     similar?: string[];
+    similar_codes?: string[];
     link: {
         shop_product_id: string;
         display_name: string;

@@ -224,6 +224,7 @@ test('similar names are hinted (one name contained in the other) but never merge
     $rows = ($this->rows)();
 
     expect($rows['kich-re']['similar'])->toBe(['Kích Rễ Cực Mạnh TC01'])
+        ->and($rows['kich-re-tc01']['similar_codes'])->toBe(['kich-re'])
         ->and($rows['kich-re-tc01']['similar'])->toBe(['Kích Rễ Cực Mạnh'])
         ->and($rows['dam-ca']['similar'])->toBe([])
         ->and(AutoProduct::query()->where('enabled', true)->count())->toBe(3);

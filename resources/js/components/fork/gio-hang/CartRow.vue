@@ -163,7 +163,9 @@ const nameLen = computed(() => [...props.name].length);
                 :title="stateText"
             />
             <div class="min-w-0">
-                <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <div
+                    class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5"
+                >
                     <span
                         class="line-clamp-2 min-w-0 text-[0.875rem] leading-snug font-semibold break-words"
                         :title="row.hub_name"
@@ -180,21 +182,25 @@ const nameLen = computed(() => [...props.name].length);
                         class="shrink-0 rounded-md bg-muted px-1.5 text-[0.6875rem] text-muted-foreground"
                         >{{ row.gone ? 'đã xoá ở Xưởng' : 'đã tắt' }}</span
                     >
-                    <span
+                    <button
                         v-if="row.similar?.length"
+                        type="button"
                         :class="
                             cn(
-                                'max-w-full truncate rounded-md px-1.5 text-[0.6875rem] font-medium',
+                                'max-w-full truncate rounded-md px-1.5 text-[0.6875rem] font-medium hover:underline',
                                 toneClasses.warn.chip,
                             )
                         "
-                        :title="`Tên gần giống: ${row.similar.join(', ')}. Nếu là một sản phẩm thì dùng “Gộp vào sản phẩm…” ở menu.`"
+                        :title="`Tên gần giống: ${row.similar.join(', ')}. Nếu là một sản phẩm thì bấm để gộp.`"
                         :data-testid="`fork-gio-hang-similar-${row.code}`"
-                        >Có thể trùng với {{ row.similar[0]
+                        @click="emit('merge')"
+                    >
+                        Có thể trùng với {{ row.similar[0]
                         }}<template v-if="row.similar.length > 1"
                             >, +{{ row.similar.length - 1 }}</template
-                        ></span
-                    >
+                        >
+                        · bấm để gộp
+                    </button>
                 </div>
                 <div
                     v-if="row.off_note"
@@ -422,7 +428,10 @@ const nameLen = computed(() => [...props.name].length);
                         (giữ hồ sơ Xưởng)
                     </button>
                     <button
-                        v-if="!row.is_sample && (!row.enabled || row.similar?.length)"
+                        v-if="
+                            !row.is_sample &&
+                            (!row.enabled || row.similar?.length)
+                        "
                         type="button"
                         class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-accent"
                         :data-testid="`fork-gio-hang-merge-${row.code}`"
