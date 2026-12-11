@@ -210,6 +210,13 @@ final class VideoLibrary
     /** @return array{new: int, skipped: int, known: int} */
     public function ingest(): array
     {
+        // Video Xưởng đã xin chuyển sang Kho riêng mà lần dời trước chưa xong: thử lại.
+        try {
+            app(\App\Fork\AutoPost\Rieng\HubToRieng::class)->finishPending();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         if (HubApi::enabled()) {
             $result = $this->ingestApi();
             Cache::forever(self::LAST_INGEST_CACHE_KEY, now()->toIso8601String());
@@ -307,6 +314,11 @@ final class VideoLibrary
     private function upsertHubVideo(string $id, array $item): string
     {
         $existing = AutoVideo::query()->where('hub_id', $id)->first();
+
+        // Video đã chuyển sang Kho riêng (dòng giữ hub_id cũ ở meta.from_hub_id): hub dù còn liệt kê cũng không nạp lại.
+        if ($existing === null && AutoVideo::query()->where('source', AutoVideo::SOURCE_RIENG)->whereRaw("(meta->>'from_hub_id') = ?", [$id])->exists()) {
+            return 'known';
+        }
 
         // Đã giữ chỗ, xếp lịch, đăng, lỗi từ trước thì không bao giờ nạp lại.
         if ($existing !== null && ! in_array($existing->status, [AutoVideo::NEW, AutoVideo::SKIPPED], true)) {

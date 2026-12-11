@@ -12,6 +12,7 @@ import {
     IconCopy,
     IconExternalLink,
     IconEye,
+    IconFolderShare,
     IconHeart,
     IconMessageCircle,
     IconBookmark,
@@ -33,6 +34,7 @@ import {
     severityTone,
     videoUrl,
 } from '@/components/fork/kho/kho';
+import MoveToRiengDialog from '@/components/fork/kho/MoveToRiengDialog.vue';
 import PostEditPanel from '@/components/fork/shared/PostEditPanel.vue';
 import ProductThumb from '@/components/fork/shared/ProductThumb.vue';
 import SourceBadge from '@/components/fork/shared/SourceBadge.vue';
@@ -122,6 +124,13 @@ const canAct = computed(
         !!video.value.rieng_selectable &&
         !!viewerActions.post,
 );
+
+// Video Xưởng làm: dời sang Kho riêng (hộp thoại tự kiểm tra tình trạng và hỏi các việc cần làm thêm).
+const moveOpen = ref(false);
+const moved = () => {
+    viewer.open = false;
+    router.reload();
+};
 
 const postThis = () => {
     const id = video.value?.id;
@@ -507,6 +516,21 @@ const statLine = computed(() => {
                                     ? 'Đã trong giỏ chờ đăng (bấm để bỏ)'
                                     : 'Thêm vào giỏ chờ đăng'
                             }}
+                        </Button>
+                    </div>
+
+                    <div
+                        v-if="video.source === 'hub'"
+                        class="flex flex-wrap gap-2"
+                        data-testid="fork-viewer-hub-actions"
+                    >
+                        <Button
+                            variant="outline"
+                            data-testid="fork-viewer-move"
+                            @click="moveOpen = true"
+                        >
+                            <IconFolderShare class="size-4" />
+                            Chuyển sang Kho riêng
                         </Button>
                     </div>
 
@@ -1020,6 +1044,13 @@ const statLine = computed(() => {
                     <p class="truncate text-xs text-muted-foreground">
                         {{ video.file_name }}
                     </p>
+
+                    <MoveToRiengDialog
+                        v-if="video.source === 'hub'"
+                        v-model:open="moveOpen"
+                        :ids="[video.id]"
+                        @done="moved"
+                    />
                 </div>
             </div>
         </DialogContent>

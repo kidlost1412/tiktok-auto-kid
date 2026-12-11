@@ -7,6 +7,7 @@ import {
     IconChecks,
     IconChevronDown,
     IconFolder,
+    IconFolderShare,
     IconLayoutList,
     IconRefresh,
     IconSearch,
@@ -21,6 +22,7 @@ import { toast } from 'vue-sonner';
 import { groupByDay, type KhoVideo } from '@/components/fork/kho/kho';
 import KhoPager from '@/components/fork/kho/KhoPager.vue';
 import KhoSwitch from '@/components/fork/kho/KhoSwitch.vue';
+import MoveToRiengDialog from '@/components/fork/kho/MoveToRiengDialog.vue';
 import { postJson } from '@/components/fork/kho/rieng';
 import VideoCard from '@/components/fork/kho/VideoCard.vue';
 import AutoShell from '@/components/fork/shared/AutoShell.vue';
@@ -428,7 +430,7 @@ const togglePick = (v: KhoVideo, shift: boolean) => {
     const next = { ...picked.value };
 
     for (const x of range) {
-        if (!x.can_retry) {
+        if (!x.can_retry && x.source !== 'hub') {
             continue;
         }
 
@@ -443,8 +445,25 @@ const togglePick = (v: KhoVideo, shift: boolean) => {
     lastIdx = i;
 };
 
+// "Thử lại" chỉ áp cho video lỗi thử lại được; "Chuyển sang Kho riêng" cho video Xưởng làm.
+const pickedVideos = computed(() =>
+    props.videos.data.filter((v) => v.id in picked.value),
+);
+const retryIds = computed(() =>
+    pickedVideos.value.filter((v) => v.can_retry).map((v) => v.id),
+);
+const moveIds = computed(() =>
+    pickedVideos.value.filter((v) => v.source === 'hub').map((v) => v.id),
+);
+const moveOpen = ref(false);
+
+const moved = () => {
+    clearPicked();
+    router.reload();
+};
+
 const retryPicked = async () => {
-    const ids = pickedIds.value;
+    const ids = retryIds.value;
 
     if (!ids.length || retrying.value) {
         return;
@@ -988,8 +1007,9 @@ const description = computed(
                     >Đã chọn {{ pickedIds.length }} video</b
                 >
                 <span v-else class="text-muted-foreground"
-                    >Bấm vào video lỗi để chọn, giữ Shift để chọn một dãy. Chỉ
-                    video lỗi chắc chắn chưa lên TikTok mới chọn được.</span
+                    >Bấm vào video để chọn, giữ Shift để chọn một dãy. Video lỗi
+                    chắc chắn chưa lên TikTok thì thử lại được; video Xưởng làm
+                    thì chuyển được sang Kho riêng.</span
                 >
             </div>
             <Button
@@ -1008,7 +1028,16 @@ const description = computed(
                 >Xong</Button
             >
             <Button
-                v-if="pickedIds.length"
+                v-if="moveIds.length"
+                variant="outline"
+                data-testid="fork-kho-move-many"
+                @click="moveOpen = true"
+            >
+                <IconFolderShare class="size-4" />
+                Chuyển sang Kho riêng ({{ moveIds.length }})
+            </Button>
+            <Button
+                v-if="retryIds.length"
                 :disabled="retrying"
                 data-testid="fork-kho-retry-many"
                 @click="retryPicked"
@@ -1017,9 +1046,11 @@ const description = computed(
                     class="size-4"
                     :class="{ 'animate-spin': retrying }"
                 />
-                Thử lại ({{ pickedIds.length }})
+                Thử lại ({{ retryIds.length }})
             </Button>
         </div>
+
+        <MoveToRiengDialog v-model:open="moveOpen" :ids="moveIds" @done="moved" />
 
         <!-- Nâng cao -->
         <Collapsible v-model:open="advancedOpen">

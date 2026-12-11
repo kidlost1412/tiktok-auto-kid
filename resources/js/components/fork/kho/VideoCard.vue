@@ -38,9 +38,11 @@ const emit = defineEmits<{
     toggle: [shift: boolean];
 }>();
 
-// Chỉ video lỗi chắc chắn chưa lên TikTok mới chọn được (để "Thử lại" hàng loạt).
+// Chọn được: video lỗi chắc chắn chưa lên TikTok ("Thử lại" hàng loạt) và video Xưởng làm ("Chuyển sang Kho riêng").
 const selectable = computed(
-    () => !!props.selectMode && !!props.video.can_retry,
+    () =>
+        !!props.selectMode &&
+        (!!props.video.can_retry || props.video.source === 'hub'),
 );
 
 const onCardClick = (e: MouseEvent) => {
