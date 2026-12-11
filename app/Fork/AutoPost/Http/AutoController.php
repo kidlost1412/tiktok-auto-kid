@@ -779,6 +779,7 @@ final class AutoController extends Controller
                     'product_code' => $v->product_code,
                     'product_image' => $images->forSlot((string) $v->social_account_id, $v->product_code, $v->quy_cach),
                     'username' => $accounts->firstWhere('id', $v->social_account_id)?->username,
+                    'avatar_url' => $accounts->firstWhere('id', $v->social_account_id)?->avatar_url,
                     'at' => ($v->scheduled_for ?? $v->updated_at)?->toIso8601String(),
                     'error' => $this->snippet($v->skip_reason),
                     'can_retry' => $refusal === null,

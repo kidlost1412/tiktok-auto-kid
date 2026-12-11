@@ -94,6 +94,7 @@ final class FailedPosts
                 'id' => $v->id,
                 'path' => $v->path,
                 'username' => $accounts->firstWhere('id', $v->social_account_id)?->username,
+                'avatar_url' => $accounts->firstWhere('id', $v->social_account_id)?->avatar_url,
                 'product_code' => $v->product_code,
                 'product_label' => CartRules::label($hub[$v->product_code] ?? null, (string) $v->product_code, $v->quy_cach),
                 'product_image' => $images->forSlot((string) $v->social_account_id, $v->product_code, $v->quy_cach),
