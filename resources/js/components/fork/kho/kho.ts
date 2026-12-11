@@ -107,6 +107,12 @@ export const fmtDuration = (s: number | null): string => {
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
+/** Dung lượng đọc được: "850 MB", "1,2 GB". */
+export const fmtBytes = (b: number): string =>
+    b >= 1024 ** 3
+        ? `${(b / 1024 ** 3).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} GB`
+        : `${Math.max(1, Math.round(b / 1024 ** 2)).toLocaleString('vi-VN')} MB`;
+
 export const coverUrl = (id: number): string => `/auto/kho/video/${id}/cover`;
 export const videoUrl = (id: number): string => `/auto/kho/video/${id}`;
 

@@ -174,7 +174,7 @@ class RiengAnalyzer
                 }
 
                 $this->progress($video, $prev, $i + 1, count($plan), $step['ten'], $now);
-                $prompt = $this->prompt($products, count($grids), $photoCodes, $step['loi'] ? $loi : null);
+                $prompt = $this->prompt($products, count($grids), $photoCodes, $step['loi'] ? $loi : null, self::folderHint($video));
 
                 try {
                     [$answer, $account] = $this->askAny($step['model'], $step['effort'], (bool) $settings['fast'], $prompt, [...$grids, ...$photos], $work);
@@ -587,13 +587,27 @@ class RiengAnalyzer
         return $out;
     }
 
+    /** Thư mục con của video (bỏ "Đã đăng/" đầu và "ghép nhạc" cuối), null nếu nằm ngay thư mục gốc. */
+    public static function folderHint(AutoVideo $video): ?string
+    {
+        $rel = str_replace(chr(92), '/', (string) data_get($video->meta, 'rel_path', ''));
+        $rel = (string) preg_replace('#^Đã đăng/#iu', '', $rel);
+        $dir = str_contains($rel, '/') ? substr($rel, 0, (int) strrpos($rel, '/')) : '';
+        $dir = trim((string) preg_replace('#(^|/)ghép nhạc$#iu', '', $dir), '/');
+
+        return $dir === '' ? null : $dir;
+    }
+
     /**
      * @param  list<array<string, mixed>>  $products
      * @param  list<string>  $photoCodes  mã sản phẩm của các ảnh mẫu đính kèm sau ảnh lưới, đúng thứ tự
      * @param  ?string  $loi  lời nói trong video (Whisper), null nếu không nghe
+     * @param  ?string  $folder  thư mục con chứa video (gợi ý), null nếu video nằm ngay thư mục gốc
      */
-    public function prompt(array $products, int $images = 2, array $photoCodes = [], ?string $loi = null): string
+    public function prompt(array $products, int $images = 2, array $photoCodes = [], ?string $loi = null, ?string $folder = null): string
     {
+        $where = $folder === null ? '' : "\nVideo nằm trong thư mục: {$folder} (người dùng thường đặt tên thư mục theo sản phẩm — dùng làm gợi ý, vẫn phải nhìn hình xác nhận).\n";
+
         $list = json_encode($products, JSON_UNESCAPED_UNICODE);
         $max = self::CAPTION_MAX;
         $what = $images > 1 ? "{$images} ẢNH LƯỚI, mỗi ảnh 9 khung" : 'ẢNH LƯỚI 9 khung';
@@ -619,7 +633,7 @@ class RiengAnalyzer
 Bạn là người làm nội dung TikTok bán vật tư nông nghiệp, am hiểu nhà vườn. Ảnh đính kèm đầu tiên là {$what}, cắt đều theo thời gian từ đầu đến cuối một video (ảnh 1 trước ảnh 2; trong mỗi ảnh đọc trái→phải, trên→dưới).{$photos}
 
 {$sound}
-
+{$where}
 Việc 1 — Video đang bán SẢN PHẨM nào trong DANH SÁCH?
 - Bằng chứng mạnh nhất là TÊN sản phẩm: đọc được trên nhãn, trong chữ trên video, hoặc nghe trong lời nói. Lời nói/chữ nói về công dụng nào (vd. "bám dính, loang trải", "kích rễ", "đạm cá") thì ưu tiên sản phẩm có công dụng đó.
 - Nhiều sản phẩm CÙNG HÃNG có chai, logo, màu nhãn giống nhau: KHÔNG được chọn "cao" chỉ vì màu chai/logo/hình dáng. Ảnh mẫu chỉ để tham khảo (có thể là ảnh quảng cáo hoặc cảnh dùng sản phẩm, không phải chai).

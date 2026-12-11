@@ -46,6 +46,8 @@ Route::middleware(['web', 'auth'])->prefix('auto')->name('fork.auto.')->group(fu
     Route::post('videos/{video}/mo-thu-muc', [VideoFolderController::class, 'open'])->whereNumber('video')->middleware('throttle:60,1')->name('videos.open-folder');
     Route::post('videos/{video}/xoa', [PostEditController::class, 'remove'])->whereNumber('video')->middleware('throttle:30,1')->name('videos.remove');
     Route::get('thung-rac', [TrashController::class, 'index'])->name('trash.index');
+    Route::get('thung-rac/so-ngay', [TrashController::class, 'days'])->name('trash.days.show');
+    Route::patch('thung-rac/so-ngay', [TrashController::class, 'setDays'])->middleware('throttle:30,1')->name('trash.days');
     Route::post('thung-rac/don-sach', [TrashController::class, 'purgeAll'])->middleware('throttle:10,1')->name('trash.purge-all');
     Route::post('thung-rac/{video}/khoi-phuc', [TrashController::class, 'restore'])->whereNumber('video')->middleware('throttle:60,1')->name('trash.restore');
     Route::post('thung-rac/{video}/xoa', [TrashController::class, 'purge'])->whereNumber('video')->middleware('throttle:60,1')->name('trash.purge');
@@ -101,6 +103,9 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
     Route::post('ping', [KhoController::class, 'ping'])->name('ping');
     Route::post('scan', [KhoController::class, 'scan'])->name('scan');
     // "Thử lại (N)" nhiều video lỗi một lần (mỗi video vẫn qua RetryFailed, chỉ thử lại khi chắc chắn chưa lên TikTok).
+    // "Chuyển sang Kho riêng": video Xưởng làm được dời (không sao chép) sang một thư mục Kho riêng.
+    Route::post('chuyen-rieng/kiem-tra', [KhoController::class, 'moveCheck'])->middleware('throttle:60,1')->name('move.check');
+    Route::post('chuyen-rieng', [KhoController::class, 'moveToRieng'])->middleware('throttle:20,1')->name('move');
     Route::post('thu-lai-nhieu', [KhoController::class, 'retryMany'])->middleware('throttle:20,1')->name('retry.many');
     Route::get('video/{video}', [KhoController::class, 'video'])->whereNumber('video')->name('video');
     Route::get('video/{video}/info', [KhoController::class, 'info'])->whereNumber('video')->name('info');
@@ -116,10 +121,20 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
         Route::post('thu-muc', [RiengController::class, 'addFolder'])->middleware('throttle:30,1')->name('folders.add');
         Route::post('chon-thu-muc', [RiengController::class, 'pickFolder'])->middleware('throttle:20,1')->name('folders.pick');
         Route::post('chon-thu-muc/ket-qua', [RiengController::class, 'pickFolderResult'])->middleware('throttle:120,1')->name('folders.pick.result');
+        Route::post('danh-dau-da-dang', [RiengController::class, 'markPosted'])->middleware('throttle:30,1')->name('mark-posted');
+        Route::post('bo-danh-dau-da-dang', [RiengController::class, 'unmarkPosted'])->middleware('throttle:30,1')->name('unmark-posted');
+        Route::post('xoa-video', [RiengController::class, 'deleteVideos'])->middleware('throttle:30,1')->name('delete-videos');
         Route::delete('video/{video}', [RiengController::class, 'forgetVideo'])->whereNumber('video')->middleware('throttle:60,1')->name('video.forget');
         Route::delete('thu-muc/{folder}', [RiengController::class, 'removeFolder'])->whereNumber('folder')->name('folders.remove');
         Route::patch('thu-muc/{folder}', [RiengController::class, 'renameFolder'])->whereNumber('folder')->name('folders.rename');
-        Route::patch('thu-muc/{folder}/nhac', [RiengController::class, 'saveMusic'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.music');
+        // Mỗi thư mục gốc đăng lên một kênh; kiểu đăng (trộn / một sản phẩm) theo từng ngày.
+        Route::patch('thu-muc/{folder}/kenh', [RiengController::class, 'saveChannel'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.channel');
+        Route::patch('thu-muc/{folder}/ke-hoach', [RiengController::class, 'saveDayPlan'])->whereNumber('folder')->middleware('throttle:120,1')->name('folders.plan');
+        Route::get('nhac/chung', [RiengMusicController::class, 'showShared'])->name('music.shared');
+        Route::patch('nhac/chung', [RiengMusicController::class, 'saveShared'])->middleware('throttle:60,1')->name('music.shared.save');
+        Route::patch('nhac/video', [RiengMusicController::class, 'setVideos'])->middleware('throttle:60,1')->name('music.videos');
+        Route::patch('thu-muc/{folder}/nhac-con', [RiengMusicController::class, 'saveSub'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.sub-music');
+        Route::post('thu-muc/{folder}/tao-ghep-nhac', [RiengMusicController::class, 'makeFolder'])->whereNumber('folder')->middleware('throttle:30,1')->name('folders.music-folder');
         Route::post('nhac/dem', [RiengController::class, 'countMusic'])->middleware('throttle:60,1')->name('folders.music.count');
         // Nhạc trong hộp Đăng hàng loạt: mặc định theo thư mục video, danh sách bài, nghe thử.
         Route::post('nhac/mac-dinh', [RiengMusicController::class, 'defaults'])->middleware('throttle:60,1')->name('music.defaults');

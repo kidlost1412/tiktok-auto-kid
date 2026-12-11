@@ -1,14 +1,12 @@
 <script setup lang="ts">
-// Hộp "Tự đăng theo khung" của Kho riêng: bật/tắt, cách viết caption, video trùng, kênh theo thư mục, AI ChatGPT + tài khoản luân phiên.
+// Hộp "Tự đăng theo khung" của Kho riêng: bật/tắt, cách viết caption, video trùng, AI ChatGPT + tài khoản luân phiên.
 import {
     IconAlertTriangle,
     IconBolt,
     IconBrandOpenai,
-    IconCheck,
     IconCircleCheckFilled,
     IconDownload,
     IconExternalLink,
-    IconFolder,
     IconLoader2,
     IconMicrophone,
     IconPlus,
@@ -25,7 +23,6 @@ import {
     type ChatGptAccount,
     type CliStatus,
 } from '@/components/fork/kho/rieng';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -247,31 +244,6 @@ const watchInstall = () => {
         }
     }, 3000);
 };
-
-// ---- Kênh theo thư mục: không chọn kênh nào = mọi kênh có giỏ của sản phẩm.
-const folderHas = (folderId: number, channelId: string) =>
-    (s.value?.folder_channels[String(folderId)] ?? []).includes(channelId);
-
-const folderAll = (folderId: number) =>
-    !(s.value?.folder_channels[String(folderId)] ?? []).length;
-
-const toggleFolderChannel = (folderId: number, channelId: string) => {
-    const map = { ...(s.value?.folder_channels ?? {}) };
-    const cur = map[String(folderId)] ?? [];
-    map[String(folderId)] = cur.includes(channelId)
-        ? cur.filter((c) => c !== channelId)
-        : [...cur, channelId];
-    save({ folder_channels: map });
-};
-
-const setFolderAll = (folderId: number) => {
-    const map = { ...(s.value?.folder_channels ?? {}) };
-    map[String(folderId)] = [];
-    save({ folder_channels: map });
-};
-
-const initial = (name: string) =>
-    name.replace(/^@/, '').charAt(0).toUpperCase() || '?';
 
 // ---- Tài khoản ChatGPT
 const stopPoll = () => {
@@ -505,14 +477,6 @@ const dotCls = (on: boolean) =>
         on
             ? 'border-primary bg-primary'
             : 'border-foreground/40 bg-background',
-    );
-
-const chipCls = (on: boolean) =>
-    cn(
-        'inline-flex items-center gap-1.5 rounded-lg border py-0.5 pr-3 pl-0.5 text-sm font-medium transition',
-        on
-            ? 'border-primary bg-primary-subtle text-foreground'
-            : 'border-border bg-background text-foreground/80 hover:border-foreground/40',
     );
 
 const sectionCls = 'flex flex-col gap-3 rounded-xl border bg-card p-4';
@@ -801,84 +765,6 @@ const hintCls = 'text-sm leading-snug text-foreground/70';
                                 <span :class="hintCls">{{ o.note }}</span>
                             </span>
                         </button>
-                    </div>
-                </section>
-
-                <!-- Kênh theo thư mục -->
-                <section :class="sectionCls">
-                    <h3 class="text-base font-semibold">Kênh được đăng</h3>
-                    <p :class="hintCls">
-                        Mặc định kênh nào có giỏ hàng của sản phẩm đều được
-                        đăng. Chọn kênh cho từng thư mục nếu muốn; riêng từng
-                        video thì chỉnh trên thẻ video.
-                    </p>
-                    <div v-if="!data.channels.length" :class="hintCls">
-                        Chưa có kênh TikTok nào bật tự động đăng.
-                    </div>
-                    <div
-                        v-else
-                        class="flex flex-col divide-y rounded-xl border"
-                    >
-                        <div
-                            v-for="f in data.folders"
-                            :key="f.id"
-                            class="flex flex-col gap-2 px-3 py-3"
-                            :data-testid="`fork-rieng-auto-folder-${f.id}`"
-                        >
-                            <div
-                                class="flex min-w-0 items-center gap-1.5 font-semibold"
-                            >
-                                <IconFolder
-                                    class="size-4 shrink-0 text-foreground/60"
-                                />
-                                <span class="truncate">{{ f.name }}</span>
-                            </div>
-                            <div class="flex flex-wrap gap-1.5">
-                                <button
-                                    type="button"
-                                    :class="
-                                        cn(chipCls(folderAll(f.id)), 'pl-2.5')
-                                    "
-                                    :aria-pressed="folderAll(f.id)"
-                                    @click="setFolderAll(f.id)"
-                                >
-                                    <IconCheck
-                                        v-if="folderAll(f.id)"
-                                        class="size-3.5 text-muted-foreground"
-                                        stroke-width="3"
-                                    />
-                                    Mọi kênh có giỏ
-                                </button>
-                                <button
-                                    v-for="c in data.channels"
-                                    :key="c.id"
-                                    type="button"
-                                    :class="chipCls(folderHas(f.id, c.id))"
-                                    :aria-pressed="folderHas(f.id, c.id)"
-                                    @click="toggleFolderChannel(f.id, c.id)"
-                                >
-                                    <Avatar class="size-6 shrink-0">
-                                        <AvatarImage
-                                            v-if="c.avatar_url"
-                                            :src="c.avatar_url"
-                                            alt=""
-                                        />
-                                        <AvatarFallback
-                                            class="text-xs font-semibold"
-                                            >{{
-                                                initial(c.name)
-                                            }}</AvatarFallback
-                                        >
-                                    </Avatar>
-                                    {{ c.name }}
-                                    <IconCheck
-                                        v-if="folderHas(f.id, c.id)"
-                                        class="size-3.5 text-muted-foreground"
-                                        stroke-width="3"
-                                    />
-                                </button>
-                            </div>
-                        </div>
                     </div>
                 </section>
 

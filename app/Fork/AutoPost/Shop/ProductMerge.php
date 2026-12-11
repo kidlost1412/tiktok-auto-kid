@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * "Gộp vào sản phẩm…": chủ app tự chọn sản phẩm đích (không bao giờ tự gộp theo tên).
  * Chuyển giỏ từng kênh (kênh đích đã có giỏ ở ô đó thì giữ giỏ của đích), chuyển video `new` sang mã đích
- * (quy cách chỉ giữ khi hợp lệ với đích), rồi tắt sản phẩm nguồn. Bài đã xếp lịch không đổi: đăng nốt như cũ.
+ * (quy cách chỉ giữ khi hợp lệ với đích; video riêng chưa gửi, kể cả đang lỗi, đổi mã và bỏ quy cách), rồi tắt sản phẩm nguồn. Bài đã xếp lịch không đổi: đăng nốt như cũ.
  */
 final class ProductMerge
 {
@@ -40,9 +40,18 @@ final class ProductMerge
 
             $videos = 0;
 
-            foreach (AutoVideo::query()->where('product_code', $source->code)->where('status', AutoVideo::NEW)->get() as $video) {
+            foreach (AutoVideo::query()->where('product_code', $source->code)->whereIn('status', [AutoVideo::NEW, AutoVideo::FAILED])->get() as $video) {
                 $qc = filled($video->quy_cach) ? (string) $video->quy_cach : null;
-                $video->update(['product_code' => $target->code, 'quy_cach' => in_array($qc, $codes, true) ? $qc : null]);
+
+                if ($video->isRieng()) {
+                    // Quy cách đã chọn là của sản phẩm cũ: để anh/AI chọn lại theo giỏ của sản phẩm đích.
+                    $video->update(['product_code' => $target->code, 'quy_cach' => null]);
+                } elseif ($video->status === AutoVideo::NEW) {
+                    $video->update(['product_code' => $target->code, 'quy_cach' => in_array($qc, $codes, true) ? $qc : null]);
+                } else {
+                    continue;
+                }
+
                 $videos++;
             }
 

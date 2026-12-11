@@ -15,6 +15,7 @@ use App\Fork\AutoPost\Rieng\Ai\RiengAnalyzer;
 use App\Fork\AutoPost\Rieng\Ai\RiengAutoPoster;
 use App\Fork\AutoPost\Rieng\Ai\RiengAutoSettings;
 use App\Fork\AutoPost\Rieng\Ai\RiengSpeech;
+use App\Fork\AutoPost\Rieng\RiengBatch;
 use App\Fork\AutoPost\Rieng\RiengFolder;
 use App\Fork\AutoPost\Shop\CartRules;
 use App\Http\Controllers\Controller;
@@ -49,17 +50,7 @@ final class RiengAutoController extends Controller
             'model' => ['sometimes', 'string', 'in:'.implode(',', RiengAutoSettings::LADDER)],
             'effort' => ['sometimes', 'string', 'in:'.implode(',', array_keys(RiengAutoSettings::EFFORTS))],
             'fast' => ['sometimes', 'boolean'],
-            'folder_channels' => ['sometimes', 'array'],
         ]);
-
-        if (isset($in['folder_channels'])) {
-            $mine = $this->tiktokAccounts($accountId)->pluck('id')->map(fn ($id): string => (string) $id)->all();
-            $folders = RiengFolder::query()->pluck('id')->map(fn ($id): string => (string) $id)->all();
-            $in['folder_channels'] = collect($in['folder_channels'])
-                ->filter(fn ($list, $id): bool => in_array((string) $id, $folders, true))
-                ->map(fn ($list): array => array_values(array_intersect(RiengAutoSettings::ids($list), $mine)))
-                ->all();
-        }
 
         $before = RiengAutoSettings::get();
         RiengAutoSettings::update($in);
@@ -321,6 +312,10 @@ final class RiengAutoController extends Controller
         $isNew = $v->status === AutoVideo::NEW && $v->files_deleted_at === null;
         $blocker = $isNew ? $poster->blocker($v, null, null, $settings) : null;
 
+        // Sản phẩm anh chọn tay nay đã xoá ở Xưởng: báo trên thẻ, anh chọn lại.
+        $gone = $isNew && filled($v->product_code) ? RiengBatch::goneText(AutoProduct::query()->find($v->product_code), (string) $v->product_code) : null;
+        $blocker = $gone === 'đã xoá ở Xưởng' ? 'Sản phẩm đã xoá ở Xưởng — chọn lại' : $blocker;
+
         return [
             'ai_state' => $ai['state'] ?? null,
             'ai_product' => $ai['product_code'] ?? null,
@@ -345,11 +340,12 @@ final class RiengAutoController extends Controller
             'kid_caption' => $v->caption_source === 'kid' ? $v->caption : null,
             'final_caption' => $isNew ? $poster->captionFor($v, $settings) : null,
             'channels' => RiengAutoSettings::ids(data_get($v->meta, 'channels')),
-            'effective_channels' => $poster->channelsFor($v, $settings),
+            'effective_channels' => $poster->channelsFor($v),
             'dup_ok' => (bool) data_get($v->meta, 'dup_ok', false),
             'auto_error' => data_get($v->meta, 'auto_error'),
             'ready' => $isNew && $blocker === null,
             'blocker' => $blocker,
+            'dup_hold' => $blocker !== null && str_ends_with($blocker, RiengAutoPoster::DUP_HOLD),
         ];
     }
 

@@ -16,6 +16,7 @@ use App\Fork\AutoPost\Rieng\Ai\RiengAutoSettings;
 use App\Fork\AutoPost\Rieng\RiengBatch;
 use App\Fork\AutoPost\Rieng\RiengCoverMemory;
 use App\Fork\AutoPost\Rieng\RiengCovers;
+use App\Fork\AutoPost\Rieng\RiengFiles;
 use App\Fork\AutoPost\Rieng\RiengFolder;
 use App\Fork\AutoPost\Rieng\RiengInfo;
 use App\Fork\AutoPost\Rieng\RiengMusic;
@@ -25,11 +26,13 @@ use App\Fork\AutoPost\Rieng\RiengScanner;
 use App\Fork\AutoPost\Rieng\RiengSchedule;
 use App\Fork\AutoPost\Rieng\RiengThumbs;
 use App\Fork\AutoPost\Scheduling\Planner;
+use App\Fork\AutoPost\Scheduling\PostEdits;
 use App\Fork\AutoPost\Scheduling\RetryFailed;
 use App\Fork\AutoPost\Scheduling\ScheduleState;
 use App\Fork\Update\LauncherClient;
 use App\Http\Controllers\Controller;
 use App\Models\SocialAccount;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +42,7 @@ use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\Process\Process;
@@ -63,7 +67,8 @@ final class RiengController extends Controller
     private const int QUICK_SECONDS = 8;
 
     /** Bộ lọc trạng thái trong danh sách. */
-    private const array STATUS = ['chua', 'hen', 'dang', 'loi'];
+    /** `chua` = chưa đăng (không tính video trùng đang chờ anh), `trung` = trùng video đã lên TikTok, chờ anh bấm "Vẫn đăng". */
+    private const array STATUS = ['chua', 'trung', 'hen', 'dang', 'loi'];
 
     /** Cách sắp xếp danh sách: mới nhất (mặc định), cũ nhất, tên A→Z, sắp đăng (giờ hẹn gần nhất trước). */
     private const array SORTS = ['moi', 'cu', 'ten', 'sap-dang'];
@@ -123,30 +128,40 @@ final class RiengController extends Controller
                     'path' => str_replace('/', '\\', (string) $f->path),
                     'exists' => is_dir((string) $f->path),
                     'count' => (int) ($folderCounts[(string) $f->id] ?? 0),
-                    'music' => RiengMusic::settings($f),
+                    'account_id' => $f->social_account_id,
+                    'day_plan' => $this->currentPlan($f),
                 ])->values()->all();
             },
+            // Kênh TikTok của chủ app: chọn kênh đăng cho thư mục gốc.
+            'tiktok_accounts' => fn (): array => $this->tiktokAccounts($accountId)
+                ->map(fn (SocialAccount $a): array => ['id' => (string) $a->id, 'name' => '@'.($a->username ?: $a->display_name), 'avatar_url' => $a->avatar_url])
+                ->values()->all(),
+            // Kiểu đăng của thư mục đang chọn: sản phẩm bật có video chờ + số bài/ngày của kênh.
+            'plan_info' => fn (): ?array => ($f = $folders->firstWhere('id', $folderId)) === null ? null : $this->planInfo($f),
             'filters' => ['folder' => $folderId, 'sub' => $sub, 'status' => $status, 'day' => $day, 'q' => $search, 'sort' => $sort],
             // Thư mục con của thư mục đang xem (kèm số video): '' = video nằm ngay thư mục gốc.
-            'subfolders' => function () use ($folderId, $base): array {
+            'subfolders' => function () use ($folderId, $status): array {
                 if ($folderId <= 0) {
                     return [];
                 }
+
+                // Kho nhạc riêng của từng thư mục con (nếu anh đặt), để chip hiện biểu tượng nhạc.
+                $subMusic = array_map(fn ($m): array => RiengMusic::clean((array) $m), (array) RiengFolder::query()->whereKey($folderId)->value('sub_music'));
 
                 // Video đã dời vào "Đã đăng/" vẫn tính theo thư mục con cũ: không có chip "Đã đăng".
                 $rel = self::REL;
                 $dir = "case when {$rel} like '%/%' then regexp_replace({$rel}, '/[^/]*$', '') else '' end";
 
-                return $base()->where('meta->folder_id', (string) $folderId)
+                return $this->filteredQuery($folderId, '', $status, '')
                     ->selectRaw("{$dir} as dir, count(*) as total")->groupByRaw($dir)->orderByRaw($dir)->get()
-                    ->map(fn ($r): array => ['dir' => (string) $r->dir, 'count' => (int) $r->total])->all();
+                    ->map(fn ($r): array => ['dir' => (string) $r->dir, 'count' => (int) $r->total] + (isset($subMusic[(string) $r->dir]) ? ['music' => $subMusic[(string) $r->dir]] : []))->all();
             },
             // Số theo trạng thái tính trong đúng phạm vi đang xem (thư mục, thư mục con, ngày, tìm kiếm), chỉ bỏ lọc trạng thái.
             'counts' => function () use ($folderId, $day, $search, $sub): array {
                 $scope = fn (): Builder => $this->filteredQuery($folderId, $day, '', $search, $sub);
                 $statusCounts = [];
 
-                foreach (['chua', 'hen', 'dang', 'loi'] as $key) {
+                foreach (self::STATUS as $key) {
                     $statusCounts[$key] = $scope()->tap(fn ($q) => $this->applyStatus($q, $key))->count();
                 }
 
@@ -269,10 +284,14 @@ final class RiengController extends Controller
         ]);
     }
 
-    /** Video chọn được để đăng: còn mới và còn file, hoặc đang lỗi (thử lại được). */
+    /**
+     * Video chọn được để đăng: còn mới và còn file, hoặc đang lỗi (thử lại được).
+     * "Chọn tất cả" không lấy video trùng đang chờ anh (anh tự chọn từng cái nếu muốn đăng).
+     */
     private function onlySelectable(Builder $q): Builder
     {
-        return $q->where(fn ($w) => $w->where(fn ($n) => $n->where('status', AutoVideo::NEW)->whereNull('files_deleted_at'))->orWhere('status', AutoVideo::FAILED));
+        return $q->where(fn ($w) => $w->where(fn ($n) => $n->where('status', AutoVideo::NEW)->whereNull('files_deleted_at')
+            ->whereNot(fn ($h) => $h->duplicateHeld()))->orWhere('status', AutoVideo::FAILED));
     }
 
     /** Dấu hiệu danh sách video riêng đã đổi (số lượng, video mới nhất, lần cập nhật gần nhất): trang so để biết cần tải lại. */
@@ -287,7 +306,8 @@ final class RiengController extends Controller
     private function applyStatus($q, string $status): void
     {
         match ($status) {
-            'chua' => $q->where('status', AutoVideo::NEW),
+            'chua' => $q->newNotHeld(),
+            'trung' => $q->duplicateHeld(),
             'hen' => $q->where(fn ($w) => $w->whereIn('status', [AutoVideo::RESERVED, AutoVideo::SCHEDULED])->orWhere(fn ($h) => $h->heldOnTikTok())),
             'dang' => $q->livePosted(),
             'loi' => $q->whereIn('status', [AutoVideo::FAILED, AutoVideo::SKIPPED]),
@@ -328,11 +348,20 @@ final class RiengController extends Controller
             'caption' => $v->caption,
             'can_retry' => $v->status === AutoVideo::FAILED && app(RetryFailed::class)->refusal($v) === null,
             'selectable' => ($v->status === AutoVideo::NEW && ! $gone) || $v->status === AutoVideo::FAILED,
+            'size' => is_numeric($sz = data_get($v->meta, 'kich_thuoc')) ? (int) $sz : null,
+            // Anh tự đánh dấu "đã đăng" (không có kênh, không có link).
+            'marked_posted' => $v->status === AutoVideo::POSTED && (bool) data_get($v->meta, 'marked_posted'),
             'can_preview' => ! $gone && is_file((string) $v->path),
             'duplicate' => $duplicate,
+            // Trùng video đã lên TikTok mà anh chưa cho đăng (khớp bộ lọc "Trùng · chờ anh"); dup_ok = anh đã bấm "Vẫn đăng".
+            'dup_held' => $v->status === AutoVideo::NEW && ($duplicate['sent'] ?? false) && ! data_get($v->meta, 'dup_ok'),
+            'dup_ok' => (bool) data_get($v->meta, 'dup_ok', false),
             'product' => $product,
             // Bản nhạc đã ghép vào bài đăng (tên file nhạc), để nhìn thẻ là biết video nào có nhạc, nhạc gì.
             'music' => data_get($v->post?->meta, 'fork_music') ?: null,
+            // Video này sẽ được ghép nhạc khi đăng (anh chọn riêng, hoặc nằm trong thư mục "ghép nhạc"); music_own = anh đã chọn riêng (true/false), null = theo thư mục.
+            'wants_music' => RiengMusic::wants($v),
+            'music_own' => is_bool($own = data_get($v->meta, 'music')) ? $own : null,
             // Chỉ số lần đọc gần nhất của video đã đăng.
             'stats' => ($s = (array) data_get($v->stats, 'latest', [])) === [] ? null : [
                 'views' => data_get($s, 'views'), 'likes' => data_get($s, 'likes'), 'comments' => data_get($s, 'comments'),
@@ -505,6 +534,75 @@ final class RiengController extends Controller
         return back()->with('flash.success', 'Đã bỏ video mất file khỏi danh sách.');
     }
 
+    /** "Đánh dấu đã đăng" hàng loạt: video anh đăng ở chỗ khác. File dời vào "Đã đăng"; mỗi video một kết quả. */
+    public function markPosted(Request $request, RiengFiles $files): JsonResponse
+    {
+        return $this->bulk($request, fn (AutoVideo $v): array => ($why = $files->markPosted($v)) === null
+            ? ['ok' => true, 'state' => 'done', 'message' => 'Đã đánh dấu đã đăng']
+            : ['ok' => false, 'state' => 'skipped', 'message' => $why]);
+    }
+
+    /** Bỏ dấu "đã đăng" đã đánh: file về chỗ cũ, video lại là "Chưa đăng". */
+    public function unmarkPosted(Request $request, RiengFiles $files): JsonResponse
+    {
+        return $this->bulk($request, fn (AutoVideo $v): array => ($why = $files->unmarkPosted($v)) === null
+            ? ['ok' => true, 'state' => 'done', 'message' => 'Đã bỏ đánh dấu đã đăng']
+            : ['ok' => false, 'state' => 'skipped', 'message' => $why]);
+    }
+
+    /**
+     * Xoá video riêng: vào thùng rác (file sang _thung-rac), hoặc `permanent` = xoá file ngay (chỉ video chưa xếp lịch).
+     * Video đã xếp lịch đi đường xoá sẵn có của PostEdits (có thể là "đang chờ xoá trên TikTok").
+     */
+    public function deleteVideos(Request $request, PostEdits $edits, RiengFiles $files): JsonResponse
+    {
+        $permanent = $request->boolean('permanent');
+
+        return $this->bulk($request, function (AutoVideo $v) use ($edits, $files, $permanent): array {
+            if ($permanent) {
+                if ($v->post_id !== null || ! ($v->status === AutoVideo::NEW || $v->status === AutoVideo::FAILED || ($v->status === AutoVideo::POSTED && data_get($v->meta, 'marked_posted')))) {
+                    return ['ok' => false, 'state' => 'skipped', 'message' => 'Video đã xếp lịch: xoá thường trước, không xoá hẳn luôn được'];
+                }
+
+                return ($why = $files->deleteNow($v)) === null
+                    ? ['ok' => true, 'state' => 'done', 'message' => 'Đã xoá vĩnh viễn']
+                    : ['ok' => false, 'state' => 'skipped', 'message' => $why];
+            }
+
+            try {
+                $r = $edits->remove($v);
+
+                return ['ok' => true, 'state' => (string) ($r['state'] ?? 'done'), 'message' => (string) ($r['message'] ?? '')];
+            } catch (RuntimeException $e) {
+                return ['ok' => false, 'state' => 'skipped', 'message' => $e->getMessage()];
+            }
+        });
+    }
+
+    /**
+     * Chạy `$fn` cho từng video riêng trong `ids`, trả kết quả từng video.
+     *
+     * @param  callable(AutoVideo): array{ok: bool, state: string, message: string}  $fn
+     */
+    private function bulk(Request $request, callable $fn): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        $data = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:1000'], 'ids.*' => ['integer'], 'permanent' => ['sometimes', 'boolean']]);
+        $videos = AutoVideo::query()->where('source', AutoVideo::SOURCE_RIENG)->whereNull('trashed_at')->whereIn('id', $data['ids'])->get()->keyBy('id');
+        $results = [];
+
+        foreach (array_unique($data['ids']) as $id) {
+            $v = $videos[$id] ?? null;
+            $results[] = ['id' => (int) $id, ...($v === null ? ['ok' => false, 'state' => 'skipped', 'message' => 'Không tìm thấy video'] : $fn($v))];
+        }
+
+        return response()->json([
+            'ok' => true,
+            'done' => count(array_filter($results, fn (array $r): bool => $r['ok'] && $r['state'] === 'done')),
+            'results' => $results,
+        ]);
+    }
+
     /** "Đã dời từ ..." trong 3 ngày sau khi app thấy anh dời file sang chỗ khác. */
     private static function movedFrom(AutoVideo $v, $names): ?string
     {
@@ -546,31 +644,74 @@ final class RiengController extends Controller
         return response()->json(['ok' => true, 'name' => $folder->displayName()]);
     }
 
-    /** Lưu cài đặt "Ghép nhạc" của thư mục video: bật/tắt, thư mục nhạc, thay hẳn hay trộn, mức giảm dB của nhạc. */
-    public function saveMusic(Request $request, RiengFolder $folder, RiengMusic $music): JsonResponse
+    /** Kế hoạch ngày của thư mục, chỉ từ hôm nay trở đi. @return array<string, string> */
+    private function currentPlan(RiengFolder $f): array
     {
-        $this->authorizeOwner($request);
-        $data = $request->validate([
-            'enabled' => ['required', 'boolean'],
-            'dir' => ['nullable', 'string', 'max:500'],
-            'mode' => ['required', 'in:'.RiengMusic::MODE_REPLACE.','.RiengMusic::MODE_MIX],
-            'gain_db' => ['required', 'integer', 'between:-40,0'],
-        ]);
-        $dir = trim((string) ($data['dir'] ?? ''));
-        $tracks = $dir !== '' ? count($music->tracks($dir)) : 0;
+        $today = CarbonImmutable::now(Planner::zone())->format('Y-m-d');
 
-        if ($data['enabled'] && $tracks === 0) {
-            return response()->json(['ok' => false, 'error' => $dir === '' ? 'Chưa chọn thư mục nhạc.' : 'Thư mục nhạc này không có bài nào (mp3, m4a, wav...).'], 422);
+        return array_filter((array) $f->day_plan, fn ($v, $d): bool => is_string($v) && is_string($d) && $d >= $today, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /** @return array{products: list<array{code: string, name: string, waiting: int}>, per_day: ?int} */
+    private function planInfo(RiengFolder $f): array
+    {
+        $waiting = $f->videosQuery()->where('status', AutoVideo::NEW)->whereNull('files_deleted_at')->whereNull('trashed_at')
+            ->whereNotNull('product_code')->selectRaw('product_code, count(*) as n')->groupBy('product_code')->pluck('n', 'product_code');
+        // Sản phẩm đã chọn cho một ngày vẫn hiện tên dù hết video chờ.
+        $planned = array_values($this->currentPlan($f));
+        $products = AutoProduct::query()->where('enabled', true)->orderBy('code')->get()
+            ->filter(fn (AutoProduct $p): bool => ($waiting[$p->code] ?? 0) > 0 || in_array((string) $p->code, $planned, true))
+            ->map(fn (AutoProduct $p): array => ['code' => (string) $p->code, 'name' => (string) ($p->short_name ?: $p->name), 'waiting' => (int) ($waiting[$p->code] ?? 0)])
+            ->values()->all();
+        $cap = filled($f->social_account_id) ? AutoAccount::query()->where('social_account_id', $f->social_account_id)->value('daily_cap') : null;
+
+        return ['products' => $products, 'per_day' => $cap === null ? null : (int) $cap];
+    }
+
+    /** Chọn kênh TikTok đăng cho thư mục gốc (null = chưa chọn: video thư mục này không tự đăng). */
+    public function saveChannel(Request $request, RiengFolder $folder): JsonResponse
+    {
+        $accountId = $this->authorizeOwner($request);
+        $data = $request->validate(['social_account_id' => ['present', 'nullable', 'string', 'max:64']]);
+        $id = $data['social_account_id'] ?? null;
+
+        if ($id !== null && ! $this->tiktokAccounts($accountId)->contains(fn (SocialAccount $a): bool => (string) $a->id === $id)) {
+            return response()->json(['ok' => false, 'error' => 'Kênh này không phải của anh.'], 422);
         }
 
-        $folder->forceFill(['music' => [
-            'enabled' => (bool) $data['enabled'],
-            'dir' => $dir !== '' ? $dir : null,
-            'mode' => $data['mode'],
-            'gain_db' => (int) $data['gain_db'],
-        ]])->save();
+        $folder->forceFill(['social_account_id' => $id])->save();
 
-        return response()->json(['ok' => true, 'music' => RiengMusic::settings($folder), 'tracks' => $tracks]);
+        return response()->json(['ok' => true, 'account_id' => $id]);
+    }
+
+    /** Lưu kiểu đăng từng ngày: days = {Y-m-d: "mix" | mã sản phẩm}. Ngày đã qua bị bỏ, "mix" = mặc định nên không lưu. */
+    public function saveDayPlan(Request $request, RiengFolder $folder): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        $data = $request->validate(['days' => ['required', 'array', 'max:60'], 'days.*' => ['required', 'string', 'max:100']]);
+        $plan = $this->currentPlan($folder);
+        $today = CarbonImmutable::now(Planner::zone())->format('Y-m-d');
+        $codes = AutoProduct::query()->where('enabled', true)->pluck('code')->map(fn ($c): string => (string) $c)->all();
+
+        foreach ($data['days'] as $date => $value) {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date) !== 1 || ! checkdate((int) substr((string) $date, 5, 2), (int) substr((string) $date, 8, 2), (int) substr((string) $date, 0, 4))) {
+                return response()->json(['ok' => false, 'error' => 'Ngày không hợp lệ.'], 422);
+            }
+
+            if ($value !== 'mix' && ! in_array($value, $codes, true)) {
+                return response()->json(['ok' => false, 'error' => 'Sản phẩm này không bật hoặc không có.'], 422);
+            }
+
+            if ($date >= $today) {
+                $plan[$date] = $value;
+            }
+        }
+
+        $plan = array_filter($plan, fn (string $v): bool => $v !== 'mix');
+        ksort($plan);
+        $folder->forceFill(['day_plan' => $plan === [] ? null : $plan])->save();
+
+        return response()->json(['ok' => true, 'day_plan' => $plan]);
     }
 
     /** Đếm số bài nhạc trong một thư mục (hộp Ghép nhạc hiện "có N bài"). */

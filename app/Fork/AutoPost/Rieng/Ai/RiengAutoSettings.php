@@ -15,7 +15,6 @@ use App\Fork\AutoPost\Models\AutoSetting;
  * - approve_first: caption AI phải được chủ app bấm "Duyệt" mới đăng.
  * - duplicates: ask = video trùng phải bấm "Vẫn đăng"; allow = cứ đăng (thẻ vẫn cảnh báo).
  * - model / effort / fast: model ChatGPT (Codex CLI), mức nghĩ và chế độ Fast (nhanh gấp đôi, tốn lượt hơn).
- * - folder_channels: kênh được đăng cho từng thư mục (id thư mục => list social_account_id); trống = mọi kênh có giỏ.
  */
 final class RiengAutoSettings
 {
@@ -64,10 +63,9 @@ final class RiengAutoSettings
         'model' => 'gpt-6-luna',
         'effort' => 'low',
         'fast' => false,
-        'folder_channels' => [],
     ];
 
-    /** @return array{enabled: bool, caption_mode: string, empty_caption_ok: bool, approve_first: bool, duplicates: string, model: string, effort: string, fast: bool, folder_channels: array<string, list<string>>} */
+    /** @return array{enabled: bool, caption_mode: string, empty_caption_ok: bool, approve_first: bool, duplicates: string, model: string, effort: string, fast: bool} */
     public static function get(): array
     {
         $raw = json_decode((string) AutoSetting::read(self::KEY, '{}'), true);
@@ -89,26 +87,10 @@ final class RiengAutoSettings
         return $next;
     }
 
-    /** Kênh chủ app chọn cho một thư mục; [] = không giới hạn. @return list<string> */
-    public static function folderChannels(?int $folderId): array
-    {
-        return $folderId === null ? [] : (self::get()['folder_channels'][(string) $folderId] ?? []);
-    }
-
-    /** @param  array<string, mixed>  $in */
+    /** Khoá cũ `folder_channels` (kênh theo thư mục, nay nằm ở fork_rieng_folders.social_account_id) nếu còn trong JSON thì bỏ qua. @param  array<string, mixed>  $in */
     private static function clean(array $in): array
     {
         $s = array_merge(self::DEFAULTS, $in);
-        $folders = [];
-
-        foreach ((array) $s['folder_channels'] as $id => $list) {
-            $ids = self::ids($list);
-
-            if (is_numeric($id) && $ids !== []) {
-                $folders[(string) (int) $id] = $ids;
-            }
-        }
-
         // Chỉ Luna / Terra (cũ lưu Sol hay model khác thì về Luna).
         $model = in_array($s['model'], self::LADDER, true) ? (string) $s['model'] : self::DEFAULTS['model'];
 
@@ -121,7 +103,6 @@ final class RiengAutoSettings
             'model' => $model,
             'effort' => self::capEffort((string) $s['effort']),
             'fast' => (bool) $s['fast'],
-            'folder_channels' => $folders,
         ];
     }
 

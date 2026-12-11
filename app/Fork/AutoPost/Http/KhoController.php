@@ -17,6 +17,7 @@ use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Models\ProductLink;
 use App\Fork\AutoPost\Models\VideoComment;
 use App\Fork\AutoPost\Paths;
+use App\Fork\AutoPost\Rieng\HubToRieng;
 use App\Fork\AutoPost\Rieng\RiengFolder;
 use App\Fork\AutoPost\Rieng\RiengInfo;
 use App\Fork\AutoPost\Rieng\RiengReady;
@@ -41,6 +42,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -339,6 +341,82 @@ final class KhoController extends Controller
         }
 
         return response()->json(['ok' => true, 'retried' => $done, 'refused' => $refused]);
+    }
+
+    /** Video Xưởng của chủ app trong danh sách id (video kênh khác tài khoản bị bỏ). @return Collection<int, AutoVideo> */
+    private function moveVideos(Request $request, array $ids)
+    {
+        $accounts = $this->tiktokAccounts($this->authorizeOwner($request));
+
+        return AutoVideo::query()->notRieng()->whereNull('trashed_at')->whereIn('id', $ids)->orderBy('id')->get()
+            ->filter(fn (AutoVideo $v): bool => $v->social_account_id === null || $accounts->contains('id', $v->social_account_id))->values();
+    }
+
+    /** Hộp "Chuyển sang Kho riêng": thư mục gốc, thư mục con, và từng video sẽ vào đâu / đang ở tình trạng nào. */
+    public function moveCheck(Request $request, HubToRieng $mover): JsonResponse
+    {
+        $in = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:300'], 'ids.*' => ['integer'],
+            'folder_id' => ['nullable', 'integer'], 'mode' => ['nullable', 'in:auto,chon'],
+            'sub' => ['nullable', 'string', 'max:300'], 'new_name' => ['nullable', 'string', 'max:100'],
+        ]);
+        $videos = $this->moveVideos($request, array_map('intval', $in['ids']));
+        $folder = isset($in['folder_id']) ? RiengFolder::query()->find((int) $in['folder_id']) : null;
+        $dest = [];
+        $error = null;
+
+        if ($folder !== null) {
+            try {
+                $dest = $mover->destinations($folder, $videos, (string) ($in['mode'] ?? 'auto'), (string) ($in['sub'] ?? ''), (string) ($in['new_name'] ?? ''));
+            } catch (Throwable $e) {
+                $error = $e->getMessage();
+            }
+        }
+
+        $products = AutoProduct::query()->whereIn('code', $videos->pluck('product_code')->filter()->unique())->get()->keyBy('code');
+
+        return response()->json([
+            'folders' => $mover->folders(),
+            'subfolders' => $folder !== null ? $mover->subfolders($folder) : [],
+            'error' => $error,
+            'videos' => $videos->map(function (AutoVideo $v) use ($mover, $dest, $products): array {
+                $c = $mover->classify($v);
+
+                return [
+                    'id' => $v->id, 'file_name' => $v->file_name, 'product' => $products[$v->product_code]?->short_name ?? $v->product_code,
+                    'state' => $c['state'], 'reason' => $c['reason'],
+                    'dest' => $dest[$v->id] ?? null,
+                ];
+            })->values()->all(),
+        ]);
+    }
+
+    /** Chuyển video Xưởng sang Kho riêng (dời file, không sao chép). */
+    public function moveToRieng(Request $request, HubToRieng $mover): JsonResponse
+    {
+        $in = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:300'], 'ids.*' => ['integer'],
+            'folder_id' => ['required', 'integer'], 'mode' => ['required', 'in:auto,chon'],
+            'sub' => ['nullable', 'string', 'max:300'], 'new_name' => ['nullable', 'string', 'max:100'],
+            'cancel_local' => ['nullable', 'boolean'], 'cancel_tiktok' => ['nullable', 'boolean'], 'posted' => ['nullable', 'boolean'],
+        ]);
+        $folder = RiengFolder::query()->find((int) $in['folder_id']);
+
+        if ($folder === null) {
+            return response()->json(['ok' => false, 'message' => 'Không thấy thư mục Kho riêng này.'], 422);
+        }
+
+        $videos = $this->moveVideos($request, array_map('intval', $in['ids']));
+
+        try {
+            $r = $mover->run($videos->pluck('id')->map(fn ($i): int => (int) $i)->all(), $folder, $in['mode'], (string) ($in['sub'] ?? ''), (string) ($in['new_name'] ?? ''), [
+                'cancel_local' => $request->boolean('cancel_local'), 'cancel_tiktok' => $request->boolean('cancel_tiktok'), 'posted' => $request->boolean('posted'),
+            ]);
+        } catch (RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true, 'folder' => $folder->displayName()] + $r);
     }
 
     /**

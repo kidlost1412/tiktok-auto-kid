@@ -11,11 +11,28 @@ export interface Folder {
     exists: boolean;
     count: number;
     music?: FolderMusic;
+    /** Kênh TikTok thư mục này đăng lên (một thư mục gốc = một kênh); null = chưa chọn. */
+    account_id?: string | null;
+    /** Kiểu đăng từng ngày: {"YYYY-MM-DD": "mix" | mã sản phẩm}; thiếu ngày = trộn. */
+    day_plan?: Record<string, string>;
 }
 
-/** Ghép nhạc hàng loạt của thư mục: replace = tắt hẳn tiếng video; mix = trộn, nhạc nhỏ đi gain_db. */
+export interface TiktokAccount {
+    id: string;
+    name: string;
+    avatar_url?: string | null;
+}
+
+export interface PlanInfo {
+    /** Sản phẩm bật có video đang chờ trong thư mục. */
+    products: { code: string; name: string; waiting: number }[];
+    /** Số bài mỗi ngày của kênh thư mục; null = chưa chọn kênh. */
+    per_day: number | null;
+}
+
+/** Kho nhạc (chung, hoặc riêng của một thư mục con): replace = tắt hẳn tiếng video; mix = trộn, nhạc nhỏ đi gain_db. */
 export interface FolderMusic {
-    enabled: boolean;
+    enabled?: boolean;
     dir: string | null;
     mode: 'replace' | 'mix';
     gain_db: number;
@@ -50,6 +67,8 @@ export interface RiengLoc {
 /** Props của trang Kho riêng (và của KhoRiengBody dùng chung với bàn Thủ kho). */
 export type RiengPageProps = {
     folders: Folder[];
+    tiktok_accounts?: TiktokAccount[];
+    plan_info?: PlanInfo | null;
     filters: {
         folder: number;
         /** Thư mục con đang lọc: '' = tất cả, ':' = ngay thư mục gốc. */
@@ -61,7 +80,7 @@ export type RiengPageProps = {
     };
     counts: Record<string, number>;
     /** Thư mục con của thư mục đang xem ('' = ngay thư mục gốc). */
-    subfolders?: { dir: string; count: number }[];
+    subfolders?: { dir: string; count: number; music?: FolderMusic | null }[];
     days: string[];
     videos: {
         data: RiengVideo[];
@@ -124,10 +143,22 @@ export interface RiengVideo {
     can_retry: boolean;
     selectable: boolean;
     can_preview: boolean;
+    /** Dung lượng file (byte), nếu biết. */
+    size?: number | null;
+    /** Anh tự đánh dấu "đã đăng" (không có kênh, không có link). */
+    marked_posted?: boolean;
     duplicate: Duplicate | null;
+    /** Trùng video đã lên TikTok, chờ anh bấm "Vẫn đăng" (huy hiệu "Trùng · chờ anh"). */
+    dup_held?: boolean;
+    /** Anh đã bấm "Vẫn đăng" cho video trùng này. */
+    dup_ok?: boolean;
     product: RiengProduct | null;
     /** Tên file bản nhạc đã ghép vào bài đăng (null = không ghép nhạc). */
     music?: string | null;
+    /** Video sẽ được ghép nhạc khi đăng (anh chọn riêng, hoặc nằm trong thư mục "ghép nhạc"). */
+    wants_music?: boolean;
+    /** Anh đã chọn riêng cho video này: true/false; null = theo thư mục. */
+    music_own?: boolean | null;
     /** Chỉ số lần đọc gần nhất (video đã đăng). */
     stats?: {
         views: number | null;
@@ -176,6 +207,8 @@ export interface RiengAuto {
     channels: string[];
     effective_channels: string[];
     dup_ok: boolean;
+    /** Lý do chưa tự đăng chỉ là video trùng (khung "Trùng video" đã nói rồi, ô tự đăng không lặp lại). */
+    dup_hold?: boolean;
     auto_error: string | null;
     ready: boolean;
     blocker: string | null;
@@ -190,7 +223,6 @@ export interface AutoSettings {
     model: string;
     effort: string;
     fast: boolean;
-    folder_channels: Record<string, string[]>;
 }
 
 /** Một model ChatGPT trong Codex CLI. */

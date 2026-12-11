@@ -17,6 +17,7 @@ import {
     IconSearch,
     IconSend,
     IconArrowsShuffle,
+    IconCircleCheck,
     IconTrash,
     IconUpload,
     IconVideoOff,
@@ -28,12 +29,15 @@ import { toast } from 'vue-sonner';
 
 import MixDialog from '@/components/fork/auto/MixDialog.vue';
 import BatchDialog from '@/components/fork/kho/BatchDialog.vue';
+import FolderChannel from '@/components/fork/kho/FolderChannel.vue';
+import { fmtBytes } from '@/components/fork/kho/kho';
 import KhoPager from '@/components/fork/kho/KhoPager.vue';
 import KhoSwitch from '@/components/fork/kho/KhoSwitch.vue';
 import {
     type AutoPayload,
     type BatchItem,
     callJson,
+    type FolderMusic,
     type Folder,
     postJson,
     type QueueItem,
@@ -47,6 +51,7 @@ import RiengAiStatus from '@/components/fork/kho/RiengAiStatus.vue';
 import RiengAutoDialog from '@/components/fork/kho/RiengAutoDialog.vue';
 import RiengAutoEdit from '@/components/fork/kho/RiengAutoEdit.vue';
 import RiengCard from '@/components/fork/kho/RiengCard.vue';
+import RiengDayStrip from '@/components/fork/kho/RiengDayStrip.vue';
 import RiengMusicDialog from '@/components/fork/kho/RiengMusicDialog.vue';
 import RiengQueueDialog from '@/components/fork/kho/RiengQueueDialog.vue';
 import RiengSteps from '@/components/fork/kho/RiengSteps.vue';
@@ -76,7 +81,10 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { confirm as confirmDialog } from '@/composables/useConfirm';
+import {
+    confirm as confirmDialog,
+    confirmWithOption,
+} from '@/composables/useConfirm';
 import dayjs from '@/dayjs';
 import { cn } from '@/lib/utils';
 
@@ -103,6 +111,7 @@ const RELOAD_ONLY = [
     'selectable_count',
     'days',
     'folders',
+    'plan_info',
     'subfolders',
     'queue',
     'scan_sig',
@@ -127,13 +136,58 @@ const openMenu = ref<number | null>(null);
 const renameVal = ref('');
 const uploadOpen = ref(false);
 const uploadFolder = ref<number | null>(null);
+// Kho nhạc: chung (musicSub = null) hoặc riêng của một thư mục con.
 const musicOpen = ref(false);
-const musicFolder = ref<Folder | null>(null);
-
-const openMusic = (f: Folder) => {
-    openMenu.value = null;
-    musicFolder.value = f;
+const musicSub = ref<{
+    folder: number;
+    dir: string;
+    music: FolderMusic | null;
+} | null>(null);
+const openMusic = (sub: typeof musicSub.value) => {
+    subMenu.value = null;
+    musicSub.value = sub;
     musicOpen.value = true;
+};
+const subMenu = ref<string | null>(null);
+
+const makeMusicFolder = async (dir: string) => {
+    subMenu.value = null;
+    const r = await callJson<{ ok: boolean; error?: string; path?: string }>(
+        'POST',
+        `/auto/kho/rieng/thu-muc/${props.filters.folder}/tao-ghep-nhac`,
+        { sub: dir },
+    );
+
+    if (r.ok) {
+        toast.success(
+            `Đã tạo thư mục “ghép nhạc” trong ${dir.replaceAll('/', ' › ')}, anh kéo video vào đó`,
+        );
+        reloadVideos();
+    } else {
+        toast.error(r.data?.error ?? 'Chưa tạo được thư mục');
+    }
+};
+
+// Thanh chọn: đặt "ghép nhạc" cho các video đã chọn (true = có, false = không, null = theo thư mục).
+const setPickedMusic = async (music: boolean | null) => {
+    const r = await callJson<{ ok: boolean; count?: number }>(
+        'PATCH',
+        '/auto/kho/rieng/nhac/video',
+        { ids: pickedItems.value.map((i) => i.id), music },
+    );
+
+    if (r.ok) {
+        toast.success(
+            music === null
+                ? `${r.data?.count ?? 0} video theo thư mục như cũ`
+                : music
+                  ? `${r.data?.count ?? 0} video sẽ được ghép nhạc`
+                  : `${r.data?.count ?? 0} video không ghép nhạc`,
+        );
+        reloadVideos();
+    } else {
+        toast.error('Chưa lưu được, anh thử lại');
+    }
 };
 
 watch(openMenu, (id) => {
@@ -1280,6 +1334,149 @@ const forgetVideo = async (v: RiengVideo) => {
     router.delete(`/auto/kho/rieng/video/${v.id}`, mk('quet'));
 };
 
+// Video trùng: "Vẫn đăng" (cho đăng như video thường) hoặc "Bỏ video này" (vào thùng rác, khôi phục được).
+const dupOk = async (v: RiengVideo) => {
+    const r = await callJson<{ ok: boolean; error?: string }>(
+        'POST',
+        `/auto/kho/rieng/video/${v.id}/tu-dong`,
+        { dup_ok: true },
+    );
+
+    if (!r.ok) {
+        toast.error(r.data?.error ?? 'Chưa lưu được, anh thử lại');
+
+        return;
+    }
+
+    reloadVideos();
+};
+
+type BulkResult = { id: number; ok: boolean; state: string; message: string };
+
+// Tóm tắt kết quả từng video: "Đã ... N video" + lý do các video bị bỏ qua.
+const bulkToast = (
+    results: BulkResult[],
+    doneText: (n: number) => string,
+    pendingText = '',
+) => {
+    const done = results.filter((r) => r.ok && r.state === 'done').length;
+    const pending = results.filter((r) => r.ok && r.state !== 'done');
+    const skipped = results.filter((r) => !r.ok);
+    const reasons = [...new Set(skipped.map((r) => r.message))].join('; ');
+    const lines = [
+        done ? doneText(done) : '',
+        pending.length && pendingText ? pendingText : '',
+        skipped.length ? `Bỏ qua ${skipped.length} video: ${reasons}` : '',
+    ].filter(Boolean);
+
+    if (!done && !pending.length) {
+        toast.error(lines.join('. ') || 'Chưa làm được, anh thử lại');
+    } else if (skipped.length) {
+        toast.warning(lines.join('. '));
+    } else {
+        toast.success(lines.join('. '));
+    }
+};
+
+const bulkCall = async (url: string, body: Record<string, unknown>) => {
+    const r = await callJson<{ ok: boolean; results?: BulkResult[] }>(
+        'POST',
+        url,
+        body,
+    );
+
+    if (!r.ok || !r.data?.results) {
+        toast.error('Chưa làm được, anh thử lại');
+
+        return null;
+    }
+
+    return r.data.results;
+};
+
+// "Đánh dấu đã đăng": video anh đã đăng ở chỗ khác; app thôi không đăng, file dời vào "Đã đăng".
+const markPosted = async (ids: number[]) => {
+    if (
+        !(await confirmDialog({
+            title: `Đánh dấu ${ids.length} video là đã đăng?`,
+            description: `Đánh dấu ${ids.length} video là đã đăng? App sẽ không đăng các video này nữa và dời file vào thư mục 'Đã đăng'.`,
+            confirmText: 'Đánh dấu đã đăng',
+        }))
+    ) {
+        return;
+    }
+
+    const results = await bulkCall('/auto/kho/rieng/danh-dau-da-dang', { ids });
+
+    if (results) {
+        bulkToast(results, (n) => `Đã đánh dấu ${n} video đã đăng`);
+        clearPicked();
+        reloadVideos();
+    }
+};
+
+const unmarkPosted = async (ids: number[]) => {
+    const results = await bulkCall('/auto/kho/rieng/bo-danh-dau-da-dang', {
+        ids,
+    });
+
+    if (results) {
+        bulkToast(
+            results,
+            (n) => `Đã bỏ đánh dấu ${n} video, về lại Chưa đăng`,
+        );
+        reloadVideos();
+    }
+};
+
+// Xoá video: vào thùng rác (khôi phục được), hoặc tick "xoá hẳn luôn" để lấy lại dung lượng ngay.
+const removeVideos = async (ids: number[]) => {
+    const rows = ids.map((id) => props.videos.data.find((x) => x.id === id));
+    const sizes = rows.map((x) => x?.size ?? null);
+    const known = sizes.every((x) => x !== null);
+    const total = known
+        ? ` (${fmtBytes(sizes.reduce((a, b) => a + (b ?? 0), 0))})`
+        : '';
+    const n = ids.length;
+    const trashDays = (
+        await callJson<{ days?: number }>('GET', '/auto/thung-rac/so-ngay')
+    ).data?.days;
+    const { ok, ticked } = await confirmWithOption({
+        title: `Xoá ${n} video?`,
+        description: `Xoá ${n} video? File được chuyển vào thùng rác của app (khôi phục được trong ${trashDays ?? 30} ngày), sau đó xoá hẳn khỏi máy.`,
+        confirmText: 'Xoá',
+        destructive: true,
+        option: {
+            label: 'Xoá hẳn luôn, không vào thùng rác (lấy lại dung lượng ngay)',
+            checked: {
+                title: 'Xoá vĩnh viễn?',
+                description: `Xoá vĩnh viễn ${n} video${total}? Không khôi phục được.`,
+                confirmText: 'Xoá vĩnh viễn',
+            },
+        },
+    });
+
+    if (!ok) {
+        return;
+    }
+
+    const results = await bulkCall('/auto/kho/rieng/xoa-video', {
+        ids,
+        permanent: ticked,
+    });
+
+    if (results) {
+        bulkToast(
+            results,
+            (c) =>
+                ticked ? `Đã xoá vĩnh viễn ${c} video` : `Đã xoá ${c} video`,
+            'Có video đang chờ xoá trên TikTok, xong sẽ vào thùng rác.',
+        );
+        clearPicked();
+        reloadVideos();
+    }
+};
+
 const retry = (v: RiengVideo) =>
     router.post(`/auto/videos/${v.id}/thu-lai`, {}, mk('xem'));
 
@@ -1289,6 +1486,7 @@ const fmt = (iso: string | null) =>
 const statuses = [
     { key: '', label: 'Mọi trạng thái' },
     { key: 'chua', label: 'Chưa đăng' },
+    { key: 'trung', label: 'Trùng · chờ anh' },
     { key: 'hen', label: 'Đã hẹn giờ' },
     { key: 'dang', label: 'Đã đăng' },
     { key: 'loi', label: 'Lỗi' },
@@ -1463,8 +1661,7 @@ defineExpose({ scan, busy });
                 :class="
                     cn(
                         'flex items-center gap-1.5 rounded-lg border bg-background/60 px-3 py-1 text-sm transition hover:border-foreground/40 hover:bg-muted/60',
-                        !filters.folder &&
-                            'border-primary bg-primary-subtle',
+                        !filters.folder && 'border-primary bg-primary-subtle',
                     )
                 "
                 data-testid="fork-rieng-folder-all"
@@ -1480,7 +1677,7 @@ defineExpose({ scan, busy });
                 :key="f.id"
                 :class="
                     cn(
-                        'flex max-w-72 items-center rounded-lg border bg-background/60 transition hover:border-foreground/40',
+                        'flex max-w-[34rem] items-center rounded-lg border bg-background/60 transition hover:border-foreground/40',
                         filters.folder === f.id &&
                             'border-primary bg-primary-subtle',
                     )
@@ -1500,16 +1697,16 @@ defineExpose({ scan, busy });
                         title="Không mở được thư mục này (ổ đĩa đang tắt hoặc đã đổi tên?)"
                     />
                     <span class="truncate font-medium">{{ f.name }}</span>
-                    <IconMusic
-                        v-if="f.music?.enabled"
-                        class="size-3.5 shrink-0 text-muted-foreground"
-                        aria-label="Đang ghép nhạc"
-                    />
                     <span
                         class="shrink-0 text-xs text-muted-foreground tabular-nums"
                         >{{ f.count }} video</span
                     >
                 </button>
+                <FolderChannel
+                    :folder="f"
+                    :accounts="tiktok_accounts ?? []"
+                    @changed="reloadVideos"
+                />
                 <Popover
                     :open="openMenu === f.id"
                     @update:open="(o: boolean) => (openMenu = o ? f.id : null)"
@@ -1581,24 +1778,6 @@ defineExpose({ scan, busy });
                             size="sm"
                             variant="ghost"
                             class="w-full justify-start"
-                            :data-testid="`fork-rieng-folder-music-${f.id}`"
-                            @click="openMusic(f)"
-                        >
-                            <IconMusic class="size-4" /> Ghép nhạc
-                            <span
-                                v-if="f.music?.enabled"
-                                class="ml-auto text-xs text-success-text"
-                                >{{
-                                    f.music.mode === 'replace'
-                                        ? 'Thay hẳn'
-                                        : `Trộn ${f.music.gain_db} dB`
-                                }}</span
-                            >
-                        </Button>
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            class="w-full justify-start"
                             @click="removeFolder(f)"
                         >
                             <IconTrash class="size-4" /> Bỏ khỏi danh sách
@@ -1641,6 +1820,15 @@ defineExpose({ scan, busy });
                 </Button>
                 <Button
                     size="sm"
+                    variant="outline"
+                    title="Kho nhạc chung dùng để ghép nhạc cho video"
+                    data-testid="fork-rieng-music-open"
+                    @click="openMusic(null)"
+                >
+                    <IconMusic class="size-4" /> Nhạc
+                </Button>
+                <Button
+                    size="sm"
                     :variant="autoEnabled ? 'default' : 'outline'"
                     data-testid="fork-rieng-auto-open"
                     @click="autoOpen = true"
@@ -1652,6 +1840,16 @@ defineExpose({ scan, busy });
                 >Chưa có thư mục nào: thêm thư mục chứa video của anh.</span
             >
         </section>
+
+        <!-- Kiểu đăng 7 ngày tới của thư mục gốc đang xem. -->
+        <RiengDayStrip
+            v-if="
+                filters.folder && folders.find((x) => x.id === filters.folder)
+            "
+            :folder="folders.find((x) => x.id === filters.folder)!"
+            :info="plan_info ?? null"
+            @changed="reloadVideos"
+        />
 
         <!-- Thư mục con của thư mục đang xem: lọc riêng từng thư mục con (chỉ hiện khi thư mục có thư mục con). -->
         <section
@@ -1668,7 +1866,7 @@ defineExpose({ scan, busy });
             >
                 <IconFolder class="size-4" /> Thư mục con
             </span>
-            <button
+            <div
                 v-for="s in [
                     {
                         key: '',
@@ -1677,6 +1875,8 @@ defineExpose({ scan, busy });
                             (n, x) => n + x.count,
                             0,
                         ),
+                        dir: null,
+                        music: null,
                     },
                     ...(subfolders ?? []).map((x) => ({
                         key: x.dir === '' ? ':' : x.dir,
@@ -1685,31 +1885,96 @@ defineExpose({ scan, busy });
                                 ? 'Ngay thư mục gốc'
                                 : x.dir.replaceAll('/', ' › '),
                         count: x.count,
+                        dir: x.dir === '' ? null : x.dir,
+                        music: x.music ?? null,
                     })),
                 ]"
                 :key="s.key"
-                type="button"
-                :aria-pressed="(filters.sub ?? '') === s.key"
                 :class="
                     cn(
-                        'flex max-w-72 items-center gap-1.5 rounded-lg border bg-background/60 px-3 py-1 text-sm transition hover:border-foreground/40 hover:bg-muted/60',
+                        'flex max-w-72 items-center rounded-lg border bg-background/60 transition hover:border-foreground/40',
                         (filters.sub ?? '') === s.key &&
                             'border-primary bg-primary-subtle',
                     )
                 "
-                :data-testid="`fork-rieng-sub-${s.key || 'all'}`"
-                @click="go({ sub: s.key })"
             >
-                <IconFolder
-                    v-if="s.key && s.key !== ':'"
-                    class="size-3.5 shrink-0 text-warning"
-                />
-                <span class="truncate font-medium">{{ s.label }}</span>
-                <span
-                    class="shrink-0 text-xs text-muted-foreground tabular-nums"
-                    >{{ s.count }} video</span
+                <button
+                    type="button"
+                    :aria-pressed="(filters.sub ?? '') === s.key"
+                    :class="
+                        cn(
+                            'flex min-w-0 items-center gap-1.5 py-1 pl-3 text-sm hover:bg-muted/60',
+                            s.dir ? 'rounded-l-lg pr-1' : 'rounded-lg pr-3',
+                        )
+                    "
+                    :data-testid="`fork-rieng-sub-${s.key || 'all'}`"
+                    @click="go({ sub: s.key })"
                 >
-            </button>
+                    <IconFolder
+                        v-if="s.key && s.key !== ':'"
+                        class="size-3.5 shrink-0 text-warning"
+                    />
+                    <span class="truncate font-medium">{{ s.label }}</span>
+                    <IconMusic
+                        v-if="s.music?.dir"
+                        class="size-3.5 shrink-0 text-muted-foreground"
+                        title="Thư mục này dùng kho nhạc riêng"
+                    />
+                    <span
+                        class="shrink-0 text-xs text-muted-foreground tabular-nums"
+                        >{{ s.count }} video</span
+                    >
+                </button>
+                <Popover
+                    v-if="s.dir"
+                    :open="subMenu === s.key"
+                    @update:open="(o: boolean) => (subMenu = o ? s.key : null)"
+                >
+                    <PopoverTrigger as-child>
+                        <button
+                            type="button"
+                            class="flex items-center self-stretch rounded-r-lg px-1.5 text-foreground/60 hover:bg-muted/60 hover:text-foreground"
+                            :aria-label="`Tuỳ chọn thư mục con ${s.label}`"
+                            :data-testid="`fork-rieng-sub-menu-${s.key}`"
+                        >
+                            <IconDots class="size-4 shrink-0" />
+                        </button>
+                    </PopoverTrigger>
+                    <PopoverContent class="w-80 p-2" align="end">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            class="w-full justify-start"
+                            :data-testid="`fork-rieng-sub-music-${s.key}`"
+                            @click="
+                                openMusic({
+                                    folder: filters.folder,
+                                    dir: s.dir!,
+                                    music: s.music,
+                                })
+                            "
+                        >
+                            <IconMusic class="size-4" /> Dùng kho nhạc riêng cho
+                            thư mục này
+                            <span
+                                v-if="s.music?.dir"
+                                class="ml-auto text-xs text-success-text"
+                                >Đang dùng</span
+                            >
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            class="w-full justify-start"
+                            :data-testid="`fork-rieng-sub-mkmusic-${s.key}`"
+                            @click="makeMusicFolder(s.dir!)"
+                        >
+                            <IconFolderPlus class="size-4" /> Tạo thư mục “ghép
+                            nhạc”
+                        </Button>
+                    </PopoverContent>
+                </Popover>
+            </div>
         </section>
 
         <RiengAiStatus
@@ -1727,7 +1992,7 @@ defineExpose({ scan, busy });
 
         <RiengMusicDialog
             v-model:open="musicOpen"
-            :folder="musicFolder"
+            :sub="musicSub"
             @saved="reloadVideos"
         />
 
@@ -2004,6 +2269,11 @@ defineExpose({ scan, busy });
                 @retry="retry(v)"
                 @auto="openAutoEdit(v)"
                 @forget="forgetVideo(v)"
+                @dup-ok="dupOk(v)"
+                @discard="removeVideos([v.id])"
+                @mark-posted="markPosted([v.id])"
+                @unmark-posted="unmarkPosted([v.id])"
+                @remove="removeVideos([v.id])"
             />
         </section>
 
@@ -2119,22 +2389,20 @@ defineExpose({ scan, busy });
                     'flex flex-wrap items-center gap-2 rounded-xl border bg-card/95 p-3 shadow-xl backdrop-blur',
                     embedded
                         ? 'sticky bottom-3 z-30 w-full'
-                        : 'fixed inset-x-3 bottom-3 z-40 mx-auto max-w-3xl',
+                        : 'fixed inset-x-3 bottom-3 z-40 mx-auto max-w-6xl',
                 )
             "
             data-testid="fork-rieng-bar"
             data-no-band
         >
-            <div class="min-w-0 flex-1 text-sm">
+            <div class="min-w-fit flex-1 text-sm whitespace-nowrap">
                 <template v-if="pickedItems.length">
                     <b
                         class="tabular-nums"
                         data-testid="fork-rieng-picked-count"
                         >Đã chọn {{ pickedItems.length }} video</b
                     >
-                    <span
-                        v-if="pickedDupCount"
-                        class="ml-1 text-warning"
+                    <span v-if="pickedDupCount" class="ml-1 text-warning"
                         >· {{ pickedDupCount }} video trùng</span
                     >
                 </template>
@@ -2157,6 +2425,43 @@ defineExpose({ scan, busy });
                 @click="selectMode = false"
                 >Xong</Button
             >
+            <template v-if="pickedItems.length">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="fork-rieng-pick-music-yes"
+                    @click="setPickedMusic(true)"
+                >
+                    <IconMusic class="size-4" /> Ghép nhạc
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="fork-rieng-pick-music-no"
+                    @click="setPickedMusic(false)"
+                >
+                    Không ghép nhạc
+                </Button>
+            </template>
+            <template v-if="pickedItems.length">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="fork-rieng-pick-mark"
+                    @click="markPosted(pickedItems.map((i) => i.id))"
+                >
+                    <IconCircleCheck class="size-4" /> Đánh dấu đã đăng
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    class="text-destructive-text"
+                    data-testid="fork-rieng-pick-delete"
+                    @click="removeVideos(pickedItems.map((i) => i.id))"
+                >
+                    <IconTrash class="size-4" /> Xoá video
+                </Button>
+            </template>
             <Button
                 v-if="pickedItems.length"
                 variant="outline"
