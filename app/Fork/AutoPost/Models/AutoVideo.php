@@ -141,6 +141,27 @@ class AutoVideo extends Model
         return $q->where('status', self::POSTED)->where('posted_at', '>', now());
     }
 
+    /**
+     * Video riêng `new` đang bị giữ vì trùng video ĐÃ lên TikTok (đã đăng, hoặc hẹn giờ xong) mà anh chưa bấm "Vẫn đăng".
+     * Cùng điều kiện với RiengInfo::sentDuplicate: video gốc còn trong DB, hoặc chỉ còn dấu vân tay (meta.sent_print).
+     *
+     * @param  Builder<static>  $q
+     */
+    public function scopeDuplicateHeld(Builder $q): Builder
+    {
+        return $q->where('status', self::NEW)
+            ->whereRaw("coalesce(meta->>'dup_ok', 'false') <> 'true'")
+            ->where(fn ($w) => $w
+                ->whereRaw("coalesce(jsonb_typeof(meta->'sent_print') = 'object', false)")
+                ->orWhereRaw("exists (select 1 from fork_auto_videos o where o.id::text = (fork_auto_videos.meta->>'duplicate_of') and (o.status = 'posted' or (o.status = 'scheduled' and exists (select 1 from fork_chrome_jobs j where j.post_id = o.post_id and j.state = 'posted' and j.mode = 'scheduled'))))"));
+    }
+
+    /** Video `new` còn lại sau khi bỏ video trùng đang chờ anh: "Chưa đăng" đúng nghĩa. */
+    public function scopeNewNotHeld(Builder $q): Builder
+    {
+        return $q->where('status', self::NEW)->whereNot(fn ($w) => $w->duplicateHeld());
+    }
+
     /** Biểu thức SQL cho trạng thái hiển thị (posted có giờ đăng ở tương lai => scheduled), để gom nhóm. */
     public static function effectiveStatusSql(): string
     {

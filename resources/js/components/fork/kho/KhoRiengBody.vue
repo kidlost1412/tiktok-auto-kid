@@ -1329,6 +1329,40 @@ const forgetVideo = async (v: RiengVideo) => {
     router.delete(`/auto/kho/rieng/video/${v.id}`, mk('quet'));
 };
 
+// Video trùng: "Vẫn đăng" (cho đăng như video thường) hoặc "Bỏ video này" (vào thùng rác, khôi phục được).
+const dupOk = async (v: RiengVideo) => {
+    const r = await callJson<{ ok: boolean; error?: string }>(
+        'POST',
+        `/auto/kho/rieng/video/${v.id}/tu-dong`,
+        { dup_ok: true },
+    );
+
+    if (!r.ok) {
+        toast.error(r.data?.error ?? 'Chưa lưu được, anh thử lại');
+
+        return;
+    }
+
+    reloadVideos();
+};
+
+const discardDup = async (v: RiengVideo) => {
+    const r = await callJson<{ ok: boolean; message?: string }>(
+        'POST',
+        `/auto/videos/${v.id}/xoa`,
+        {},
+    );
+
+    if (!r.ok) {
+        toast.error(r.data?.message ?? 'Chưa bỏ được video, anh thử lại');
+
+        return;
+    }
+
+    toast.success(r.data?.message ?? 'Đã bỏ video vào thùng rác');
+    reloadVideos();
+};
+
 const retry = (v: RiengVideo) =>
     router.post(`/auto/videos/${v.id}/thu-lai`, {}, mk('xem'));
 
@@ -1338,6 +1372,7 @@ const fmt = (iso: string | null) =>
 const statuses = [
     { key: '', label: 'Mọi trạng thái' },
     { key: 'chua', label: 'Chưa đăng' },
+    { key: 'trung', label: 'Trùng · chờ anh' },
     { key: 'hen', label: 'Đã hẹn giờ' },
     { key: 'dang', label: 'Đã đăng' },
     { key: 'loi', label: 'Lỗi' },
@@ -2119,6 +2154,8 @@ defineExpose({ scan, busy });
                 @retry="retry(v)"
                 @auto="openAutoEdit(v)"
                 @forget="forgetVideo(v)"
+                @dup-ok="dupOk(v)"
+                @discard="discardDup(v)"
             />
         </section>
 

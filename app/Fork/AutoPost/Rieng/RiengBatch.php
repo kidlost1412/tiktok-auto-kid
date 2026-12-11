@@ -543,11 +543,21 @@ final class RiengBatch
         ];
     }
 
+    /** Sản phẩm đã gắn nhưng không còn dùng được: "đã xoá ở Xưởng" (hoặc "đã tắt"); null = còn dùng được / chưa gắn. */
+    public static function goneText(?AutoProduct $p, ?string $code): ?string
+    {
+        if ($code === null || ($p !== null && $p->enabled)) {
+            return null;
+        }
+
+        return $p === null || $p->isGone() ? 'đã xoá ở Xưởng' : 'đã tắt';
+    }
+
     /**
      * Sản phẩm của từng video trên một kênh, cho hộp đăng hàng loạt (để chọn sẵn "theo từng video" và hiện tên).
      *
      * @param  list<int>  $ids
-     * @return array<int, array{code: ?string, quy_cach: ?string, label: ?string, by: ?string, guess: ?string, guess_label: ?string, cart: bool}>
+     * @return array<int, array{code: ?string, quy_cach: ?string, label: ?string, by: ?string, guess: ?string, guess_label: ?string, cart: bool, gone: ?string}>
      */
     public function videoProducts(array $ids, string $socialAccountId): array
     {
@@ -562,7 +572,8 @@ final class RiengBatch
 
         foreach (AutoVideo::query()->whereIn('id', $ids)->where('source', AutoVideo::SOURCE_RIENG)->get() as $v) {
             $own = self::ownProduct($v);
-            $qc = $own['code'] !== null ? $poster->quyCachFor($v, $allowed) : false;
+            $gone = self::goneText($products[$own['code'] ?? ''] ?? null, $own['code']);
+            $qc = $own['code'] !== null && $gone === null ? $poster->quyCachFor($v, $allowed) : false;
             $out[(int) $v->id] = [
                 'code' => $own['code'],
                 'quy_cach' => $qc === false ? null : $qc,
@@ -571,6 +582,8 @@ final class RiengBatch
                 'guess' => $own['guess'],
                 'guess_label' => $own['guess'] !== null ? CartRules::label($products[$own['guess']] ?? null, $own['guess'], null) : null,
                 'cart' => $own['code'] !== null && $qc !== false,
+                // Sản phẩm đã gắn nay đã xoá/tắt ở Xưởng: hộp hiện "đã xoá ở Xưởng — chọn sản phẩm khác", không chọn sẵn gì.
+                'gone' => $gone,
             ];
         }
 
@@ -626,6 +639,10 @@ final class RiengBatch
                     : 'Video chưa có sản phẩm: hãy chọn sản phẩm cho video này.');
             }
 
+            if (($gone = self::goneText($products[$own['code']] ?? null, $own['code'])) !== null) {
+                return $fail($name($own['code']).' '.$gone.': hãy chọn sản phẩm khác cho video này.');
+            }
+
             $q = app(Ai\RiengAutoPoster::class)->quyCachFor($video, $allowed);
 
             if ($q === false) {
@@ -638,7 +655,7 @@ final class RiengBatch
         }
 
         // 3) Sản phẩm chung của lượt: khác với sản phẩm của video thì phải xem lại.
-        if ($own['code'] !== null && $own['code'] !== $code) {
+        if ($own['code'] !== null && $own['code'] !== $code && self::goneText($products[$own['code']] ?? null, $own['code']) === null) {
             $row['status'] = $row['status'] === 'error' ? 'error' : 'warn';
             $row['messages'][] = ($own['by'] === 'kid' ? 'Anh đã chọn video này là ' : 'AI nhận ra video này là ').$name($own['code'])
                 .', nhưng lượt này sẽ gắn giỏ '.$name($code).'. Kiểm tra kỹ, hoặc chọn "Theo sản phẩm của từng video".';

@@ -144,6 +144,10 @@ export interface RiengVideo {
     selectable: boolean;
     can_preview: boolean;
     duplicate: Duplicate | null;
+    /** Trùng video đã lên TikTok, chờ anh bấm "Vẫn đăng" (huy hiệu "Trùng · chờ anh"). */
+    dup_held?: boolean;
+    /** Anh đã bấm "Vẫn đăng" cho video trùng này. */
+    dup_ok?: boolean;
     product: RiengProduct | null;
     /** Tên file bản nhạc đã ghép vào bài đăng (null = không ghép nhạc). */
     music?: string | null;
@@ -199,6 +203,8 @@ export interface RiengAuto {
     channels: string[];
     effective_channels: string[];
     dup_ok: boolean;
+    /** Lý do chưa tự đăng chỉ là video trùng (khung "Trùng video" đã nói rồi, ô tự đăng không lặp lại). */
+    dup_hold?: boolean;
     auto_error: string | null;
     ready: boolean;
     blocker: string | null;

@@ -71,6 +71,8 @@ interface VideoProduct {
     guess: string | null;
     guess_label: string | null;
     cart: boolean;
+    /** Sản phẩm đã gắn nay không dùng được ('đã xoá ở Xưởng' / 'đã tắt'); null = bình thường. */
+    gone?: string | null;
 }
 
 interface ProposeRow {
@@ -437,6 +439,10 @@ const mismatchOf = (id: number): string | null => {
     const vp = videoProducts.value[id];
 
     if (perVideo.value || !product.value || rowProduct.value[id] || !vp) {
+        return null;
+    }
+
+    if (vp.gone) {
         return null;
     }
 
@@ -1578,6 +1584,7 @@ const areaCls =
                                             <span
                                                 v-if="it.duplicate"
                                                 class="mt-0.5 inline-block rounded-md bg-secondary px-2 py-0.5 text-xs text-warning"
+                                                :title="it.duplicate"
                                                 >Trùng video đã có</span
                                             >
                                             <span
@@ -1624,17 +1631,30 @@ const areaCls =
                                                         videoProducts[it.id]
                                                             ?.label
                                                     }}</b>
-                                                    ({{
-                                                        videoProducts[it.id]
-                                                            ?.by === 'kid'
-                                                            ? 'anh đã chọn'
-                                                            : 'AI nhận ra'
-                                                    }}){{
-                                                        videoProducts[it.id]
-                                                            ?.cart
-                                                            ? ''
-                                                            : ' · chưa có giỏ trên kênh này'
-                                                    }}
+                                                    <template
+                                                        v-if="
+                                                            videoProducts[it.id]
+                                                                ?.gone
+                                                        "
+                                                        >({{
+                                                            videoProducts[it.id]
+                                                                ?.gone
+                                                        }}) — chọn sản phẩm
+                                                        khác</template
+                                                    >
+                                                    <template v-else
+                                                        >({{
+                                                            videoProducts[it.id]
+                                                                ?.by === 'kid'
+                                                                ? 'anh đã chọn'
+                                                                : 'AI nhận ra'
+                                                        }}){{
+                                                            videoProducts[it.id]
+                                                                ?.cart
+                                                                ? ''
+                                                                : ' · chưa có giỏ trên kênh này'
+                                                        }}</template
+                                                    >
                                                 </span>
                                             </span>
                                             <span

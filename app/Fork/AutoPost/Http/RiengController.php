@@ -64,7 +64,8 @@ final class RiengController extends Controller
     private const int QUICK_SECONDS = 8;
 
     /** Bộ lọc trạng thái trong danh sách. */
-    private const array STATUS = ['chua', 'hen', 'dang', 'loi'];
+    /** `chua` = chưa đăng (không tính video trùng đang chờ anh), `trung` = trùng video đã lên TikTok, chờ anh bấm "Vẫn đăng". */
+    private const array STATUS = ['chua', 'trung', 'hen', 'dang', 'loi'];
 
     /** Cách sắp xếp danh sách: mới nhất (mặc định), cũ nhất, tên A→Z, sắp đăng (giờ hẹn gần nhất trước). */
     private const array SORTS = ['moi', 'cu', 'ten', 'sap-dang'];
@@ -136,7 +137,7 @@ final class RiengController extends Controller
             'plan_info' => fn (): ?array => ($f = $folders->firstWhere('id', $folderId)) === null ? null : $this->planInfo($f),
             'filters' => ['folder' => $folderId, 'sub' => $sub, 'status' => $status, 'day' => $day, 'q' => $search, 'sort' => $sort],
             // Thư mục con của thư mục đang xem (kèm số video): '' = video nằm ngay thư mục gốc.
-            'subfolders' => function () use ($folderId, $base): array {
+            'subfolders' => function () use ($folderId, $status): array {
                 if ($folderId <= 0) {
                     return [];
                 }
@@ -148,7 +149,7 @@ final class RiengController extends Controller
                 $rel = self::REL;
                 $dir = "case when {$rel} like '%/%' then regexp_replace({$rel}, '/[^/]*$', '') else '' end";
 
-                return $base()->where('meta->folder_id', (string) $folderId)
+                return $this->filteredQuery($folderId, '', $status, '')
                     ->selectRaw("{$dir} as dir, count(*) as total")->groupByRaw($dir)->orderByRaw($dir)->get()
                     ->map(fn ($r): array => ['dir' => (string) $r->dir, 'count' => (int) $r->total] + (isset($subMusic[(string) $r->dir]) ? ['music' => $subMusic[(string) $r->dir]] : []))->all();
             },
@@ -157,7 +158,7 @@ final class RiengController extends Controller
                 $scope = fn (): Builder => $this->filteredQuery($folderId, $day, '', $search, $sub);
                 $statusCounts = [];
 
-                foreach (['chua', 'hen', 'dang', 'loi'] as $key) {
+                foreach (self::STATUS as $key) {
                     $statusCounts[$key] = $scope()->tap(fn ($q) => $this->applyStatus($q, $key))->count();
                 }
 
@@ -280,10 +281,14 @@ final class RiengController extends Controller
         ]);
     }
 
-    /** Video chọn được để đăng: còn mới và còn file, hoặc đang lỗi (thử lại được). */
+    /**
+     * Video chọn được để đăng: còn mới và còn file, hoặc đang lỗi (thử lại được).
+     * "Chọn tất cả" không lấy video trùng đang chờ anh (anh tự chọn từng cái nếu muốn đăng).
+     */
     private function onlySelectable(Builder $q): Builder
     {
-        return $q->where(fn ($w) => $w->where(fn ($n) => $n->where('status', AutoVideo::NEW)->whereNull('files_deleted_at'))->orWhere('status', AutoVideo::FAILED));
+        return $q->where(fn ($w) => $w->where(fn ($n) => $n->where('status', AutoVideo::NEW)->whereNull('files_deleted_at')
+            ->whereNot(fn ($h) => $h->duplicateHeld()))->orWhere('status', AutoVideo::FAILED));
     }
 
     /** Dấu hiệu danh sách video riêng đã đổi (số lượng, video mới nhất, lần cập nhật gần nhất): trang so để biết cần tải lại. */
@@ -298,7 +303,8 @@ final class RiengController extends Controller
     private function applyStatus($q, string $status): void
     {
         match ($status) {
-            'chua' => $q->where('status', AutoVideo::NEW),
+            'chua' => $q->newNotHeld(),
+            'trung' => $q->duplicateHeld(),
             'hen' => $q->where(fn ($w) => $w->whereIn('status', [AutoVideo::RESERVED, AutoVideo::SCHEDULED])->orWhere(fn ($h) => $h->heldOnTikTok())),
             'dang' => $q->livePosted(),
             'loi' => $q->whereIn('status', [AutoVideo::FAILED, AutoVideo::SKIPPED]),
@@ -341,6 +347,9 @@ final class RiengController extends Controller
             'selectable' => ($v->status === AutoVideo::NEW && ! $gone) || $v->status === AutoVideo::FAILED,
             'can_preview' => ! $gone && is_file((string) $v->path),
             'duplicate' => $duplicate,
+            // Trùng video đã lên TikTok mà anh chưa cho đăng (khớp bộ lọc "Trùng · chờ anh"); dup_ok = anh đã bấm "Vẫn đăng".
+            'dup_held' => $v->status === AutoVideo::NEW && ($duplicate['sent'] ?? false) && ! data_get($v->meta, 'dup_ok'),
+            'dup_ok' => (bool) data_get($v->meta, 'dup_ok', false),
             'product' => $product,
             // Bản nhạc đã ghép vào bài đăng (tên file nhạc), để nhìn thẻ là biết video nào có nhạc, nhạc gì.
             'music' => data_get($v->post?->meta, 'fork_music') ?: null,
