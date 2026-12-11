@@ -124,7 +124,6 @@ final class RiengController extends Controller
                     'path' => str_replace('/', '\\', (string) $f->path),
                     'exists' => is_dir((string) $f->path),
                     'count' => (int) ($folderCounts[(string) $f->id] ?? 0),
-                    'music' => RiengMusic::settings($f),
                     'account_id' => $f->social_account_id,
                     'day_plan' => $this->currentPlan($f),
                 ])->values()->all();
@@ -142,13 +141,16 @@ final class RiengController extends Controller
                     return [];
                 }
 
+                // Kho nhạc riêng của từng thư mục con (nếu anh đặt), để chip hiện biểu tượng nhạc.
+                $subMusic = array_map(fn ($m): array => RiengMusic::clean((array) $m), (array) RiengFolder::query()->whereKey($folderId)->value('sub_music'));
+
                 // Video đã dời vào "Đã đăng/" vẫn tính theo thư mục con cũ: không có chip "Đã đăng".
                 $rel = self::REL;
                 $dir = "case when {$rel} like '%/%' then regexp_replace({$rel}, '/[^/]*$', '') else '' end";
 
                 return $base()->where('meta->folder_id', (string) $folderId)
                     ->selectRaw("{$dir} as dir, count(*) as total")->groupByRaw($dir)->orderByRaw($dir)->get()
-                    ->map(fn ($r): array => ['dir' => (string) $r->dir, 'count' => (int) $r->total])->all();
+                    ->map(fn ($r): array => ['dir' => (string) $r->dir, 'count' => (int) $r->total] + (isset($subMusic[(string) $r->dir]) ? ['music' => $subMusic[(string) $r->dir]] : []))->all();
             },
             // Số theo trạng thái tính trong đúng phạm vi đang xem (thư mục, thư mục con, ngày, tìm kiếm), chỉ bỏ lọc trạng thái.
             'counts' => function () use ($folderId, $day, $search, $sub): array {
@@ -342,6 +344,9 @@ final class RiengController extends Controller
             'product' => $product,
             // Bản nhạc đã ghép vào bài đăng (tên file nhạc), để nhìn thẻ là biết video nào có nhạc, nhạc gì.
             'music' => data_get($v->post?->meta, 'fork_music') ?: null,
+            // Video này sẽ được ghép nhạc khi đăng (anh chọn riêng, hoặc nằm trong thư mục "ghép nhạc"); music_own = anh đã chọn riêng (true/false), null = theo thư mục.
+            'wants_music' => RiengMusic::wants($v),
+            'music_own' => is_bool($own = data_get($v->meta, 'music')) ? $own : null,
             // Chỉ số lần đọc gần nhất của video đã đăng.
             'stats' => ($s = (array) data_get($v->stats, 'latest', [])) === [] ? null : [
                 'views' => data_get($s, 'views'), 'likes' => data_get($s, 'likes'), 'comments' => data_get($s, 'comments'),
@@ -621,33 +626,6 @@ final class RiengController extends Controller
         $folder->forceFill(['day_plan' => $plan === [] ? null : $plan])->save();
 
         return response()->json(['ok' => true, 'day_plan' => $plan]);
-    }
-
-    /** Lưu cài đặt "Ghép nhạc" của thư mục video: bật/tắt, thư mục nhạc, thay hẳn hay trộn, mức giảm dB của nhạc. */
-    public function saveMusic(Request $request, RiengFolder $folder, RiengMusic $music): JsonResponse
-    {
-        $this->authorizeOwner($request);
-        $data = $request->validate([
-            'enabled' => ['required', 'boolean'],
-            'dir' => ['nullable', 'string', 'max:500'],
-            'mode' => ['required', 'in:'.RiengMusic::MODE_REPLACE.','.RiengMusic::MODE_MIX],
-            'gain_db' => ['required', 'integer', 'between:-40,0'],
-        ]);
-        $dir = trim((string) ($data['dir'] ?? ''));
-        $tracks = $dir !== '' ? count($music->tracks($dir)) : 0;
-
-        if ($data['enabled'] && $tracks === 0) {
-            return response()->json(['ok' => false, 'error' => $dir === '' ? 'Chưa chọn thư mục nhạc.' : 'Thư mục nhạc này không có bài nào (mp3, m4a, wav...).'], 422);
-        }
-
-        $folder->forceFill(['music' => [
-            'enabled' => (bool) $data['enabled'],
-            'dir' => $dir !== '' ? $dir : null,
-            'mode' => $data['mode'],
-            'gain_db' => (int) $data['gain_db'],
-        ]])->save();
-
-        return response()->json(['ok' => true, 'music' => RiengMusic::settings($folder), 'tracks' => $tracks]);
     }
 
     /** Đếm số bài nhạc trong một thư mục (hộp Ghép nhạc hiện "có N bài"). */

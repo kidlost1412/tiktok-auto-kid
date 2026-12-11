@@ -1,16 +1,12 @@
 <script setup lang="ts">
-// Hộp "Ghép nhạc" của một thư mục Kho riêng: mỗi video khi đăng được ghép ngẫu nhiên một bài trong thư mục nhạc.
-// Thay hẳn = tắt tiếng gốc của video, chỉ còn nhạc. Trộn = giữ tiếng gốc, nhạc nhỏ đi theo mức dB chọn.
+// Hộp "Kho nhạc" của Kho riêng: kho nhạc chung (sub = null), hoặc kho nhạc riêng của một thư mục con (sub = {folder, dir}).
+// Mỗi video được ghép nhạc khi đăng sẽ bốc ngẫu nhiên một bài trong kho. Thay hẳn = tắt tiếng gốc, chỉ còn nhạc. Trộn = giữ tiếng gốc, nhạc nhỏ đi theo mức dB chọn.
 import { IconFolderOpen, IconMusic } from '@tabler/icons-vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 import { pickMusicDir } from '@/components/fork/kho/music';
-import {
-    callJson,
-    type Folder,
-    type FolderMusic,
-} from '@/components/fork/kho/rieng';
+import { callJson, type FolderMusic } from '@/components/fork/kho/rieng';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -21,15 +17,15 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
-const props = defineProps<{ folder: Folder | null }>();
+const props = defineProps<{
+    sub: { folder: number; dir: string; music: FolderMusic | null } | null;
+}>();
 const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ saved: [] }>();
 
 const DEFAULT: FolderMusic = {
-    enabled: false,
     dir: null,
     mode: 'mix',
     gain_db: -12,
@@ -62,13 +58,25 @@ const countTracks = async () => {
     tracks.value = r.ok ? (r.data?.tracks ?? 0) : 0;
 };
 
-watch(open, (o) => {
+const subLabel = computed(() => props.sub?.dir.replaceAll('/', ' › ') ?? '');
+
+watch(open, async (o) => {
     if (!o) {
         return;
     }
 
-    form.value = { ...DEFAULT, ...(props.folder?.music ?? {}) };
     error.value = '';
+
+    if (props.sub) {
+        form.value = { ...DEFAULT, ...(props.sub.music ?? {}) };
+    } else {
+        const r = await callJson<{ music: FolderMusic }>(
+            'GET',
+            '/auto/kho/rieng/nhac/chung',
+        );
+        form.value = { ...DEFAULT, ...(r.data?.music ?? {}) };
+    }
+
     void countTracks();
 });
 
@@ -85,7 +93,6 @@ const pickDir = async () => {
 
         if (r.path) {
             form.value.dir = r.path;
-            form.value.enabled = true;
             await countTracks();
         } else if (r.error) {
             error.value = r.error;
@@ -101,26 +108,34 @@ const gainLabel = computed(() =>
         : `Nhạc nhỏ hơn ${-form.value.gain_db} dB`,
 );
 
-const save = async () => {
-    if (!props.folder) {
-        return;
-    }
-
+// clear = bỏ kho nhạc riêng của thư mục con (quay về kho chung) hoặc bỏ kho nhạc chung.
+const save = async (clear = false) => {
     saving.value = true;
     error.value = '';
-    const r = await callJson<{ ok: boolean; error?: string; tracks?: number }>(
+    const body = {
+        dir: clear ? null : form.value.dir,
+        mode: form.value.mode,
+        gain_db: form.value.gain_db,
+    };
+    const r = await callJson<{ ok: boolean; error?: string }>(
         'PATCH',
-        `/auto/kho/rieng/thu-muc/${props.folder.id}/nhac`,
-        form.value,
+        props.sub
+            ? `/auto/kho/rieng/thu-muc/${props.sub.folder}/nhac-con`
+            : '/auto/kho/rieng/nhac/chung',
+        props.sub ? { ...body, sub: props.sub.dir } : body,
     );
     saving.value = false;
 
     if (r.ok && r.data?.ok) {
         open.value = false;
         toast.success(
-            form.value.enabled
-                ? `Đã bật ghép nhạc cho "${props.folder.name}" (${r.data.tracks ?? 0} bài)`
-                : `Đã tắt ghép nhạc cho "${props.folder.name}"`,
+            clear
+                ? props.sub
+                    ? 'Thư mục con này dùng lại kho nhạc chung'
+                    : 'Đã bỏ kho nhạc chung'
+                : props.sub
+                  ? `Đã lưu kho nhạc riêng cho "${subLabel.value}"`
+                  : 'Đã lưu kho nhạc chung',
         );
         emit('saved');
     } else {
@@ -137,25 +152,26 @@ const save = async () => {
         >
             <DialogHeader>
                 <DialogTitle class="flex items-center gap-2">
-                    <IconMusic class="size-5" /> Ghép nhạc — {{ folder?.name }}
+                    <IconMusic class="size-5" />
+                    {{
+                        sub
+                            ? `Kho nhạc riêng — ${subLabel}`
+                            : 'Kho nhạc chung'
+                    }}
                 </DialogTitle>
                 <DialogDescription>
-                    Mỗi video trong thư mục này khi đăng sẽ được ghép ngẫu nhiên
-                    một bài trong thư mục nhạc (không lặp các bài vừa dùng).
-                    File gốc của anh không bị sửa.
+                    Video nào được ghép nhạc (nằm trong thư mục “ghép nhạc”, hoặc
+                    anh chọn “Ghép nhạc” cho video) sẽ được ghép ngẫu nhiên một
+                    bài trong kho này, không lặp các bài vừa dùng. File gốc của
+                    anh không bị sửa.
+                    <template v-if="sub"
+                        >Thư mục con này (và các thư mục nằm trong nó) dùng kho
+                        riêng thay cho kho chung.</template
+                    >
                 </DialogDescription>
             </DialogHeader>
 
             <div class="flex flex-col gap-4">
-                <label class="flex items-center justify-between gap-3">
-                    <span class="text-sm font-medium">Bật ghép nhạc</span>
-                    <Switch
-                        v-model="form.enabled"
-                        aria-label="Bật ghép nhạc"
-                        data-testid="fork-rieng-music-enabled"
-                    />
-                </label>
-
                 <div class="flex flex-col gap-1.5">
                     <span class="text-sm font-medium">Thư mục nhạc</span>
                     <div class="flex items-center gap-2">
@@ -267,9 +283,17 @@ const save = async () => {
             <DialogFooter>
                 <Button variant="ghost" @click="open = false">Huỷ</Button>
                 <Button
+                    v-if="sub?.music?.dir"
+                    variant="outline"
                     :disabled="saving"
+                    data-testid="fork-rieng-music-clear"
+                    @click="save(true)"
+                    >Dùng kho nhạc chung</Button
+                >
+                <Button
+                    :disabled="saving || !form.dir"
                     data-testid="fork-rieng-music-save"
-                    @click="save"
+                    @click="save()"
                     >Lưu</Button
                 >
             </DialogFooter>

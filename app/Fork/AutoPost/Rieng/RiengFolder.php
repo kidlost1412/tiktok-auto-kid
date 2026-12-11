@@ -16,7 +16,7 @@ class RiengFolder extends Model
 
     protected function casts(): array
     {
-        return ['music' => 'array', 'day_plan' => 'array'];
+        return ['music' => 'array', 'sub_music' => 'array', 'day_plan' => 'array'];
     }
 
     /** Kế hoạch ngày `Y-m-d`: 'mix' (trộn các sản phẩm, mặc định) hoặc mã một sản phẩm. */

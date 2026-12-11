@@ -122,7 +122,11 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
         // Mỗi thư mục gốc đăng lên một kênh; kiểu đăng (trộn / một sản phẩm) theo từng ngày.
         Route::patch('thu-muc/{folder}/kenh', [RiengController::class, 'saveChannel'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.channel');
         Route::patch('thu-muc/{folder}/ke-hoach', [RiengController::class, 'saveDayPlan'])->whereNumber('folder')->middleware('throttle:120,1')->name('folders.plan');
-        Route::patch('thu-muc/{folder}/nhac', [RiengController::class, 'saveMusic'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.music');
+        Route::get('nhac/chung', [RiengMusicController::class, 'showShared'])->name('music.shared');
+        Route::patch('nhac/chung', [RiengMusicController::class, 'saveShared'])->middleware('throttle:60,1')->name('music.shared.save');
+        Route::patch('nhac/video', [RiengMusicController::class, 'setVideos'])->middleware('throttle:60,1')->name('music.videos');
+        Route::patch('thu-muc/{folder}/nhac-con', [RiengMusicController::class, 'saveSub'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.sub-music');
+        Route::post('thu-muc/{folder}/tao-ghep-nhac', [RiengMusicController::class, 'makeFolder'])->whereNumber('folder')->middleware('throttle:30,1')->name('folders.music-folder');
         Route::post('nhac/dem', [RiengController::class, 'countMusic'])->middleware('throttle:60,1')->name('folders.music.count');
         // Nhạc trong hộp Đăng hàng loạt: mặc định theo thư mục video, danh sách bài, nghe thử.
         Route::post('nhac/mac-dinh', [RiengMusicController::class, 'defaults'])->middleware('throttle:60,1')->name('music.defaults');

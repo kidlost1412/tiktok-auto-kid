@@ -30,9 +30,9 @@ export interface PlanInfo {
     per_day: number | null;
 }
 
-/** Ghép nhạc hàng loạt của thư mục: replace = tắt hẳn tiếng video; mix = trộn, nhạc nhỏ đi gain_db. */
+/** Kho nhạc (chung, hoặc riêng của một thư mục con): replace = tắt hẳn tiếng video; mix = trộn, nhạc nhỏ đi gain_db. */
 export interface FolderMusic {
-    enabled: boolean;
+    enabled?: boolean;
     dir: string | null;
     mode: 'replace' | 'mix';
     gain_db: number;
@@ -80,7 +80,7 @@ export type RiengPageProps = {
     };
     counts: Record<string, number>;
     /** Thư mục con của thư mục đang xem ('' = ngay thư mục gốc). */
-    subfolders?: { dir: string; count: number }[];
+    subfolders?: { dir: string; count: number; music?: FolderMusic | null }[];
     days: string[];
     videos: {
         data: RiengVideo[];
@@ -147,6 +147,10 @@ export interface RiengVideo {
     product: RiengProduct | null;
     /** Tên file bản nhạc đã ghép vào bài đăng (null = không ghép nhạc). */
     music?: string | null;
+    /** Video sẽ được ghép nhạc khi đăng (anh chọn riêng, hoặc nằm trong thư mục "ghép nhạc"). */
+    wants_music?: boolean;
+    /** Anh đã chọn riêng cho video này: true/false; null = theo thư mục. */
+    music_own?: boolean | null;
     /** Chỉ số lần đọc gần nhất (video đã đăng). */
     stats?: {
         views: number | null;

@@ -288,6 +288,14 @@ const onClick = (e: MouseEvent) => {
             >
                 <IconMusic class="mr-1 inline size-3.5" />{{ video.music }}
             </div>
+            <div
+                v-else-if="video.wants_music && video.status === 'new'"
+                class="mt-1 truncate text-xs font-medium text-muted-foreground"
+                title="Khi đăng, video này sẽ được ghép nhạc"
+                :data-testid="`fork-rieng-wants-music-${video.id}`"
+            >
+                <IconMusic class="mr-1 inline size-3.5" />Ghép nhạc
+            </div>
 
             <!-- Sản phẩm đã gắn (có sau khi hẹn giờ) -->
             <div

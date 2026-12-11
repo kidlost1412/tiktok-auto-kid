@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Fork\AutoPost\Rieng;
 
 use App\Dto\MediaItem;
+use App\Fork\AutoPost\Models\AutoSetting;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Models\Media;
 use App\Models\Post;
@@ -17,8 +18,9 @@ use Symfony\Component\Process\Process;
 use Throwable;
 
 /**
- * Ghép nhạc hàng loạt cho video Kho riêng, cài theo từng thư mục (cột fork_rieng_folders.music):
- *   enabled, dir (thư mục nhạc), mode: replace (tắt hẳn tiếng video, chỉ còn nhạc) | mix (giữ tiếng gốc, nhạc nhỏ đi gain_db).
+ * Ghép nhạc cho video Kho riêng. Một "Kho nhạc chung" (AutoSetting rieng.music: dir, mode replace|mix, gain_db), thư mục con
+ * có thể đặt kho nhạc riêng (fork_rieng_folders.sub_music: "<thư mục con>" => {dir, mode, gain_db}; lấy cái gần nhất đi ngược lên).
+ * Video nào được ghép: meta.music = true/false (anh chọn từng video) thắng; không đặt thì theo thư mục tên "ghép nhạc" nằm trên đường đi của video.
  * Lúc tạo bài, mỗi video bốc ngẫu nhiên một bài nhạc (tránh lặp các bài vừa dùng), cắt vừa độ dài video, nhỏ dần ở cuối,
  * ra một file mp4 MỚI để đăng (đã xoá metadata, RiengClean::args). File gốc trong thư mục không bao giờ bị đụng tới.
  */
@@ -37,22 +39,159 @@ final class RiengMusic
 
     private const int MAX_TRACKS = 2000;
 
-    /**
-     * Cài đặt ghép nhạc của thư mục (đã chuẩn hoá).
-     *
-     * @return array{enabled: bool, dir: ?string, mode: string, gain_db: int}
-     */
-    public static function settings(?RiengFolder $folder): array
-    {
-        $m = $folder !== null ? (array) ($folder->music ?? []) : [];
-        $dir = is_string($m['dir'] ?? null) && trim($m['dir']) !== '' ? trim($m['dir']) : null;
+    public const string KEY = 'rieng.music';
 
+    /** Tên thư mục (đã bỏ dấu, chữ thường) báo hiệu "video trong này được ghép nhạc". */
+    public const string FOLDER_KEY = 'ghep nhac';
+
+    public const string NO_TRACKS = 'Chưa có nhạc trong kho nhạc';
+
+    /**
+     * Chuẩn hoá một cấu hình nhạc.
+     *
+     * @param  array<string, mixed>  $m
+     * @return array{dir: ?string, mode: string, gain_db: int}
+     */
+    public static function clean(array $m): array
+    {
         return [
-            'enabled' => (bool) ($m['enabled'] ?? false) && $dir !== null,
-            'dir' => $dir,
+            'dir' => is_string($m['dir'] ?? null) && trim($m['dir']) !== '' ? trim($m['dir']) : null,
             'mode' => ($m['mode'] ?? null) === self::MODE_REPLACE ? self::MODE_REPLACE : self::MODE_MIX,
             'gain_db' => max(-40, min(0, (int) ($m['gain_db'] ?? self::DEFAULT_GAIN_DB))),
         ];
+    }
+
+    /** Kho nhạc chung của Kho riêng. @return array{dir: ?string, mode: string, gain_db: int} */
+    public static function shared(): array
+    {
+        $raw = json_decode((string) AutoSetting::read(self::KEY, '{}'), true);
+
+        return self::clean(is_array($raw) ? $raw : []);
+    }
+
+    /** @param  array<string, mixed>  $m */
+    public static function saveShared(array $m): array
+    {
+        $c = self::clean($m);
+        AutoSetting::write(self::KEY, (string) json_encode($c, JSON_UNESCAPED_UNICODE));
+
+        return $c;
+    }
+
+    /** Đường dẫn của video dưới thư mục gốc (dấu '/'), bỏ tiền tố "Đã đăng/" của video đã gửi. */
+    public static function relOf(AutoVideo $v): string
+    {
+        return (string) preg_replace('#^Đã đăng/#iu', '', str_replace('\\', '/', (string) data_get($v->meta, 'rel_path', '')));
+    }
+
+    /** Thư mục con chứa video ('' = ngay thư mục gốc). */
+    public static function subOf(AutoVideo $v): string
+    {
+        $rel = self::relOf($v);
+
+        return str_contains($rel, '/') ? substr($rel, 0, (int) strrpos($rel, '/')) : '';
+    }
+
+    /** Tên thư mục có phải "ghép nhạc" không (không phân biệt hoa thường, dấu). */
+    public static function isMusicFolderName(string $name): bool
+    {
+        return preg_replace('/\s+/', ' ', trim(Str::lower(Str::ascii($name)))) === self::FOLDER_KEY;
+    }
+
+    /** Video nằm trong một thư mục tên "ghép nhạc" (ở bất kỳ cấp nào dưới thư mục gốc). */
+    public static function inMusicFolder(AutoVideo $v): bool
+    {
+        foreach (array_filter(explode('/', self::subOf($v)), fn (string $x): bool => $x !== '') as $seg) {
+            if (self::isMusicFolderName($seg)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Video này có được ghép nhạc không: meta.music (anh chọn) thắng, không thì theo thư mục "ghép nhạc". */
+    public static function wants(AutoVideo $v): bool
+    {
+        if (! $v->isRieng()) {
+            return false;
+        }
+
+        $own = data_get($v->meta, 'music');
+
+        return is_bool($own) ? $own : self::inMusicFolder($v);
+    }
+
+    /**
+     * Kho nhạc dùng cho video: cấu hình riêng của thư mục con gần nhất (đi ngược lên từ thư mục chứa video), không có thì kho chung.
+     *
+     * @return array{dir: ?string, mode: string, gain_db: int, own: bool}
+     */
+    public static function library(AutoVideo $v): array
+    {
+        $subs = (array) RiengFolder::query()->whereKey((int) data_get($v->meta, 'folder_id'))->value('sub_music');
+        $subs = is_array($subs) ? $subs : [];
+        $dir = self::subOf($v);
+
+        while ($dir !== '') {
+            $m = $subs[$dir] ?? null;
+
+            if (is_array($m) && ($c = self::clean($m))['dir'] !== null) {
+                return $c + ['own' => true];
+            }
+
+            $dir = str_contains($dir, '/') ? substr($dir, 0, (int) strrpos($dir, '/')) : '';
+        }
+
+        return self::shared() + ['own' => false];
+    }
+
+    /** Thư mục nhạc có ít nhất một bài (dừng ngay khi thấy bài đầu, rẻ). */
+    public function hasTracks(?string $dir): bool
+    {
+        if ($dir === null || ! is_dir($dir)) {
+            return false;
+        }
+
+        try {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $f) {
+                if ($f->isFile() && in_array(strtolower($f->getExtension()), self::EXT, true)) {
+                    return true;
+                }
+            }
+        } catch (Throwable) {
+        }
+
+        return false;
+    }
+
+    /** Video này được ghép nhạc nhưng kho nhạc của nó chưa có bài nào → câu báo lý do không đăng; không thì null. */
+    public function blocker(AutoVideo $v): ?string
+    {
+        return self::wants($v) && ! $this->hasTracks(self::library($v)['dir']) ? self::NO_TRACKS : null;
+    }
+
+    /**
+     * Chuyển cài đặt cũ (mỗi thư mục gốc một cấu hình) thành kho nhạc chung: lấy thư mục đầu tiên đang bật + có thư mục nhạc,
+     * chỉ khi kho chung chưa đặt. true = đã chuyển.
+     */
+    public static function migrateLegacy(): bool
+    {
+        if (self::shared()['dir'] !== null) {
+            return false;
+        }
+
+        foreach (RiengFolder::query()->orderBy('id')->get() as $f) {
+            $m = (array) ($f->music ?? []);
+
+            if (($m['enabled'] ?? false) && ($c = self::clean($m))['dir'] !== null) {
+                self::saveShared($c);
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -89,14 +228,14 @@ final class RiengMusic
         return $out;
     }
 
-    /** Bốc ngẫu nhiên một bài, tránh các bài vừa dùng của thư mục này. */
-    public function pick(int $folderId, array $tracks): ?string
+    /** Bốc ngẫu nhiên một bài, tránh các bài vừa dùng của kho nhạc này (theo thư mục nhạc). */
+    public function pick(string $dir, array $tracks): ?string
     {
         if ($tracks === []) {
             return null;
         }
 
-        $key = 'fork-rieng:music-recent:'.$folderId;
+        $key = 'fork-rieng:music-recent:'.md5($dir);
         $recent = array_values(array_filter((array) Cache::get($key, []), 'is_string'));
         $avoid = array_slice($recent, -min(self::RECENT, count($tracks) - 1));
         $pool = array_values(array_diff($tracks, $avoid));
@@ -107,33 +246,31 @@ final class RiengMusic
     }
 
     /**
-     * Ghép nhạc cho video nếu thư mục của nó đang bật. null = không ghép (đăng file gốc).
+     * Ghép nhạc cho video nếu nó được ghép (xem wants). null = không ghép (đăng file gốc).
      * Ném RuntimeException khi bật mà không ghép được: video không bị đăng thiếu nhạc.
      *
      * @return array{path: string, track: string, mode: string}|null
      */
     public function apply(AutoVideo $video, string $source, array|false|null $choice = null): ?array
     {
-        // $choice (Đăng hàng loạt): null = theo cài đặt của thư mục; false = không ghép nhạc; mảng = đúng bài đã chọn trong hộp.
+        // $choice (Đăng hàng loạt): null = theo quy tắc (video chọn riêng, hoặc thư mục "ghép nhạc"); false = không ghép nhạc; mảng = đúng bài đã chọn trong hộp.
         if (! $video->isRieng() || $choice === false) {
             return null;
         }
 
         if ($choice === null) {
-            $folder = RiengFolder::query()->find((int) data_get($video->meta, 'folder_id'));
-            $s = self::settings($folder);
-
-            if (! $s['enabled']) {
+            if (! self::wants($video)) {
                 return null;
             }
 
+            $s = self::library($video);
             $tracks = $this->tracks($s['dir']);
 
             if ($tracks === []) {
-                throw new RuntimeException('Thư mục nhạc "'.$s['dir'].'" không có bài nhạc nào (hoặc ổ đĩa đang tắt).');
+                throw new RuntimeException(self::NO_TRACKS);
             }
 
-            $track = (string) $this->pick((int) $folder->id, $tracks);
+            $track = (string) $this->pick((string) $s['dir'], $tracks);
         } else {
             $s = $choice;
             $track = $this->resolveIn($s['dir'], $s['rel']) ?? throw new RuntimeException('Bài nhạc đã chọn không còn trong thư mục nhạc "'.$s['dir'].'".');
@@ -158,8 +295,7 @@ final class RiengMusic
             return null;
         }
 
-        $folder = RiengFolder::query()->find((int) data_get($video->meta, 'folder_id'));
-        $s = self::settings($folder);
+        $s = self::library($video);
 
         if ($s['dir'] === null) {
             return null;
