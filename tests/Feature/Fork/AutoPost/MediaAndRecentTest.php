@@ -135,3 +135,11 @@ test('recent and upcoming payloads carry the video source', function (): void {
         ->where('upcoming.0.id', $sched->id)
         ->where('upcoming.0.source', AutoVideo::SOURCE_RIENG));
 });
+
+test('failed posts rows carry the channel avatar', function (): void {
+    $this->sa->forceFill(['avatar_url' => 'avatars/x.png'])->save();
+    mvideo($this, 'failed', ['skip_reason' => 'lỗi', 'updated_at' => now()]);
+
+    $this->actingAs($this->owner)->get('/auto')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('failed_recent.0.avatar_url', fn ($u) => is_string($u) && str_ends_with($u, 'avatars/x.png')));
+});

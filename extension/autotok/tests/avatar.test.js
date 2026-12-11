@@ -12,6 +12,14 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'avatar.js'), 'utf
 const pick = ctx.__autotokPickAvatar;
 const img = (o) => Object.assign({ src: 'https://p16-sign.tiktokcdn-us.com/tos-x/avatar-1~c5_100x100.jpeg', cls: 'arco-avatar-image', alt: '', top: 12, w: 32, h: 32, own: true }, o);
 
+const prof = (u) => JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.user-detail': { userInfo: { user: u } } } });
+test('profile page JSON (v1.4.19): avatar only when uniqueId matches (any case) and the host is a TikTok CDN', () => {
+  const from = ctx.__autotokProfileAvatarFrom;
+  assert.match(from(prof({ uniqueId: 'CongChuan', avatarLarger: 'https://p16-sign.tiktokcdn.com/a.jpeg' }), 'congchuan'), /a\.jpeg/);
+  assert.equal(from(prof({ uniqueId: 'other', avatarLarger: 'https://p16-sign.tiktokcdn.com/a.jpeg' }), 'congchuan'), '');
+  assert.equal(from(prof({ uniqueId: 'congchuan', avatarLarger: 'https://evil.example/a.jpeg' }), 'congchuan'), '');
+  assert.equal(from('not json', 'congchuan'), '');
+});
 test('header avatar is picked', () => assert.match(pick([img({})]), /avatar-1/));
 test('avatars lower on the page (comments, followers) are ignored', () => assert.equal(pick([img({ top: 400 })]), ''));
 test('non-TikTok-CDN, non-square, tiny or non-avatar images are ignored', () => {

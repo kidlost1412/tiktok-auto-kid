@@ -11,6 +11,7 @@ import type { FailedPostRow } from '@/components/fork/auto/types';
 import CoverThumb from '@/components/fork/shared/CoverThumb.vue';
 import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import { openVideo } from '@/components/fork/viewer';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import dayjs from '@/dayjs';
@@ -177,9 +178,20 @@ const when = (iso: string | null) => {
                             }}</span>
                             <span
                                 v-if="r.username"
-                                class="text-muted-foreground"
-                                >@{{ r.username }}</span
+                                class="inline-flex items-center gap-1 text-muted-foreground"
                             >
+                                <Avatar class="size-4">
+                                    <AvatarImage
+                                        v-if="r.avatar_url"
+                                        :src="r.avatar_url"
+                                        alt=""
+                                    />
+                                    <AvatarFallback class="text-[0.5rem]">{{
+                                        r.username.charAt(0).toUpperCase()
+                                    }}</AvatarFallback>
+                                </Avatar>
+                                @{{ r.username }}
+                            </span>
                             <span class="truncate text-muted-foreground">{{
                                 r.product_label
                             }}</span>
