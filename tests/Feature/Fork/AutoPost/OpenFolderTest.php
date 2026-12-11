@@ -86,3 +86,10 @@ test('only the account owner may open a folder', function () {
 
     expect($fake->calls)->toBe([]);
 });
+
+test('explorer command line quotes only the path so /select works with spaces', function () {
+    expect(App\Fork\AutoPost\ExplorerLauncher::commandLine(['/select,D:\TikTok Auto Kid\a b.mp4']))
+        ->toBe('explorer.exe /select,"D:\TikTok Auto Kid\a b.mp4"')
+        ->and(App\Fork\AutoPost\ExplorerLauncher::commandLine(['D:\TikTok Auto Kid']))
+        ->toBe('explorer.exe "D:\TikTok Auto Kid"');
+});
