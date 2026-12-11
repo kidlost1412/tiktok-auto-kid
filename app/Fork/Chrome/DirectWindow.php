@@ -12,6 +12,7 @@ use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Scheduling\Planner;
 use App\Fork\Chrome\Models\ChromeJob;
 use App\Models\Post;
+use App\Models\SocialAccount;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -127,36 +128,43 @@ final class DirectWindow
         return $posts->contains(fn (Post $p): bool => self::covers($accountId, $p->scheduled_at, $s));
     }
 
+    /** Không bật khung đăng thẳng thì bài trễ chừng này phút vẫn được đăng bù (mỗi kênh một bài). */
+    public const int DEFAULT_GRACE_MINUTES = 15;
+
     /**
-     * Máy vừa bật lại sau khi tắt: bài đăng thẳng trễ quá catch_up_minutes (chưa từng giao Chrome) được dời sang giờ
-     * trống kế tiếp của kênh thay vì đăng dồn. Gọi ngay trước khi đưa bài tới giờ vào hàng đợi đăng.
+     * Máy vừa bật lại sau khi tắt (hoặc bài quá giờ vì bất cứ lý do gì): bài app tự đăng (chưa từng giao Chrome) đã quá giờ
+     * được dời sang giờ trống kế tiếp của kênh (đúng hạn mức ngày, khung giờ, khoảng cách của Planner) thay vì đăng dồn.
+     * Mỗi kênh chỉ còn tối đa MỘT bài trễ không quá "đăng bù" (catch_up_minutes nếu bật khung, không thì 15 phút) được đăng ngay.
+     * Gọi ngay trước khi đưa bài tới giờ vào hàng đợi đăng.
      *
      * @return int số bài đã dời
      */
     public function deferStale(?CarbonImmutable $now = null): int
     {
         $s = self::get();
-
-        if (! $s['enabled']) {
-            return 0;
-        }
-
         $now ??= CarbonImmutable::now();
-        $limit = $now->subMinutes($s['catch_up_minutes']);
-        $moved = 0;
+        $grace = $now->subMinutes($s['enabled'] ? $s['catch_up_minutes'] : self::DEFAULT_GRACE_MINUTES);
+        $kept = [];
+        $moved = [];
 
         $posts = Post::query()
             ->where('platform', Platform::TikTok)
             ->where('status', PostStatus::Scheduled)
-            ->where('scheduled_at', '<', $limit)
-            ->where('scheduled_at', '>', $now->subDays(3))
+            ->where('scheduled_at', '<', $now->subMinutes(2))
+            ->where('scheduled_at', '>', $now->subDays(30))
             ->whereNotIn('id', ChromeJob::query()->select('post_id'))
             ->orderBy('scheduled_at')
             ->limit(200)
             ->get();
 
         foreach ($posts as $post) {
-            if (! self::covers((string) $post->social_account_id, $post->scheduled_at, $s)) {
+            $account = (string) $post->social_account_id;
+            $at = CarbonImmutable::instance($post->scheduled_at);
+
+            // Trễ ít: bài đầu tiên của kênh được đăng bù, các bài sau dời.
+            if ($at->greaterThanOrEqualTo($grace) && ! isset($kept[$account])) {
+                $kept[$account] = true;
+
                 continue;
             }
 
@@ -175,21 +183,23 @@ final class DirectWindow
                 continue;
             }
 
-            $from = CarbonImmutable::instance($post->scheduled_at);
-
-            DB::transaction(function () use ($post, $video, $slot, $from): void {
+            DB::transaction(function () use ($post, $video, $slot, $at, $now): void {
                 $meta = $post->meta ?? [];
-                $meta['fork_direct_deferred_from'] = $from->toIso8601String();
+                $meta['fork_direct_deferred_from'] = $at->toIso8601String();
+                $meta['fork_direct_deferred_to'] = $slot->toIso8601String();
+                $meta['fork_direct_deferred_at'] = $now->toIso8601String();
                 $post->forceFill(['scheduled_at' => $slot, 'meta' => $meta])->save();
                 $video->forceFill(['scheduled_for' => $slot])->save();
             });
 
-            Log::info('Đăng thẳng: máy tắt quá lâu lúc tới giờ, dời bài sang giờ trống kế tiếp.', [
-                'post_id' => $post->id, 'from' => $from->toIso8601String(), 'to' => $slot->toIso8601String(),
-            ]);
-            $moved++;
+            $moved[$account][] = $post->id;
         }
 
-        return $moved;
+        foreach ($moved as $account => $ids) {
+            $name = SocialAccount::query()->find($account)?->username ?? $account;
+            Log::info(sprintf('Dời %d bài quá giờ của @%s sang khung trống tiếp theo.', count($ids), ltrim((string) $name, '@')), ['post_ids' => $ids]);
+        }
+
+        return array_sum(array_map('count', $moved));
     }
 }

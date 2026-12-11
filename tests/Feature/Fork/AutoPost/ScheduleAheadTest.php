@@ -511,9 +511,43 @@ test('direct window: after the PC was off, a late direct post within the catch-u
         ->and(data_get($stale->meta, 'fork_direct_deferred_from'))->not->toBeNull()
         ->and($late->fresh()->scheduled_at->getTimestamp())->toBe($now->subMinutes(30)->getTimestamp());
 
-    // Tắt khung: không dời gì nữa.
+    // Tắt khung: vẫn dời bài trễ quá 15 phút (không đăng dồn), nhưng bài trễ ít vẫn được đăng bù.
     DirectWindow::save(['enabled' => false]);
-    $late->forceFill(['scheduled_at' => $now->subHours(5)])->save();
+    $late->forceFill(['scheduled_at' => $now->subMinutes(10)])->save();
+    expect(app(DirectWindow::class)->deferStale($now))->toBe(0);
+});
+
+test('overdue direct posts after the app was off: at most one catch-up now, the rest move to spaced free slots', function (): void {
+    $account = ($this->account)(['daily_cap' => 4, 'schedule_ahead_days' => 5]);
+    $now = CarbonImmutable::now()->startOfMinute();
+    $posts = collect(range(1, 6))->map(function (int $i) use ($account, $now): Post {
+        $at = $now->subHours(20)->addMinutes($i * 30);
+        $post = Post::factory()->forAccount($account)->create(['status' => PostStatus::Scheduled, 'scheduled_at' => $at]);
+        AutoVideo::create([
+            'hash' => "o$i", 'path' => "/o$i.mp4", 'batch_date' => '2026-11-09', 'file_name' => "o{$i}_MIXKIT_1.mp4", 'product_code' => 'nano-dong',
+            'status' => 'scheduled', 'social_account_id' => $account->id, 'post_id' => $post->id, 'scheduled_for' => $at,
+        ]);
+
+        return $post;
+    });
+    // Một bài trễ 5 phút (được đăng bù) và một bài đang đăng (không đụng tới).
+    $catchUp = Post::factory()->forAccount($account)->create(['status' => PostStatus::Scheduled, 'scheduled_at' => $now->subMinutes(5)]);
+    $busy = Post::factory()->forAccount($account)->create(['status' => PostStatus::Publishing, 'scheduled_at' => $now->subHours(2)]);
+
+    expect(app(DirectWindow::class)->deferStale($now))->toBe(6);
+
+    $times = $posts->map(fn (Post $p): int => $p->fresh()->scheduled_at->getTimestamp())->sort()->values();
+    expect($times->every(fn (int $t): bool => $t >= $now->addMinutes(10)->getTimestamp()))->toBeTrue()
+        ->and($catchUp->fresh()->scheduled_at->getTimestamp())->toBe($now->subMinutes(5)->getTimestamp())
+        ->and($busy->fresh()->status)->toBe(PostStatus::Publishing)
+        ->and($times->unique()->count())->toBe(6)
+        ->and(data_get($posts[0]->fresh()->meta, 'fork_direct_deferred_from'))->not->toBeNull();
+
+    foreach ($times->slice(1) as $i => $t) {
+        expect($t - $times[$i - 1])->toBeGreaterThanOrEqual(app(Planner::class)->gapSeconds());
+    }
+
+    // Chạy lại: không còn gì để dời.
     expect(app(DirectWindow::class)->deferStale($now))->toBe(0);
 });
 
