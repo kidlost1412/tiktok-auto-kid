@@ -16,7 +16,8 @@ class RiengFolder extends Model
 
     protected function casts(): array
     {
-        return ['music' => 'array'];
+        // music: cài đặt cũ theo thư mục gốc (không còn đọc, chỉ để chuyển sang kho nhạc chung); sub_music: kho nhạc riêng của thư mục con.
+        return ['music' => 'array', 'sub_music' => 'array'];
     }
 
     public function displayName(): string

@@ -119,7 +119,11 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
         Route::delete('video/{video}', [RiengController::class, 'forgetVideo'])->whereNumber('video')->middleware('throttle:60,1')->name('video.forget');
         Route::delete('thu-muc/{folder}', [RiengController::class, 'removeFolder'])->whereNumber('folder')->name('folders.remove');
         Route::patch('thu-muc/{folder}', [RiengController::class, 'renameFolder'])->whereNumber('folder')->name('folders.rename');
-        Route::patch('thu-muc/{folder}/nhac', [RiengController::class, 'saveMusic'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.music');
+        Route::get('nhac/chung', [RiengMusicController::class, 'showShared'])->name('music.shared');
+        Route::patch('nhac/chung', [RiengMusicController::class, 'saveShared'])->middleware('throttle:60,1')->name('music.shared.save');
+        Route::patch('nhac/video', [RiengMusicController::class, 'setVideos'])->middleware('throttle:60,1')->name('music.videos');
+        Route::patch('thu-muc/{folder}/nhac-con', [RiengMusicController::class, 'saveSub'])->whereNumber('folder')->middleware('throttle:60,1')->name('folders.sub-music');
+        Route::post('thu-muc/{folder}/tao-ghep-nhac', [RiengMusicController::class, 'makeFolder'])->whereNumber('folder')->middleware('throttle:30,1')->name('folders.music-folder');
         Route::post('nhac/dem', [RiengController::class, 'countMusic'])->middleware('throttle:60,1')->name('folders.music.count');
         // Nhạc trong hộp Đăng hàng loạt: mặc định theo thư mục video, danh sách bài, nghe thử.
         Route::post('nhac/mac-dinh', [RiengMusicController::class, 'defaults'])->middleware('throttle:60,1')->name('music.defaults');

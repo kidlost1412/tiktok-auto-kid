@@ -7,6 +7,7 @@ namespace App\Fork\AutoPost\Rieng\Ai;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Rieng\RiengBatch;
 use App\Fork\AutoPost\Rieng\RiengInfo;
+use App\Fork\AutoPost\Rieng\RiengMusic;
 use App\Models\SocialAccount;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
@@ -152,6 +153,10 @@ class RiengAutoPoster
 
         if ($allowed !== null && $this->quyCachFor($v, $allowed) === false) {
             return 'Anh chọn quy cách sản phẩm';
+        }
+
+        if (($noMusic = app(RiengMusic::class)->blocker($v)) !== null) {
+            return $noMusic;
         }
 
         return null;

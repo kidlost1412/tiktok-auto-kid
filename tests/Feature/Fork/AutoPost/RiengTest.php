@@ -1017,28 +1017,135 @@ test('pick folder is owner only', function () {
 
 // ---------------------------------------------------------------- Ghép nhạc hàng loạt
 
-test('music settings are saved per folder; turning it on needs a music folder with tracks', function () {
+test('shared music library is saved from the toolbar; it needs a music folder with tracks', function () {
     $owner = ownerUser();
-    $folder = RiengFolder::create(['path' => $this->own]);
     $music = $this->own.'/_nhac';
     File::ensureDirectoryExists($music.'/them');
     file_put_contents($music.'/a.mp3', 'x');
     file_put_contents($music.'/them/b.M4A', 'x');
     file_put_contents($music.'/ghi-chu.txt', 'x');
-    $url = '/auto/kho/rieng/thu-muc/'.$folder->id.'/nhac';
+    $url = '/auto/kho/rieng/nhac/chung';
 
-    $this->actingAs($owner)->patchJson($url, ['enabled' => true, 'dir' => $this->own.'/rong', 'mode' => 'mix', 'gain_db' => -12])->assertStatus(422);
-    $this->actingAs($owner)->patchJson($url, ['enabled' => true, 'dir' => $music, 'mode' => 'mix', 'gain_db' => -50])->assertStatus(422);
-    $this->actingAs($owner)->patchJson($url, ['enabled' => true, 'dir' => $music, 'mode' => 'replace', 'gain_db' => -18])
-        ->assertOk()->assertJson(['ok' => true, 'tracks' => 2, 'music' => ['enabled' => true, 'mode' => 'replace', 'gain_db' => -18]]);
+    $this->actingAs($owner)->patchJson($url, ['dir' => $this->own.'/rong', 'mode' => 'mix', 'gain_db' => -12])->assertStatus(422);
+    $this->actingAs($owner)->patchJson($url, ['dir' => $music, 'mode' => 'mix', 'gain_db' => -50])->assertStatus(422);
+    $this->actingAs($owner)->patchJson($url, ['dir' => $music, 'mode' => 'replace', 'gain_db' => -18])
+        ->assertOk()->assertJson(['ok' => true, 'tracks' => 2, 'music' => ['dir' => $music, 'mode' => 'replace', 'gain_db' => -18]]);
     $this->actingAs($owner)->postJson('/auto/kho/rieng/nhac/dem', ['dir' => $music])->assertOk()->assertJson(['tracks' => 2]);
+    $this->actingAs($owner)->getJson($url)->assertOk()->assertJson(['tracks' => 2, 'music' => ['dir' => $music]]);
 
-    expect(RiengMusic::settings($folder->fresh()))->toBe(['enabled' => true, 'dir' => $music, 'mode' => 'replace', 'gain_db' => -18])
-        ->and(RiengMusic::settings(RiengFolder::create(['path' => $this->own.'/khac']))['enabled'])->toBeFalse();
+    expect(RiengMusic::shared())->toBe(['dir' => $music, 'mode' => 'replace', 'gain_db' => -18]);
 
-    // tắt thì không cần thư mục nhạc
-    $this->actingAs($owner)->patchJson($url, ['enabled' => false, 'dir' => null, 'mode' => 'mix', 'gain_db' => -12])->assertOk();
-    expect(RiengMusic::settings($folder->fresh())['enabled'])->toBeFalse();
+    // bỏ kho nhạc
+    $this->actingAs($owner)->patchJson($url, ['dir' => null, 'mode' => 'mix', 'gain_db' => -12])->assertOk();
+    expect(RiengMusic::shared()['dir'])->toBeNull();
+});
+
+test('a subfolder can have its own music library; the nearest one walking up wins, else the shared library', function () {
+    $owner = ownerUser();
+    $shared = $this->own.'/_chung';
+    $own = $this->own.'/_rieng';
+    File::ensureDirectoryExists($shared);
+    File::ensureDirectoryExists($own);
+    file_put_contents($shared.'/a.mp3', 'x');
+    file_put_contents($own.'/b.mp3', 'x');
+    RiengMusic::saveShared(['dir' => $shared, 'mode' => 'mix', 'gain_db' => -12]);
+    $folder = RiengFolder::create(['path' => $this->own]);
+    $url = '/auto/kho/rieng/thu-muc/'.$folder->id.'/nhac-con';
+
+    $this->actingAs($owner)->patchJson($url, ['sub' => 'tc01', 'dir' => $this->own.'/rong', 'mode' => 'mix', 'gain_db' => -12])->assertStatus(422);
+    $this->actingAs($owner)->patchJson($url, ['sub' => '../x', 'dir' => $own, 'mode' => 'mix', 'gain_db' => -12])->assertStatus(422);
+    $this->actingAs($owner)->patchJson($url, ['sub' => 'tc01', 'dir' => $own, 'mode' => 'replace', 'gain_db' => -6])->assertOk();
+
+    $mk = fn (string $rel): AutoVideo => ($this->rieng)($rel, null, ['meta' => ['folder_id' => $folder->id, 'rel_path' => $rel]]);
+
+    expect(RiengMusic::library($mk('tc01/ghép nhạc/x.mp4')))->toBe(['dir' => $own, 'mode' => 'replace', 'gain_db' => -6, 'own' => true])
+        ->and(RiengMusic::library($mk('tc01/sau/hon/y.mp4'))['dir'])->toBe($own)
+        ->and(RiengMusic::library($mk('Đã đăng/tc01/z.mp4'))['dir'])->toBe($own)
+        ->and(RiengMusic::library($mk('tc02/x.mp4')))->toBe(['dir' => $shared, 'mode' => 'mix', 'gain_db' => -12, 'own' => false])
+        ->and(RiengMusic::library($mk('goc.mp4'))['dir'])->toBe($shared);
+
+    // bỏ riêng: quay về kho chung
+    $this->actingAs($owner)->patchJson($url, ['sub' => 'tc01', 'dir' => null, 'mode' => 'mix', 'gain_db' => -12])->assertOk();
+    expect(RiengMusic::library($mk('tc01/x2.mp4'))['dir'])->toBe($shared)->and($folder->fresh()->sub_music)->toBeNull();
+});
+
+test('rule A: a "ghép nhạc" path segment (any case/accent) gets music; a per-video choice wins either way', function () {
+    $mk = fn (string $rel, ?bool $own = null): AutoVideo => ($this->rieng)($rel, null, ['meta' => ['folder_id' => 1, 'rel_path' => $rel] + ($own === null ? [] : ['music' => $own])]);
+
+    expect(RiengMusic::wants($mk('tc01/ghép nhạc/x.mp4')))->toBeTrue()
+        ->and(RiengMusic::wants($mk('GHEP NHAC/x.mp4')))->toBeTrue()
+        ->and(RiengMusic::wants($mk('a/Ghép  Nhạc/b/x.mp4')))->toBeTrue()
+        ->and(RiengMusic::wants($mk('a/'.Normalizer::normalize('ghép nhạc', Normalizer::FORM_D).'/x.mp4')))->toBeTrue()
+        ->and(RiengMusic::wants($mk('Đã đăng/tc01/ghép nhạc/x.mp4')))->toBeTrue()
+        ->and(RiengMusic::wants($mk('tc01/x.mp4')))->toBeFalse()
+        ->and(RiengMusic::wants($mk('tc01/ghép nhạc 2/x.mp4')))->toBeFalse()
+        ->and(RiengMusic::wants($mk('ghép nhạc.mp4')))->toBeFalse()
+        // chọn riêng từng video thắng quy tắc thư mục
+        ->and(RiengMusic::wants($mk('tc01/ghép nhạc/y.mp4', false)))->toBeFalse()
+        ->and(RiengMusic::wants($mk('tc01/z.mp4', true)))->toBeTrue();
+});
+
+test('selection bar sets the music choice of many videos (true / false / back to the folder rule)', function () {
+    $owner = ownerUser();
+    $a = ($this->rieng)('a.mp4');
+    $b = ($this->rieng)('ghép nhạc/b.mp4', null, ['meta' => ['folder_id' => 1, 'rel_path' => 'ghép nhạc/b.mp4']]);
+    $url = '/auto/kho/rieng/nhac/video';
+
+    $this->actingAs($owner)->patchJson($url, ['ids' => [$a->id, $b->id], 'music' => true])->assertOk()->assertJson(['count' => 2]);
+    expect($a->fresh()->meta['music'])->toBeTrue()->and($b->fresh()->meta['music'])->toBeTrue()->and($a->fresh()->meta['rel_path'])->toBe('a.mp4');
+
+    $this->actingAs($owner)->patchJson($url, ['ids' => [$a->id, $b->id], 'music' => false])->assertOk();
+    expect(RiengMusic::wants($a->fresh()))->toBeFalse()->and(RiengMusic::wants($b->fresh()))->toBeFalse();
+
+    $this->actingAs($owner)->patchJson($url, ['ids' => [$a->id, $b->id], 'music' => null])->assertOk();
+    expect($a->fresh()->meta)->not->toHaveKey('music')->and(RiengMusic::wants($a->fresh()))->toBeFalse()->and(RiengMusic::wants($b->fresh()))->toBeTrue();
+
+});
+
+test('creating the "ghép nhạc" folder on disk is optional and safe', function () {
+    $owner = ownerUser();
+    $folder = RiengFolder::create(['path' => $this->own]);
+    $url = '/auto/kho/rieng/thu-muc/'.$folder->id.'/tao-ghep-nhac';
+
+    $this->actingAs($owner)->postJson($url, ['sub' => 'tc01'])->assertOk();
+    expect(is_dir($this->own.'/tc01/ghép nhạc'))->toBeTrue();
+    $this->actingAs($owner)->postJson($url, ['sub' => 'tc01'])->assertOk();
+    $this->actingAs($owner)->postJson($url, ['sub' => '../ngoai'])->assertStatus(422);
+});
+
+test('the old per-root-folder music becomes the shared library once, only when none is set', function () {
+    $music = $this->own.'/_nhac';
+    File::ensureDirectoryExists($music);
+    RiengFolder::create(['path' => $this->own.'/1', 'music' => ['enabled' => false, 'dir' => $this->own.'/tat', 'mode' => 'mix', 'gain_db' => -9]]);
+    RiengFolder::create(['path' => $this->own.'/2', 'music' => ['enabled' => true, 'dir' => $music, 'mode' => 'replace', 'gain_db' => -20]]);
+    RiengFolder::create(['path' => $this->own.'/3', 'music' => ['enabled' => true, 'dir' => $this->own.'/khac', 'mode' => 'mix', 'gain_db' => -12]]);
+
+    expect(RiengMusic::migrateLegacy())->toBeTrue()
+        ->and(RiengMusic::shared())->toBe(['dir' => $music, 'mode' => 'replace', 'gain_db' => -20])
+        ->and(RiengMusic::migrateLegacy())->toBeFalse();
+
+    RiengMusic::saveShared(['dir' => $this->own.'/da-co', 'mode' => 'mix', 'gain_db' => -12]);
+    expect(RiengMusic::migrateLegacy())->toBeFalse()->and(RiengMusic::shared()['dir'])->toBe($this->own.'/da-co');
+});
+
+test('auto-post: a video that should get music is blocked with a clear reason while the library has no tracks', function () {
+    $v = ($this->rieng)('ghép nhạc/a.mp4', null, ['meta' => ['folder_id' => 1, 'rel_path' => 'ghép nhạc/a.mp4'], 'product_code' => 'nano-dong']);
+    $music = app(RiengMusic::class);
+
+    expect($music->blocker($v))->toBe('Chưa có nhạc trong kho nhạc');
+
+    RiengMusic::saveShared(['dir' => $this->own.'/rong', 'mode' => 'mix', 'gain_db' => -12]);
+    expect($music->blocker($v))->toBe('Chưa có nhạc trong kho nhạc')
+        ->and(fn () => $music->apply($v, $v->path))->toThrow(RuntimeException::class, 'Chưa có nhạc trong kho nhạc');
+
+    // video không cần nhạc thì không bị chặn
+    expect($music->blocker(($this->rieng)('b.mp4')))->toBeNull();
+
+    $nhac = $this->own.'/_nhac';
+    File::ensureDirectoryExists($nhac);
+    file_put_contents($nhac.'/a.mp3', 'x');
+    RiengMusic::saveShared(['dir' => $nhac, 'mode' => 'mix', 'gain_db' => -12]);
+    expect($music->blocker($v))->toBeNull();
 });
 
 test('random track pick avoids the tracks used just before', function () {
@@ -1047,12 +1154,12 @@ test('random track pick avoids the tracks used just before', function () {
     $seen = [];
 
     for ($i = 0; $i < 40; $i++) {
-        $t = $m->pick(9, $tracks);
+        $t = $m->pick('/nhac/chung', $tracks);
         expect(array_slice($seen, -5))->not->toContain($t);
         $seen[] = $t;
     }
 
-    expect($m->pick(9, ['only.mp3']))->toBe('only.mp3')->and($m->pick(9, []))->toBeNull();
+    expect($m->pick('/nhac/chung', ['only.mp3']))->toBe('only.mp3')->and($m->pick('/nhac/chung', []))->toBeNull();
 });
 
 test('posting a private video from a music folder uploads a new file with the music, never touching the original', function () {
@@ -1072,11 +1179,11 @@ test('posting a private video from a music folder uploads a new file with the mu
     $music = $this->own.'/_nhac';
     File::ensureDirectoryExists($music);
     $run(['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=20', $music.'/nhac-1.mp3']);
-    $folder = RiengFolder::create(['path' => $this->own, 'music' => ['enabled' => true, 'dir' => $music, 'mode' => 'mix', 'gain_db' => -12]]);
-    $quiet = RiengFolder::create(['path' => $this->own.'/q', 'music' => ['enabled' => true, 'dir' => $music, 'mode' => 'replace', 'gain_db' => 0]]);
+    RiengMusic::saveShared(['dir' => $music, 'mode' => 'mix', 'gain_db' => -12]);
+    $folder = RiengFolder::create(['path' => $this->own, 'sub_music' => ['q' => ['dir' => $music, 'mode' => 'replace', 'gain_db' => 0]]]);
 
     $make = function (string $name, int $folderId, bool $withAudio) use ($run): AutoVideo {
-        $v = ($this->rieng)($name, null, ['meta' => ['folder_id' => $folderId, 'rel_path' => $name]]);
+        $v = ($this->rieng)($name, null, ['meta' => ['folder_id' => $folderId, 'rel_path' => 'ghép nhạc/'.$name]]);
         $run(['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25:duration=4',
             ...($withAudio ? ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=4'] : []),
             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...($withAudio ? ['-c:a', 'aac'] : []), '-shortest', $v->path]);
@@ -1085,7 +1192,8 @@ test('posting a private video from a music folder uploads a new file with the mu
     };
     $mixed = $make('co-tieng.mp4', $folder->id, true);
     $silent = $make('khong-tieng.MOV', $folder->id, false);
-    $replaced = $make('thay.mp4', $quiet->id, true);
+    $replaced = $make('q/thay.mp4', $folder->id, true);
+    $replaced->forceFill(['meta' => [...$replaced->meta, 'rel_path' => 'q/ghép nhạc/thay.mp4']])->save();
     $before = md5_file($mixed->path);
 
     $done = ($this->batch)()->commit(($this->input)(($this->account)(), [$mixed, $silent, $replaced]), false, $this->now);
@@ -1108,9 +1216,9 @@ test('posting a private video from a music folder uploads a new file with the mu
         ->and(glob(storage_path('app/rieng-music/*')) ?: [])->toBe([]);
 });
 
-test('a folder with music on but an empty music folder never posts the video without music', function () {
-    $folder = RiengFolder::create(['path' => $this->own, 'music' => ['enabled' => true, 'dir' => $this->own.'/khong-co', 'mode' => 'mix', 'gain_db' => -12]]);
-    $v = ($this->rieng)('a.mp4', null, ['meta' => ['folder_id' => $folder->id, 'rel_path' => 'a.mp4']]);
+test('a video that should get music but has an empty music library never posts without music', function () {
+    RiengMusic::saveShared(['dir' => $this->own.'/khong-co', 'mode' => 'mix', 'gain_db' => -12]);
+    $v = ($this->rieng)('a.mp4', null, ['meta' => ['folder_id' => 1, 'rel_path' => 'a.mp4', 'music' => true]]);
 
     $done = ($this->batch)()->commit(($this->input)(($this->account)(), [$v]), false, $this->now);
 
@@ -1166,12 +1274,12 @@ test('batch music: the plan is deterministic and has no repeats, the preview sho
         ->and(Post::query()->first()->meta['fork_music_mode'])->toBe('replace');
 });
 
-test('batch music: "no music" posts without music even if the folder has music on; a music folder with no tracks fails clearly', function () {
+test('batch music: "no music" posts without music even if the video is set to get music; a music folder with no tracks fails clearly', function () {
     $music = $this->own.'/_nhac';
     File::ensureDirectoryExists($music);
     file_put_contents($music.'/a.mp3', 'x');
-    $folder = RiengFolder::create(['path' => $this->own, 'music' => ['enabled' => true, 'dir' => $music, 'mode' => 'mix', 'gain_db' => -12]]);
-    $v = ($this->rieng)('a.mp4', null, ['meta' => ['folder_id' => $folder->id, 'rel_path' => 'a.mp4']]);
+    RiengMusic::saveShared(['dir' => $music, 'mode' => 'mix', 'gain_db' => -12]);
+    $v = ($this->rieng)('a.mp4', null, ['meta' => ['folder_id' => 1, 'rel_path' => 'a.mp4', 'music' => true]]);
     $account = ($this->account)();
 
     $empty = ($this->batch)()->preview(($this->input)($account, [$v], ['music' => ['kind' => 'random', 'dir' => $this->own.'/rong']]), $this->now);
@@ -1343,8 +1451,8 @@ test('owner can swap the music of a scheduled private video: remixed from the or
     File::ensureDirectoryExists($music);
     $run(['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=20', $music.'/nhac-1.mp3']);
     $run(['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=20', $music.'/nhac-2.mp3']);
-    $folder = RiengFolder::create(['path' => $this->own, 'music' => ['enabled' => true, 'dir' => $music, 'mode' => 'mix', 'gain_db' => -12]]);
-    $v = ($this->rieng)('goc.mp4', null, ['meta' => ['folder_id' => $folder->id, 'rel_path' => 'goc.mp4']]);
+    RiengMusic::saveShared(['dir' => $music, 'mode' => 'mix', 'gain_db' => -12]);
+    $v = ($this->rieng)('goc.mp4', null, ['meta' => ['folder_id' => 1, 'rel_path' => 'goc.mp4', 'music' => true]]);
     $run(['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4',
         '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', $v->path]);
     $before = md5_file($v->path);
