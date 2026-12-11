@@ -269,3 +269,46 @@ test('không tạo được thư mục đích thì giữ nguyên file và dòng 
 
     expect($r['moved'])->toBe(0)->and($r['skipped'])->toHaveCount(1)->and(is_file($v->refresh()->path))->toBeTrue()->and($v->source)->toBe('hub');
 });
+
+test('file cũ trong Xưởng đang bị giữ: vẫn chuyển được, ghi nhớ file cũ, lượt nạp sau xoá và hub không nạp lại', function (): void {
+    // Giả lập khác ổ đĩa (rename hỏng) và file cũ bị giữ.
+    $mover = new class extends HubToRieng
+    {
+        public bool $locked = true;
+
+        protected function renameFile(string $src, string $dst): bool
+        {
+            return false;
+        }
+
+        protected function deleteSource(string $path, bool $retry = true): bool
+        {
+            return ! $this->locked && @unlink($path);
+        }
+    };
+    app()->instance(HubToRieng::class, $mover);
+
+    $v = hrVideo($this, 'v1.mp4');
+    $old = $v->path;
+    $r = hrRun($this, [$v]);
+    $v->refresh();
+
+    expect($r['moved'])->toBe(1)->and($r['stale'])->toBe(1)->and($r['skipped'])->toBe([])
+        ->and($v->source)->toBe('rieng')->and(is_file($v->path))->toBeTrue()
+        ->and(is_file($old))->toBeTrue()->and($v->meta['stale_source'])->toBe($old);
+
+    // Hub còn liệt kê file cũ: không nạp lại, và lượt nạp chưa xoá được thì giữ ghi nhớ.
+    config(['fork.auto.hub_api.key' => 'k', 'fork.auto.hub_api.url' => 'http://hub.test']);
+    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::fake(['hub.test/trypost/videos*' => Http::response(['videos' => [[
+        'id' => 'v1', 'file' => 'ra/2026-12-01/v1.mp4', 'sha256' => hash('sha256', 'bytes-v1.mp4'), 'ma' => 'tc01', 'quy_cach' => null,
+        'caption' => 'Mới', 'hashtag' => [], 'ten_gio' => '', 'anh_bia' => null, 'ngay_lam' => '2026-12-01', 'thoi_luong' => 10,
+    ]]])]);
+    app(VideoLibrary::class)->ingest();
+    expect(AutoVideo::query()->count())->toBe(1)->and($v->refresh()->meta['stale_source'] ?? null)->toBe($old);
+
+    $mover->locked = false;
+    app(VideoLibrary::class)->ingest();
+    expect(is_file($old))->toBeFalse()->and($v->refresh()->meta)->not->toHaveKey('stale_source')
+        ->and(AutoVideo::query()->count())->toBe(1)->and(is_file($v->path))->toBeTrue();
+});

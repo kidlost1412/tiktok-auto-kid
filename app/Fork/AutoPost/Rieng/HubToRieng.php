@@ -28,7 +28,7 @@ use Throwable;
  * "Chuyển sang Kho riêng": video do Xưởng làm (source hub) được DỜI (không sao chép) sang một thư mục Kho riêng.
  * Cùng một dòng AutoVideo được đổi tại chỗ (lịch sử, thống kê, bài đăng vẫn nối với nó; bộ quét Kho riêng thấy đường dẫn đã biết nên không tạo bản trùng).
  */
-final class HubToRieng
+class HubToRieng
 {
     public const string STATE_NEW = 'chua';
 
@@ -46,6 +46,9 @@ final class HubToRieng
     public const string PENDING_KEY = 'move_to_rieng';
 
     private const int PENDING_TTL_HOURS = 24;
+
+    /** Khoá meta: file cũ trong Xưởng còn bận lúc dời, app xoá sau. */
+    public const string STALE_KEY = 'stale_source';
 
     private const int MAX_TRIES = 5;
 
@@ -301,7 +304,7 @@ final class HubToRieng
     /**
      * @param  list<int>  $ids
      * @param  array{cancel_local?: bool, cancel_tiktok?: bool, posted?: bool}  $opt
-     * @return array{moved: int, queued: int, skipped: list<array{id: int, name: string, reason: string}>}
+     * @return array{moved: int, queued: int, stale?: int, skipped: list<array{id: int, name: string, reason: string}>}
      */
     public function run(array $ids, RiengFolder $folder, string $mode, string $sub, string $newName, array $opt): array
     {
@@ -375,6 +378,9 @@ final class HubToRieng
             $lock->release();
         }
 
+        $res['stale'] = AutoVideo::query()->whereIn('id', $ids)->where('source', AutoVideo::SOURCE_RIENG)
+            ->whereRaw("(meta->>'".self::STALE_KEY."') is not null")->count();
+
         return $res;
     }
 
@@ -432,10 +438,10 @@ final class HubToRieng
         $name = $this->freeName($dir, basename($src));
         $dst = $dir.'/'.$name;
 
-        $this->moveFile($src, $dst);
+        $stale = $this->moveFile($src, $dst);
 
         try {
-            $this->convert($v, $folder, $dst, ltrim(($sub === '' ? '' : $sub.'/').$name, '/'));
+            $this->convert($v, $folder, $dst, ltrim(($sub === '' ? '' : $sub.'/').$name, '/'), $stale ? $src : null);
         } catch (Throwable $e) {
             // Dòng chưa đổi được: trả file về chỗ cũ để không mất dấu.
             @rename($dst, $src);
@@ -448,7 +454,7 @@ final class HubToRieng
         return $v;
     }
 
-    private function convert(AutoVideo $v, RiengFolder $folder, string $dst, string $rel): void
+    private function convert(AutoVideo $v, RiengFolder $folder, string $dst, string $rel, ?string $stale = null): void
     {
         // Nhả chỗ trên hub trước khi mất liên kết hub (chỉ làm gì khi có hub API và video còn là video hub).
         if ($v->status === AutoVideo::NEW && filled($v->hub_id)) {
@@ -482,6 +488,10 @@ final class HubToRieng
             $meta['product_by'] = 'kid';
         }
 
+        if ($stale !== null) {
+            $meta[self::STALE_KEY] = $stale;
+        }
+
         if ($original !== null) {
             $meta['duplicate_of'] = (int) $original;
         }
@@ -498,10 +508,11 @@ final class HubToRieng
         ])->save();
     }
 
-    private function moveFile(string $src, string $dst): void
+    /** @return bool true = bản cũ còn sót (đang bị giữ), app xoá sau */
+    private function moveFile(string $src, string $dst): bool
     {
-        if (@rename($src, $dst)) {
-            return;
+        if ($this->renameFile($src, $dst)) {
+            return false;
         }
 
         // Khác ổ đĩa: chép, kiểm kích thước, rồi mới xoá bản cũ.
@@ -513,11 +524,54 @@ final class HubToRieng
             throw new RuntimeException('Không chép được file sang thư mục Kho riêng (hết chỗ hoặc file đang mở?).');
         }
 
-        if (! @unlink($src)) {
-            @unlink($dst);
+        // Windows hay giữ file vài giây (xem trước, ảnh bìa): thử lại; vẫn bận thì giữ bản chép, xoá bản cũ sau.
+        return ! $this->deleteSource($src);
+    }
 
-            throw new RuntimeException('Chép xong nhưng không xoá được file cũ trong Xưởng (đang mở?), đã giữ nguyên bản cũ.');
+    protected function renameFile(string $src, string $dst): bool
+    {
+        return @rename($src, $dst);
+    }
+
+    protected function deleteSource(string $path, bool $retry = true): bool
+    {
+        foreach ($retry ? [0, 250, 500, 750, 1500] : [0] as $wait) {
+            $this->pauseMs($wait);
+
+            if (! file_exists($path) || @unlink($path)) {
+                return true;
+            }
         }
+
+        return false;
+    }
+
+    protected function pauseMs(int $ms): void
+    {
+        if ($ms > 0) {
+            usleep($ms * 1000);
+        }
+    }
+
+    /** Xoá các file cũ trong Xưởng còn sót sau khi dời (lúc đó đang bị giữ). */
+    public function deleteStale(): int
+    {
+        $n = 0;
+
+        foreach (AutoVideo::query()->where('source', AutoVideo::SOURCE_RIENG)->whereRaw("(meta->>'".self::STALE_KEY."') is not null")->get() as $v) {
+            $path = (string) data_get($v->meta, self::STALE_KEY);
+
+            if ($path !== '' && ! $this->deleteSource($path, false)) {
+                continue;
+            }
+
+            $meta = (array) $v->meta;
+            unset($meta[self::STALE_KEY]);
+            $v->forceFill(['meta' => $meta === [] ? null : $meta])->save();
+            $n++;
+        }
+
+        return $n;
     }
 
     private function freeName(string $dir, string $name): string
@@ -567,6 +621,10 @@ final class HubToRieng
      */
     public function finishPending(?int $videoId = null): int
     {
+        if ($videoId === null) {
+            $this->deleteStale();
+        }
+
         $q = AutoVideo::query()->where('source', 'hub')->where('status', AutoVideo::NEW)
             ->whereRaw("(meta->>'".self::PENDING_KEY."') is not null")
             ->when($videoId !== null, fn ($w) => $w->whereKey($videoId));

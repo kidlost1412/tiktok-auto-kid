@@ -1062,3 +1062,35 @@ test('stopping the AI sets a persisted pause: the command does nothing, run-now 
     $this->artisan('fork:rieng-ai')->assertSuccessful();
     expect(RiengAiStatus::paused())->toBeFalse()->and($spy->asked)->toBe(1);
 });
+
+test('bulk approve: only videos with an AI caption are approved, others skipped with a reason, approved ones become postable', function () {
+    ($this->account)();
+    RiengAutoSettings::update(['enabled' => true, 'approve_first' => true]);
+    $a = ($this->ready)('a.mp4');
+    $b = ($this->ready)('b.mp4');
+    $noCaption = ($this->rieng)('c.mp4', ['product_code' => 'nano-dong'], ['ai' => ['state' => 'error']]);
+
+    $r = $this->actingAs($this->owner)->postJson('/auto/kho/rieng/video/duyet-caption', ['ids' => [$a->id, $b->id, $noCaption->id]])->assertOk();
+
+    expect($r->json('approved'))->toBe(2)->and($r->json('skipped'))->toHaveCount(1)->and($r->json('skipped.0.id'))->toBe($noCaption->id)
+        ->and(data_get($a->refresh()->meta, 'ai.approved'))->toBeTrue()->and(data_get($noCaption->refresh()->meta, 'ai.approved'))->toBeNull();
+
+    $poster = app(RiengAutoPoster::class);
+    expect($poster->blocker($a, null, null, RiengAutoSettings::get()))->toBeNull();
+
+    app(Planner::class)->planAll($this->now);
+    expect($a->refresh()->status)->toBe('scheduled');
+});
+
+test('empty slots say which blockers hold the private videos back', function () {
+    $account = ($this->account)(['video_source' => 'rieng']);
+    RiengAutoSettings::update(['enabled' => true, 'approve_first' => true]);
+    ($this->ready)('a.mp4');
+    ($this->ready)('b.mp4');
+    ($this->rieng)('c.mp4');
+
+    $preview = app(PlanPreview::class)->forAccount(AutoAccount::query()->findOrFail($account->id), $this->now);
+    $slot = $preview['slots'][0];
+
+    expect($slot['why'])->toBe('2 video Kho riêng — Chờ anh duyệt caption')->and($slot['why_detail'])->toHaveCount(2);
+});
