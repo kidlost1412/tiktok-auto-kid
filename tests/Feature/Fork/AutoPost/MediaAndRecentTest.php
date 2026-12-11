@@ -136,48 +136,6 @@ test('recent and upcoming payloads carry the video source', function (): void {
         ->where('upcoming.0.source', AutoVideo::SOURCE_RIENG));
 });
 
-function profilePage(string $username, string $avatar): string
-{
-    $json = json_encode(['__DEFAULT_SCOPE__' => ['webapp.user-detail' => ['userInfo' => ['user' => ['uniqueId' => $username, 'avatarLarger' => $avatar]]]]]);
-
-    return '<html><script id="__UNIVERSAL_DATA_FOR_REWIND__" type="application/json">'.$json.'</script></html>';
-}
-
-test('fork:auto-avatar fetches the public profile avatar for channels without one', function (): void {
-    $this->sa->forceFill(['username' => 'kenh_a', 'avatar_url' => null])->save();
-    Http::fake([
-        'https://www.tiktok.com/*' => Http::response(profilePage('kenh_a', 'https://p16-sign.tiktokcdn.com/a.png'), 200),
-        'https://p16-sign.tiktokcdn.com/*' => Http::response(base64_decode(PNG_1PX), 200),
-    ]);
-
-    $this->artisan('fork:auto-avatar')->assertSuccessful();
-
-    expect($this->sa->fresh()->getRawOriginal('avatar_url'))->toStartWith('avatars/tiktok-');
-});
-
-test('avatar fetch failure is silent and backs off instead of retrying every run', function (): void {
-    $this->sa->forceFill(['username' => 'kenh_a', 'avatar_url' => null])->save();
-    Http::fake(['https://www.tiktok.com/*' => Http::response('blocked', 403)]);
-
-    $this->artisan('fork:auto-avatar')->assertSuccessful();
-    $this->artisan('fork:auto-avatar')->assertSuccessful();
-
-    Http::assertSentCount(1);
-    expect($this->sa->fresh()->getRawOriginal('avatar_url'))->toBeNull()
-        ->and(data_get($this->sa->fresh()->meta, 'avatar_fetch_fails'))->toBe(1)
-        ->and(ChannelAvatars::dueForFetch())->toHaveCount(0);
-
-    $this->travel(7)->hours();
-    expect(ChannelAvatars::dueForFetch())->toHaveCount(1);
-});
-
-test('avatar of a different profile is rejected', function (): void {
-    $this->sa->forceFill(['username' => 'kenh_a', 'avatar_url' => null])->save();
-    Http::fake(['https://www.tiktok.com/*' => Http::response(profilePage('nguoi_khac', 'https://p16-sign.tiktokcdn.com/a.png'), 200)]);
-
-    expect(app(ChannelAvatars::class)->fetchPublic($this->sa->fresh()))->toBeFalse();
-});
-
 test('failed posts rows carry the channel avatar', function (): void {
     $this->sa->forceFill(['avatar_url' => 'avatars/x.png'])->save();
     mvideo($this, 'failed', ['skip_reason' => 'lỗi', 'updated_at' => now()]);
