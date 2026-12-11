@@ -677,6 +677,7 @@ final class GioHangController extends Controller
                     'off_note' => $hub->enabled ? null : self::offNote($hub, $schedN, $newN),
                     // Tên gần giống sản phẩm khác (chỉ gợi ý "Có thể trùng với …", không tự gộp).
                     'similar' => array_map(fn (string $c): string => $namesByCode[$c] ?? $c, $similar[$hub->code] ?? []),
+                    'similar_codes' => $similar[$hub->code] ?? [],
                     'link' => $link ? [
                         'shop_product_id' => (string) $link->shop_product_id,
                         'display_name' => (string) $link->display_name,

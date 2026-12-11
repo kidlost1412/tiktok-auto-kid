@@ -601,8 +601,13 @@ const mergeChoices = computed(() => {
 });
 
 const openMerge = (r: Row) => {
-    merging.value = r;
-    mergeTarget.value = '';
+    // Dòng đang bật mà bản trùng là dòng đã tắt/xoá ở Xưởng: gộp dòng cũ VÀO dòng này (chọn sẵn đích),
+    // vì hộp gộp chỉ liệt kê sản phẩm đang bật nên dòng cũ không bao giờ hiện làm đích.
+    const old = r.enabled
+        ? offRows.value.find((o) => r.similar_codes?.includes(o.code))
+        : undefined;
+    merging.value = old ?? r;
+    mergeTarget.value = old ? r.code : '';
 };
 
 const doMerge = () => {
@@ -1580,14 +1585,20 @@ defineExpose({
             >
                 <DialogHeader>
                     <DialogTitle
-                        >Gộp “{{ merging?.hub_name }}” vào sản phẩm
-                        nào?</DialogTitle
+                        >Gộp “{{ merging?.hub_name }}”{{
+                            merging?.enabled
+                                ? ''
+                                : merging?.gone
+                                  ? ' (đã xoá ở Xưởng)'
+                                  : ' (đã tắt)'
+                        }}
+                        vào sản phẩm nào?</DialogTitle
                     >
                     <DialogDescription
                         >Giỏ của mỗi kênh chuyển sang sản phẩm đích (kênh nào
                         đích đã có giỏ thì giữ giỏ của đích) và các video đang
-                        chờ đổi sang sản phẩm đích. Bài đã xếp lịch vẫn đăng
-                        như cũ. Xong thì “{{ merging?.hub_name }}” được
+                        chờ đổi sang sản phẩm đích. Bài đã xếp lịch vẫn đăng như
+                        cũ. Xong thì “{{ merging?.hub_name }}” được
                         tắt.</DialogDescription
                     >
                 </DialogHeader>
