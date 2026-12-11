@@ -67,8 +67,11 @@ const hints = computed(() => {
         const short = per !== null && n < per;
 
         out.push({
-            text: `${d.label}: chỉ đăng ${nameOf(p)} (${n} video chờ)${short ? `, chỉ còn ${n} video, các khung còn lại sẽ trống` : ''}`,
-            warn: short,
+            text:
+                n === 0
+                    ? `${d.label}: chỉ đăng ${nameOf(p)} nhưng hết video chờ, cả ngày sẽ trống`
+                    : `${d.label}: chỉ đăng ${nameOf(p)} (${n} video chờ)${short ? `, các khung còn lại sẽ trống` : ''}`,
+            warn: short || n === 0,
         });
     }
 

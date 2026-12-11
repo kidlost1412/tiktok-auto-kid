@@ -2389,13 +2389,13 @@ defineExpose({ scan, busy });
                     'flex flex-wrap items-center gap-2 rounded-xl border bg-card/95 p-3 shadow-xl backdrop-blur',
                     embedded
                         ? 'sticky bottom-3 z-30 w-full'
-                        : 'fixed inset-x-3 bottom-3 z-40 mx-auto max-w-3xl',
+                        : 'fixed inset-x-3 bottom-3 z-40 mx-auto max-w-6xl',
                 )
             "
             data-testid="fork-rieng-bar"
             data-no-band
         >
-            <div class="min-w-0 flex-1 text-sm">
+            <div class="min-w-fit flex-1 text-sm whitespace-nowrap">
                 <template v-if="pickedItems.length">
                     <b
                         class="tabular-nums"

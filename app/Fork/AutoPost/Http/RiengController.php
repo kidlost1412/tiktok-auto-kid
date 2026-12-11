@@ -657,9 +657,11 @@ final class RiengController extends Controller
     {
         $waiting = $f->videosQuery()->where('status', AutoVideo::NEW)->whereNull('files_deleted_at')->whereNull('trashed_at')
             ->whereNotNull('product_code')->selectRaw('product_code, count(*) as n')->groupBy('product_code')->pluck('n', 'product_code');
+        // Sản phẩm đã chọn cho một ngày vẫn hiện tên dù hết video chờ.
+        $planned = array_values($this->currentPlan($f));
         $products = AutoProduct::query()->where('enabled', true)->orderBy('code')->get()
-            ->filter(fn (AutoProduct $p): bool => ($waiting[$p->code] ?? 0) > 0)
-            ->map(fn (AutoProduct $p): array => ['code' => (string) $p->code, 'name' => (string) ($p->short_name ?: $p->name), 'waiting' => (int) $waiting[$p->code]])
+            ->filter(fn (AutoProduct $p): bool => ($waiting[$p->code] ?? 0) > 0 || in_array((string) $p->code, $planned, true))
+            ->map(fn (AutoProduct $p): array => ['code' => (string) $p->code, 'name' => (string) ($p->short_name ?: $p->name), 'waiting' => (int) ($waiting[$p->code] ?? 0)])
             ->values()->all();
         $cap = filled($f->social_account_id) ? AutoAccount::query()->where('social_account_id', $f->social_account_id)->value('daily_cap') : null;
 
