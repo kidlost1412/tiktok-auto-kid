@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Thùng rác video: video anh đã xoá nằm đây 30 ngày, khôi phục được về kho. Xoá trong thùng rác là xoá hẳn
+// Thùng rác video: video anh đã xoá nằm đây vài ngày (1/7/15/30 do anh chọn), khôi phục được về kho. Xoá trong thùng rác là xoá hẳn
 // (không khôi phục được nữa; file video gốc trên ổ đĩa vẫn còn).
 import { router, usePage } from '@inertiajs/vue3';
 import { IconRestore, IconTrash, IconTrashX } from '@tabler/icons-vue';
@@ -7,6 +7,7 @@ import { ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 import { postJson } from '@/components/fork/auto/undo';
+import { fmtBytes } from '@/components/fork/kho/kho';
 import CoverThumb from '@/components/fork/shared/CoverThumb.vue';
 import OpenFolderButton from '@/components/fork/shared/OpenFolderButton.vue';
 import SourceBadge from '@/components/fork/shared/SourceBadge.vue';
@@ -31,6 +32,7 @@ interface TrashItem {
     trashed_at: string;
     days_left: number;
     file_ok: boolean;
+    size?: number | null;
 }
 
 const page = usePage();
@@ -38,6 +40,9 @@ const open = defineModel<boolean>('open', { default: false });
 
 const items = ref<TrashItem[]>([]);
 const days = ref(30);
+const choices = ref<number[]>([1, 7, 15, 30]);
+const savingDays = ref(false);
+const totalBytes = ref(0);
 const loading = ref(false);
 const busyId = ref<number | 'all' | null>(null);
 // Hỏi lại trước khi xoá hẳn: id đang chờ xác nhận, hoặc 'all' cho "Dọn sạch".
@@ -63,9 +68,16 @@ async function load() {
             throw new Error(String(r.status));
         }
 
-        const data = (await r.json()) as { days: number; items: TrashItem[] };
+        const data = (await r.json()) as {
+            days: number;
+            choices?: number[];
+            bytes?: number;
+            items: TrashItem[];
+        };
         items.value = data.items;
         days.value = data.days;
+        choices.value = data.choices ?? choices.value;
+        totalBytes.value = data.bytes ?? 0;
         selected.value = [];
     } catch {
         loadFailed.value = true;
@@ -94,6 +106,10 @@ watch(open, (v) => {
 
 async function act(id: number | 'all', kind: 'restore' | 'purge') {
     busyId.value = id;
+    const freed =
+        id === 'all'
+            ? totalBytes.value
+            : (items.value.find((i) => i.id === id)?.size ?? 0);
     const url =
         id === 'all'
             ? '/auto/thung-rac/don-sach'
@@ -112,10 +128,36 @@ async function act(id: number | 'all', kind: 'restore' | 'purge') {
     toast.success(
         kind === 'restore'
             ? 'Đã khôi phục về kho'
-            : (data?.message ?? 'Đã xong'),
+            : id === 'all'
+              ? `Đã xoá vĩnh viễn ${items.value.length} video${freed ? `, giải phóng ${fmtBytes(freed)}` : ''}`
+              : (data?.message ?? 'Đã xong'),
     );
     items.value = id === 'all' ? [] : items.value.filter((i) => i.id !== id);
     selected.value = id === 'all' ? [] : selected.value.filter((x) => x !== id);
+}
+
+async function setDays(n: number) {
+    if (n === days.value || savingDays.value) {
+        return;
+    }
+
+    savingDays.value = true;
+    const { ok, data } = await postJson(
+        '/auto/thung-rac/so-ngay',
+        { days: n },
+        'PATCH',
+    );
+    savingDays.value = false;
+
+    if (!ok) {
+        toast.error(data?.message ?? 'Không lưu được, hãy thử lại');
+
+        return;
+    }
+
+    days.value = n;
+    toast.success(`Thùng rác tự xoá hẳn sau ${n} ngày`);
+    void load();
 }
 
 const toggleSel = (id: number) => {
@@ -175,6 +217,26 @@ async function restoreSelected() {
                     Khôi phục được trong {{ days }} ngày. Xoá ở đây là mất hẳn.
                 </DialogDescription>
             </DialogHeader>
+
+            <div class="flex flex-col gap-1" data-testid="fork-auto-trash-days">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <span class="text-muted-foreground">Tự xoá hẳn sau:</span>
+                    <Button
+                        v-for="n in choices"
+                        :key="n"
+                        size="sm"
+                        :variant="n === days ? 'default' : 'outline'"
+                        :disabled="savingDays"
+                        :data-testid="`fork-auto-trash-days-${n}`"
+                        @click="setDays(n)"
+                        >{{ n }} ngày</Button
+                    >
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    Chọn số ngày ngắn hơn thì video đã ở thùng rác quá số ngày
+                    đó sẽ được xoá hẳn ở lần dọn tiếp theo.
+                </p>
+            </div>
 
             <div
                 v-if="loading && !items.length"
@@ -310,7 +372,11 @@ async function restoreSelected() {
                 class="flex flex-wrap items-center justify-between gap-2 border-t pt-3"
             >
                 <span class="text-xs text-muted-foreground"
-                    >{{ items.length }} video trong thùng rác</span
+                    >Thùng rác: {{ items.length }} video<template
+                        v-if="totalBytes"
+                    >
+                        · {{ fmtBytes(totalBytes) }}</template
+                    ></span
                 >
                 <div class="flex items-center gap-2">
                     <Button
@@ -327,8 +393,12 @@ async function restoreSelected() {
                     </Button>
                     <template v-if="confirming === 'all'">
                         <span class="text-xs text-destructive-text"
-                            >Xoá hẳn cả {{ items.length }} video, không lấy lại
-                            được?</span
+                            >Xoá vĩnh viễn {{ items.length }} video<template
+                                v-if="totalBytes"
+                            >
+                                (giải phóng
+                                {{ fmtBytes(totalBytes) }})</template
+                            >? Không khôi phục được nữa.</span
                         >
                         <Button
                             size="sm"

@@ -86,6 +86,7 @@ export function undoable(
 export async function postJson(
     url: string,
     body: unknown = {},
+    method: 'POST' | 'PATCH' = 'POST',
 ): Promise<{
     ok: boolean;
     data: { ok?: boolean; state?: string; message?: string } | null;
@@ -96,7 +97,7 @@ export async function postJson(
 
     try {
         const r = await fetch(url, {
-            method: 'POST',
+            method,
             headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',

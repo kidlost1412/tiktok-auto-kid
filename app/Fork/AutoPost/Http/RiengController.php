@@ -16,6 +16,7 @@ use App\Fork\AutoPost\Rieng\Ai\RiengAutoSettings;
 use App\Fork\AutoPost\Rieng\RiengBatch;
 use App\Fork\AutoPost\Rieng\RiengCoverMemory;
 use App\Fork\AutoPost\Rieng\RiengCovers;
+use App\Fork\AutoPost\Rieng\RiengFiles;
 use App\Fork\AutoPost\Rieng\RiengFolder;
 use App\Fork\AutoPost\Rieng\RiengInfo;
 use App\Fork\AutoPost\Rieng\RiengMusic;
@@ -25,6 +26,7 @@ use App\Fork\AutoPost\Rieng\RiengScanner;
 use App\Fork\AutoPost\Rieng\RiengSchedule;
 use App\Fork\AutoPost\Rieng\RiengThumbs;
 use App\Fork\AutoPost\Scheduling\Planner;
+use App\Fork\AutoPost\Scheduling\PostEdits;
 use App\Fork\AutoPost\Scheduling\RetryFailed;
 use App\Fork\AutoPost\Scheduling\ScheduleState;
 use App\Fork\Update\LauncherClient;
@@ -40,6 +42,7 @@ use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\Process\Process;
@@ -345,6 +348,9 @@ final class RiengController extends Controller
             'caption' => $v->caption,
             'can_retry' => $v->status === AutoVideo::FAILED && app(RetryFailed::class)->refusal($v) === null,
             'selectable' => ($v->status === AutoVideo::NEW && ! $gone) || $v->status === AutoVideo::FAILED,
+            'size' => is_numeric($sz = data_get($v->meta, 'kich_thuoc')) ? (int) $sz : null,
+            // Anh tự đánh dấu "đã đăng" (không có kênh, không có link).
+            'marked_posted' => $v->status === AutoVideo::POSTED && (bool) data_get($v->meta, 'marked_posted'),
             'can_preview' => ! $gone && is_file((string) $v->path),
             'duplicate' => $duplicate,
             // Trùng video đã lên TikTok mà anh chưa cho đăng (khớp bộ lọc "Trùng · chờ anh"); dup_ok = anh đã bấm "Vẫn đăng".
@@ -526,6 +532,75 @@ final class RiengController extends Controller
         RiengScanner::forget($video);
 
         return back()->with('flash.success', 'Đã bỏ video mất file khỏi danh sách.');
+    }
+
+    /** "Đánh dấu đã đăng" hàng loạt: video anh đăng ở chỗ khác. File dời vào "Đã đăng"; mỗi video một kết quả. */
+    public function markPosted(Request $request, RiengFiles $files): JsonResponse
+    {
+        return $this->bulk($request, fn (AutoVideo $v): array => ($why = $files->markPosted($v)) === null
+            ? ['ok' => true, 'state' => 'done', 'message' => 'Đã đánh dấu đã đăng']
+            : ['ok' => false, 'state' => 'skipped', 'message' => $why]);
+    }
+
+    /** Bỏ dấu "đã đăng" đã đánh: file về chỗ cũ, video lại là "Chưa đăng". */
+    public function unmarkPosted(Request $request, RiengFiles $files): JsonResponse
+    {
+        return $this->bulk($request, fn (AutoVideo $v): array => ($why = $files->unmarkPosted($v)) === null
+            ? ['ok' => true, 'state' => 'done', 'message' => 'Đã bỏ đánh dấu đã đăng']
+            : ['ok' => false, 'state' => 'skipped', 'message' => $why]);
+    }
+
+    /**
+     * Xoá video riêng: vào thùng rác (file sang _thung-rac), hoặc `permanent` = xoá file ngay (chỉ video chưa xếp lịch).
+     * Video đã xếp lịch đi đường xoá sẵn có của PostEdits (có thể là "đang chờ xoá trên TikTok").
+     */
+    public function deleteVideos(Request $request, PostEdits $edits, RiengFiles $files): JsonResponse
+    {
+        $permanent = $request->boolean('permanent');
+
+        return $this->bulk($request, function (AutoVideo $v) use ($edits, $files, $permanent): array {
+            if ($permanent) {
+                if ($v->post_id !== null || ! ($v->status === AutoVideo::NEW || $v->status === AutoVideo::FAILED || ($v->status === AutoVideo::POSTED && data_get($v->meta, 'marked_posted')))) {
+                    return ['ok' => false, 'state' => 'skipped', 'message' => 'Video đã xếp lịch: xoá thường trước, không xoá hẳn luôn được'];
+                }
+
+                return ($why = $files->deleteNow($v)) === null
+                    ? ['ok' => true, 'state' => 'done', 'message' => 'Đã xoá vĩnh viễn']
+                    : ['ok' => false, 'state' => 'skipped', 'message' => $why];
+            }
+
+            try {
+                $r = $edits->remove($v);
+
+                return ['ok' => true, 'state' => (string) ($r['state'] ?? 'done'), 'message' => (string) ($r['message'] ?? '')];
+            } catch (RuntimeException $e) {
+                return ['ok' => false, 'state' => 'skipped', 'message' => $e->getMessage()];
+            }
+        });
+    }
+
+    /**
+     * Chạy `$fn` cho từng video riêng trong `ids`, trả kết quả từng video.
+     *
+     * @param  callable(AutoVideo): array{ok: bool, state: string, message: string}  $fn
+     */
+    private function bulk(Request $request, callable $fn): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        $data = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:1000'], 'ids.*' => ['integer'], 'permanent' => ['sometimes', 'boolean']]);
+        $videos = AutoVideo::query()->where('source', AutoVideo::SOURCE_RIENG)->whereNull('trashed_at')->whereIn('id', $data['ids'])->get()->keyBy('id');
+        $results = [];
+
+        foreach (array_unique($data['ids']) as $id) {
+            $v = $videos[$id] ?? null;
+            $results[] = ['id' => (int) $id, ...($v === null ? ['ok' => false, 'state' => 'skipped', 'message' => 'Không tìm thấy video'] : $fn($v))];
+        }
+
+        return response()->json([
+            'ok' => true,
+            'done' => count(array_filter($results, fn (array $r): bool => $r['ok'] && $r['state'] === 'done')),
+            'results' => $results,
+        ]);
     }
 
     /** "Đã dời từ ..." trong 3 ngày sau khi app thấy anh dời file sang chỗ khác. */

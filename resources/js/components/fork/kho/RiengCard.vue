@@ -51,6 +51,9 @@ const emit = defineEmits<{
     forget: [];
     dupOk: [];
     discard: [];
+    markPosted: [];
+    unmarkPosted: [];
+    remove: [];
 }>();
 
 // Phần "tự đăng theo khung" chỉ hiện cho video còn chờ đăng.
@@ -68,8 +71,7 @@ const captionShown = (): boolean => {
     return (
         !!(a.final_caption ?? a.kid_caption ?? a.ai_caption) ||
         a.final_caption === '' ||
-        (!!(a.kid_hashtags ?? a.ai_hashtags)?.length &&
-            a.final_caption !== '')
+        (!!(a.kid_hashtags ?? a.ai_hashtags)?.length && a.final_caption !== '')
     );
 };
 
@@ -124,6 +126,10 @@ const detail = (): string => {
 
     if (v.status === 'scheduled' || v.status === 'reserved') {
         return `${v.channel ? `Kênh ${v.channel} · ` : ''}hẹn ${fmt(v.scheduled_for)}`;
+    }
+
+    if (v.marked_posted) {
+        return 'Anh đánh dấu';
     }
 
     if (v.status === 'posted') {
@@ -490,6 +496,38 @@ const onClick = (e: MouseEvent) => {
             >
 
             <div class="mt-1.5 flex flex-wrap gap-1.5">
+                <Button
+                    v-if="video.status === 'new' || video.status === 'failed'"
+                    size="sm"
+                    variant="ghost"
+                    class="h-8 px-2 text-xs text-muted-foreground"
+                    title="Video anh đã đăng ở chỗ khác: app sẽ không đăng nữa, file dời vào thư mục Đã đăng"
+                    :data-testid="`fork-rieng-mark-${video.id}`"
+                    @click.stop="emit('markPosted')"
+                >
+                    <IconCircleCheck class="size-4" /> Đánh dấu đã đăng
+                </Button>
+                <Button
+                    v-if="video.marked_posted"
+                    size="sm"
+                    variant="ghost"
+                    class="h-8 px-2 text-xs text-muted-foreground"
+                    :data-testid="`fork-rieng-unmark-${video.id}`"
+                    @click.stop="emit('unmarkPosted')"
+                >
+                    Bỏ đánh dấu đã đăng
+                </Button>
+                <Button
+                    v-if="video.status !== 'posted' || video.marked_posted"
+                    size="sm"
+                    variant="ghost"
+                    class="h-8 px-2 text-xs text-muted-foreground hover:text-destructive-text"
+                    title="Xoá video (vào thùng rác của app, khôi phục được)"
+                    :data-testid="`fork-rieng-remove-${video.id}`"
+                    @click.stop="emit('remove')"
+                >
+                    <IconTrash class="size-4" /> Xoá
+                </Button>
                 <Button
                     v-if="video.selectable"
                     size="sm"

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Fork\AutoPost\Http;
 
 use App\Fork\AutoPost\Models\AutoVideo;
+use App\Fork\AutoPost\Rieng\Bytes;
 use App\Fork\AutoPost\Scheduling\Trash;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ final class TrashController extends Controller
     {
         $this->authorizeOwner($request);
 
-        return response()->json(['days' => Trash::DAYS, 'items' => $trash->list()]);
+        return response()->json(['days' => Trash::days(), 'choices' => Trash::CHOICES, ...Trash::totals(), 'items' => $trash->list()]);
     }
 
     public function restore(Request $request, AutoVideo $video, Trash $trash): JsonResponse
@@ -41,12 +42,29 @@ final class TrashController extends Controller
         });
     }
 
+    public function days(Request $request): JsonResponse
+    {
+        $this->authorizeOwner($request);
+
+        return response()->json(['ok' => true, 'days' => Trash::days()]);
+    }
+
+    public function setDays(Request $request): JsonResponse
+    {
+        $this->authorizeOwner($request);
+        $data = $request->validate(['days' => ['required', 'integer', 'in:'.implode(',', Trash::CHOICES)]]);
+        Trash::setDays((int) $data['days']);
+
+        return response()->json(['ok' => true, 'days' => Trash::days()]);
+    }
+
     public function purgeAll(Request $request, Trash $trash): JsonResponse
     {
         $this->authorizeOwner($request);
-        $n = $trash->purgeAll();
+        $t = $trash->purgeAll();
+        $size = Bytes::human($t['bytes']);
 
-        return response()->json(['ok' => true, 'message' => $n > 0 ? "Đã xoá hẳn {$n} video trong thùng rác." : 'Thùng rác đã trống.']);
+        return response()->json(['ok' => true, ...$t, 'message' => $t['count'] > 0 ? "Đã xoá vĩnh viễn {$t['count']} video".($t['bytes'] > 0 ? ", giải phóng {$size}" : '') : 'Thùng rác đã trống.']);
     }
 
     /** @param  callable(): string  $fn */

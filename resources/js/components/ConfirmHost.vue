@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Vẽ hộp xác nhận của useConfirm(). Gắn đúng một lần trong AppLayout.
 import { IconAlertTriangle, IconHelp } from '@tabler/icons-vue';
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +16,18 @@ import { useConfirmState } from '@/composables/useConfirm';
 
 const { state, settle } = useConfirmState();
 
+// Ô tick "xoá hẳn luôn": tick thì hộp đổi sang cảnh báo đỏ.
+const shown = computed(() =>
+    state.option && state.ticked
+        ? { ...state.option.checked, destructive: true }
+        : {
+              title: state.title,
+              description: state.description,
+              confirmText: state.confirmText,
+              destructive: state.destructive,
+          },
+);
+
 const cancelBtn = ref<InstanceType<typeof Button> | null>(null);
 const okBtn = ref<InstanceType<typeof Button> | null>(null);
 
@@ -23,7 +35,7 @@ const okBtn = ref<InstanceType<typeof Button> | null>(null);
 function focusDefault(ev: Event): void {
     ev.preventDefault();
     void nextTick(() => {
-        const target = state.destructive ? cancelBtn.value : okBtn.value;
+        const target = shown.value.destructive ? cancelBtn.value : okBtn.value;
         (target?.$el as HTMLElement | undefined)?.focus();
     });
 }
@@ -47,29 +59,44 @@ function onOpenChange(open: boolean): void {
                     <span
                         class="grid size-10 shrink-0 place-items-center rounded-full"
                         :class="
-                            state.destructive
+                            shown.destructive
                                 ? 'bg-critical-subtle text-critical'
                                 : 'bg-secondary text-muted-foreground'
                         "
                         aria-hidden="true"
                     >
                         <IconAlertTriangle
-                            v-if="state.destructive"
+                            v-if="shown.destructive"
                             class="size-5"
                         />
                         <IconHelp v-else class="size-5" />
                     </span>
                     <div class="flex min-w-0 flex-1 flex-col gap-1.5 text-left">
-                        <DialogTitle>{{ state.title }}</DialogTitle>
+                        <DialogTitle>{{ shown.title }}</DialogTitle>
                         <DialogDescription
-                            v-if="state.description"
+                            v-if="shown.description"
                             class="text-sm break-words whitespace-pre-line text-muted-foreground"
                         >
-                            {{ state.description }}
+                            {{ shown.description }}
                         </DialogDescription>
                     </div>
                 </div>
             </DialogHeader>
+            <label
+                v-if="state.option"
+                class="flex cursor-pointer items-start gap-2 text-sm"
+                data-testid="confirm-option"
+            >
+                <input
+                    v-model="state.ticked"
+                    type="checkbox"
+                    class="mt-0.5 size-4 accent-primary"
+                    data-testid="confirm-option-input"
+                />
+                <span :class="state.ticked ? 'text-destructive-text' : ''">{{
+                    state.option.label
+                }}</span>
+            </label>
             <DialogFooter>
                 <Button
                     ref="cancelBtn"
@@ -82,10 +109,10 @@ function onOpenChange(open: boolean): void {
                 <Button
                     ref="okBtn"
                     type="button"
-                    :variant="state.destructive ? 'destructive' : 'default'"
+                    :variant="shown.destructive ? 'destructive' : 'default'"
                     @click="settle(true)"
                 >
-                    {{ state.confirmText ?? 'Đồng ý' }}
+                    {{ shown.confirmText ?? 'Đồng ý' }}
                 </Button>
             </DialogFooter>
         </DialogContent>

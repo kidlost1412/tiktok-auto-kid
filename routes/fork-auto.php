@@ -46,6 +46,8 @@ Route::middleware(['web', 'auth'])->prefix('auto')->name('fork.auto.')->group(fu
     Route::post('videos/{video}/mo-thu-muc', [VideoFolderController::class, 'open'])->whereNumber('video')->middleware('throttle:60,1')->name('videos.open-folder');
     Route::post('videos/{video}/xoa', [PostEditController::class, 'remove'])->whereNumber('video')->middleware('throttle:30,1')->name('videos.remove');
     Route::get('thung-rac', [TrashController::class, 'index'])->name('trash.index');
+    Route::get('thung-rac/so-ngay', [TrashController::class, 'days'])->name('trash.days.show');
+    Route::patch('thung-rac/so-ngay', [TrashController::class, 'setDays'])->middleware('throttle:30,1')->name('trash.days');
     Route::post('thung-rac/don-sach', [TrashController::class, 'purgeAll'])->middleware('throttle:10,1')->name('trash.purge-all');
     Route::post('thung-rac/{video}/khoi-phuc', [TrashController::class, 'restore'])->whereNumber('video')->middleware('throttle:60,1')->name('trash.restore');
     Route::post('thung-rac/{video}/xoa', [TrashController::class, 'purge'])->whereNumber('video')->middleware('throttle:60,1')->name('trash.purge');
@@ -119,6 +121,9 @@ Route::middleware(['web', 'auth'])->prefix('auto/kho')->name('fork.auto.kho.')->
         Route::post('thu-muc', [RiengController::class, 'addFolder'])->middleware('throttle:30,1')->name('folders.add');
         Route::post('chon-thu-muc', [RiengController::class, 'pickFolder'])->middleware('throttle:20,1')->name('folders.pick');
         Route::post('chon-thu-muc/ket-qua', [RiengController::class, 'pickFolderResult'])->middleware('throttle:120,1')->name('folders.pick.result');
+        Route::post('danh-dau-da-dang', [RiengController::class, 'markPosted'])->middleware('throttle:30,1')->name('mark-posted');
+        Route::post('bo-danh-dau-da-dang', [RiengController::class, 'unmarkPosted'])->middleware('throttle:30,1')->name('unmark-posted');
+        Route::post('xoa-video', [RiengController::class, 'deleteVideos'])->middleware('throttle:30,1')->name('delete-videos');
         Route::delete('video/{video}', [RiengController::class, 'forgetVideo'])->whereNumber('video')->middleware('throttle:60,1')->name('video.forget');
         Route::delete('thu-muc/{folder}', [RiengController::class, 'removeFolder'])->whereNumber('folder')->name('folders.remove');
         Route::patch('thu-muc/{folder}', [RiengController::class, 'renameFolder'])->whereNumber('folder')->name('folders.rename');

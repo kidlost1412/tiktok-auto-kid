@@ -7,6 +7,7 @@ namespace App\Fork\AutoPost\Rieng;
 use App\Fork\AutoPost\KhoStore;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Paths;
+use App\Fork\AutoPost\Scheduling\Trash;
 use App\Fork\AutoPost\SentArchive;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -69,6 +70,12 @@ final class RiengScanner
             }
 
             $out['gone'] = $this->markGone();
+
+            try {
+                Trash::purgeExpired();
+            } catch (Throwable $e) {
+                report($e);
+            }
 
             // Video đã gửi TikTok mà lần trước chưa dời được vào "Đã đăng" (file đang mở...): thử lại.
             try {

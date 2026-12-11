@@ -143,6 +143,10 @@ export interface RiengVideo {
     can_retry: boolean;
     selectable: boolean;
     can_preview: boolean;
+    /** Dung lượng file (byte), nếu biết. */
+    size?: number | null;
+    /** Anh tự đánh dấu "đã đăng" (không có kênh, không có link). */
+    marked_posted?: boolean;
     duplicate: Duplicate | null;
     /** Trùng video đã lên TikTok, chờ anh bấm "Vẫn đăng" (huy hiệu "Trùng · chờ anh"). */
     dup_held?: boolean;

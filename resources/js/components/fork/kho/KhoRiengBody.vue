@@ -17,6 +17,7 @@ import {
     IconSearch,
     IconSend,
     IconArrowsShuffle,
+    IconCircleCheck,
     IconTrash,
     IconUpload,
     IconVideoOff,
@@ -29,6 +30,7 @@ import { toast } from 'vue-sonner';
 import MixDialog from '@/components/fork/auto/MixDialog.vue';
 import BatchDialog from '@/components/fork/kho/BatchDialog.vue';
 import FolderChannel from '@/components/fork/kho/FolderChannel.vue';
+import { fmtBytes } from '@/components/fork/kho/kho';
 import KhoPager from '@/components/fork/kho/KhoPager.vue';
 import KhoSwitch from '@/components/fork/kho/KhoSwitch.vue';
 import {
@@ -79,7 +81,10 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { confirm as confirmDialog } from '@/composables/useConfirm';
+import {
+    confirm as confirmDialog,
+    confirmWithOption,
+} from '@/composables/useConfirm';
 import dayjs from '@/dayjs';
 import { cn } from '@/lib/utils';
 
@@ -1346,21 +1351,130 @@ const dupOk = async (v: RiengVideo) => {
     reloadVideos();
 };
 
-const discardDup = async (v: RiengVideo) => {
-    const r = await callJson<{ ok: boolean; message?: string }>(
+type BulkResult = { id: number; ok: boolean; state: string; message: string };
+
+// Tóm tắt kết quả từng video: "Đã ... N video" + lý do các video bị bỏ qua.
+const bulkToast = (
+    results: BulkResult[],
+    doneText: (n: number) => string,
+    pendingText = '',
+) => {
+    const done = results.filter((r) => r.ok && r.state === 'done').length;
+    const pending = results.filter((r) => r.ok && r.state !== 'done');
+    const skipped = results.filter((r) => !r.ok);
+    const reasons = [...new Set(skipped.map((r) => r.message))].join('; ');
+    const lines = [
+        done ? doneText(done) : '',
+        pending.length && pendingText ? pendingText : '',
+        skipped.length ? `Bỏ qua ${skipped.length} video: ${reasons}` : '',
+    ].filter(Boolean);
+
+    if (!done && !pending.length) {
+        toast.error(lines.join('. ') || 'Chưa làm được, anh thử lại');
+    } else if (skipped.length) {
+        toast.warning(lines.join('. '));
+    } else {
+        toast.success(lines.join('. '));
+    }
+};
+
+const bulkCall = async (url: string, body: Record<string, unknown>) => {
+    const r = await callJson<{ ok: boolean; results?: BulkResult[] }>(
         'POST',
-        `/auto/videos/${v.id}/xoa`,
-        {},
+        url,
+        body,
     );
 
-    if (!r.ok) {
-        toast.error(r.data?.message ?? 'Chưa bỏ được video, anh thử lại');
+    if (!r.ok || !r.data?.results) {
+        toast.error('Chưa làm được, anh thử lại');
 
+        return null;
+    }
+
+    return r.data.results;
+};
+
+// "Đánh dấu đã đăng": video anh đã đăng ở chỗ khác; app thôi không đăng, file dời vào "Đã đăng".
+const markPosted = async (ids: number[]) => {
+    if (
+        !(await confirmDialog({
+            title: `Đánh dấu ${ids.length} video là đã đăng?`,
+            description: `Đánh dấu ${ids.length} video là đã đăng? App sẽ không đăng các video này nữa và dời file vào thư mục 'Đã đăng'.`,
+            confirmText: 'Đánh dấu đã đăng',
+        }))
+    ) {
         return;
     }
 
-    toast.success(r.data?.message ?? 'Đã bỏ video vào thùng rác');
-    reloadVideos();
+    const results = await bulkCall('/auto/kho/rieng/danh-dau-da-dang', { ids });
+
+    if (results) {
+        bulkToast(results, (n) => `Đã đánh dấu ${n} video đã đăng`);
+        clearPicked();
+        reloadVideos();
+    }
+};
+
+const unmarkPosted = async (ids: number[]) => {
+    const results = await bulkCall('/auto/kho/rieng/bo-danh-dau-da-dang', {
+        ids,
+    });
+
+    if (results) {
+        bulkToast(
+            results,
+            (n) => `Đã bỏ đánh dấu ${n} video, về lại Chưa đăng`,
+        );
+        reloadVideos();
+    }
+};
+
+// Xoá video: vào thùng rác (khôi phục được), hoặc tick "xoá hẳn luôn" để lấy lại dung lượng ngay.
+const removeVideos = async (ids: number[]) => {
+    const rows = ids.map((id) => props.videos.data.find((x) => x.id === id));
+    const sizes = rows.map((x) => x?.size ?? null);
+    const known = sizes.every((x) => x !== null);
+    const total = known
+        ? ` (${fmtBytes(sizes.reduce((a, b) => a + (b ?? 0), 0))})`
+        : '';
+    const n = ids.length;
+    const trashDays = (
+        await callJson<{ days?: number }>('GET', '/auto/thung-rac/so-ngay')
+    ).data?.days;
+    const { ok, ticked } = await confirmWithOption({
+        title: `Xoá ${n} video?`,
+        description: `Xoá ${n} video? File được chuyển vào thùng rác của app (khôi phục được trong ${trashDays ?? 30} ngày), sau đó xoá hẳn khỏi máy.`,
+        confirmText: 'Xoá',
+        destructive: true,
+        option: {
+            label: 'Xoá hẳn luôn, không vào thùng rác (lấy lại dung lượng ngay)',
+            checked: {
+                title: 'Xoá vĩnh viễn?',
+                description: `Xoá vĩnh viễn ${n} video${total}? Không khôi phục được.`,
+                confirmText: 'Xoá vĩnh viễn',
+            },
+        },
+    });
+
+    if (!ok) {
+        return;
+    }
+
+    const results = await bulkCall('/auto/kho/rieng/xoa-video', {
+        ids,
+        permanent: ticked,
+    });
+
+    if (results) {
+        bulkToast(
+            results,
+            (c) =>
+                ticked ? `Đã xoá vĩnh viễn ${c} video` : `Đã xoá ${c} video`,
+            'Có video đang chờ xoá trên TikTok, xong sẽ vào thùng rác.',
+        );
+        clearPicked();
+        reloadVideos();
+    }
 };
 
 const retry = (v: RiengVideo) =>
@@ -1547,8 +1661,7 @@ defineExpose({ scan, busy });
                 :class="
                     cn(
                         'flex items-center gap-1.5 rounded-lg border bg-background/60 px-3 py-1 text-sm transition hover:border-foreground/40 hover:bg-muted/60',
-                        !filters.folder &&
-                            'border-primary bg-primary-subtle',
+                        !filters.folder && 'border-primary bg-primary-subtle',
                     )
                 "
                 data-testid="fork-rieng-folder-all"
@@ -1730,7 +1843,9 @@ defineExpose({ scan, busy });
 
         <!-- Kiểu đăng 7 ngày tới của thư mục gốc đang xem. -->
         <RiengDayStrip
-            v-if="filters.folder && folders.find((x) => x.id === filters.folder)"
+            v-if="
+                filters.folder && folders.find((x) => x.id === filters.folder)
+            "
             :folder="folders.find((x) => x.id === filters.folder)!"
             :info="plan_info ?? null"
             @changed="reloadVideos"
@@ -2155,7 +2270,10 @@ defineExpose({ scan, busy });
                 @auto="openAutoEdit(v)"
                 @forget="forgetVideo(v)"
                 @dup-ok="dupOk(v)"
-                @discard="discardDup(v)"
+                @discard="removeVideos([v.id])"
+                @mark-posted="markPosted([v.id])"
+                @unmark-posted="unmarkPosted([v.id])"
+                @remove="removeVideos([v.id])"
             />
         </section>
 
@@ -2284,9 +2402,7 @@ defineExpose({ scan, busy });
                         data-testid="fork-rieng-picked-count"
                         >Đã chọn {{ pickedItems.length }} video</b
                     >
-                    <span
-                        v-if="pickedDupCount"
-                        class="ml-1 text-warning"
+                    <span v-if="pickedDupCount" class="ml-1 text-warning"
                         >· {{ pickedDupCount }} video trùng</span
                     >
                 </template>
@@ -2325,6 +2441,25 @@ defineExpose({ scan, busy });
                     @click="setPickedMusic(false)"
                 >
                     Không ghép nhạc
+                </Button>
+            </template>
+            <template v-if="pickedItems.length">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="fork-rieng-pick-mark"
+                    @click="markPosted(pickedItems.map((i) => i.id))"
+                >
+                    <IconCircleCheck class="size-4" /> Đánh dấu đã đăng
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    class="text-destructive-text"
+                    data-testid="fork-rieng-pick-delete"
+                    @click="removeVideos(pickedItems.map((i) => i.id))"
+                >
+                    <IconTrash class="size-4" /> Xoá video
                 </Button>
             </template>
             <Button

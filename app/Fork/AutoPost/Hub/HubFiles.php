@@ -181,7 +181,7 @@ class HubFiles
             }
 
             // Video còn trong thùng rác (khôi phục được): giữ file.
-            if ($video->trashed_at !== null && $video->purged_at === null && $video->trashed_at->greaterThan($now->subDays(Trash::DAYS))) {
+            if ($video->trashed_at !== null && $video->purged_at === null && $video->trashed_at->greaterThan($now->subDays(Trash::days()))) {
                 continue;
             }
 

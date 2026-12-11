@@ -9,6 +9,7 @@ use App\Fork\AutoPost\Hub\HubReporter;
 use App\Fork\AutoPost\HubText;
 use App\Fork\AutoPost\Models\AutoProduct;
 use App\Fork\AutoPost\Models\AutoVideo;
+use App\Fork\AutoPost\Rieng\RiengFiles;
 use App\Fork\AutoPost\Models\ProductCover;
 use App\Fork\AutoPost\Models\ProductLink;
 use App\Fork\AutoPost\Persona\CoverStore;
@@ -192,10 +193,10 @@ final class PostEdits
     public function remove(AutoVideo $video): array
     {
         // Video chưa xếp lịch (còn trong kho / lỗi): bỏ luôn.
-        if ($video->post_id === null && in_array($video->status, [AutoVideo::NEW, AutoVideo::FAILED], true)) {
+        if ($video->post_id === null && (in_array($video->status, [AutoVideo::NEW, AutoVideo::FAILED], true) || self::isMarkedPosted($video))) {
             $this->discard($video);
 
-            return ['state' => 'done', 'message' => 'Đã bỏ video vào thùng rác (khôi phục được trong '.Trash::DAYS.' ngày).'];
+            return ['state' => 'done', 'message' => 'Đã bỏ video vào thùng rác (khôi phục được trong '.Trash::days().' ngày).'];
         }
 
         if ($this->reschedules->openFor($video) !== null) {
@@ -229,13 +230,19 @@ final class PostEdits
 
         Log::info('Xoá hẳn video chưa lên TikTok khỏi lịch.', ['video_id' => $video->id]);
 
-        return ['state' => 'done', 'message' => 'Đã bỏ video khỏi lịch, vào thùng rác (khôi phục được trong '.Trash::DAYS.' ngày).'];
+        return ['state' => 'done', 'message' => 'Đã bỏ video khỏi lịch, vào thùng rác (khôi phục được trong '.Trash::days().' ngày).'];
     }
 
     /** Video thành "Bỏ qua" (chủ app xoá): bộ xếp lịch không lấy lại. Gọi trong giao dịch hoặc riêng lẻ. */
     public function discard(AutoVideo $video): void
     {
         $video->refresh();
+
+        // Video riêng: file vào <thư mục>/_thung-rac (khôi phục / xoá hẳn xử lý ở Trash).
+        if ($video->isRieng()) {
+            app(RiengFiles::class)->toTrash($video);
+        }
+
         $meta = (array) $video->meta;
         unset($meta[self::HOLD_KEY], $meta['hub_claimed_at']);
         $meta['removed_by_owner'] = now()->toIso8601String();
@@ -250,6 +257,12 @@ final class PostEdits
             'scheduled_for' => null,
             'meta' => $meta,
         ])->save();
+    }
+
+    /** Video riêng anh đã "Đánh dấu đã đăng" (không có bài, không có kênh). */
+    private static function isMarkedPosted(AutoVideo $video): bool
+    {
+        return $video->isRieng() && $video->status === AutoVideo::POSTED && (bool) data_get($video->meta, 'marked_posted');
     }
 
     /** Video AI đã bỏ xếp lịch: cho bộ xếp lịch tự động lấy lại. */
