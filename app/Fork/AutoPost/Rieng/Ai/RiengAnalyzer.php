@@ -92,14 +92,31 @@ class RiengAnalyzer
         return $n;
     }
 
+    /** Sau khi tắt tiến trình AI giữa chừng: bỏ dấu "đang xem" và mở khoá các video để lượt sau xem lại bình thường. */
+    public function releaseStuck(): int
+    {
+        $n = 0;
+
+        AutoVideo::query()->where('source', AutoVideo::SOURCE_RIENG)->each(function (AutoVideo $v) use (&$n): void {
+            Cache::lock('fork-rieng:ai-video:'.$v->id)->forceRelease();
+
+            if (data_get($v->meta, 'ai.dang') !== null) {
+                $meta = (array) $v->meta;
+                unset($meta['ai']['dang']);
+                $v->forceFill(['meta' => $meta])->save();
+                $n++;
+            }
+        });
+
+        return $n;
+    }
+
     /**
      * Cho AI xem một video và lưu kết quả vào meta.ai. Trả về meta.ai mới.
      *
-     * Đúng 2 bậc, dừng ngay khi AI chắc chắn sản phẩm (xem plan()):
-     *   1. Luna, mức nghĩ đã chọn (tối đa High), xem khung hình + ảnh mẫu + lời nói trong video;
-     *   2. Terra 6.1, High, như trên.
-     * Bậc nào lỗi (trả sai định dạng...) thì sang bậc kế ngay, không đợi. Hết bậc vẫn không chắc thì giữ kết quả tốt nhất.
-     * Thử lại sau (tries, next_try_at, "Thử lại ngay") cũng chỉ lặp lại đúng 2 bậc này, không bao giờ leo thang.
+     * Chỉ Luna xem mọi video (xem plan()): mức nghĩ đã chọn (tối đa High), khung hình + ảnh mẫu + lời nói trong video.
+     * Terra 6.1 chỉ chạy khi lần gọi Luna LỖI (ngoại lệ / trả sai định dạng); Luna đã trả lời (chắc hay chưa chắc) thì dừng, không gọi Terra.
+     * Hết lượt / chưa có tài khoản thì dừng hết. Thử lại sau (tries, next_try_at, "Thử lại ngay") cũng chỉ lặp lại đúng cách này.
      *
      * @return array<string, mixed>
      */
@@ -138,7 +155,7 @@ class RiengAnalyzer
             $best = null;
             $lastError = null;
 
-            // Lời nói nghe một lần (Whisper trên máy, miễn phí) rồi dùng cho cả 2 bậc; chưa có bộ nghe thì chỉ xem hình.
+            // Lời nói nghe một lần (Whisper trên máy, miễn phí) rồi dùng cho cả 2 bậc (Terra chỉ khi Luna lỗi); chưa có bộ nghe thì chỉ xem hình.
             $listened = $loi !== null;
 
             foreach ($plan as $i => $step) {
@@ -163,14 +180,14 @@ class RiengAnalyzer
                     [$answer, $account] = $this->askAny($step['model'], $step['effort'], (bool) $settings['fast'], $prompt, [...$grids, ...$photos], $work);
                     $parsed = $this->parse($answer, array_column($products, 'ma'));
                 } catch (CodexLimited|NoAccount $e) {
-                    // Hết lượt / chưa có tài khoản: bậc sau cũng không chạy được.
+                    // Hết lượt / chưa có tài khoản: Terra cũng không chạy được.
                     $lastError = $e;
                     $steps[] = ['buoc' => $step['ten'], 'ket_qua' => 'lỗi: '.$e->getMessage()];
                     break;
                 } catch (Throwable $e) {
                     $lastError = $e;
                     $steps[] = ['buoc' => $step['ten'], 'ket_qua' => 'lỗi: '.mb_substr($e->getMessage(), 0, 160)];
-                    Log::info('Kho riêng: AI chưa xem được, sang bậc kế.', ['video_id' => $video->id, 'buoc' => $step['ten'], 'error' => $e->getMessage()]);
+                    Log::info('Kho riêng: Luna lỗi, thử Terra.', ['video_id' => $video->id, 'buoc' => $step['ten'], 'error' => $e->getMessage()]);
 
                     continue;
                 }
@@ -194,9 +211,8 @@ class RiengAnalyzer
                     $best = $ai;
                 }
 
-                if ($ai['state'] === 'ok') {
-                    break;
-                }
+                // Luna (hay Terra khi Luna lỗi) đã trả lời thì thôi, dù chưa chắc: không gọi thêm model.
+                break;
             }
 
             if ($best === null) {
@@ -249,7 +265,7 @@ class RiengAnalyzer
     }
 
     /**
-     * Đúng 2 bậc cho một video (xem analyze()): Luna (mức nghĩ đã chọn, tối đa High) rồi Terra 6.1 (High).
+     * 2 bậc cho một video (xem analyze()): Luna (mức nghĩ đã chọn, tối đa High); Terra 6.1 (High) chỉ khi Luna lỗi.
      * Cả hai đều xem khung hình + ảnh mẫu + lời nói (nếu nghe được). Không model nào khác, không mức nào trên High.
      *
      * @return list<array{ten: string, model: string, effort: string, loi: bool}>

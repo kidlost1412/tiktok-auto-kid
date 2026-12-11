@@ -313,7 +313,7 @@ test('the AI attaches the product only when sure, writes a short caption without
         ->and($codex->calls[0][1])->toBe('gpt-6-luna')
         ->and($ai['hashtags'])->toBe(['#nanodong', '#vuoncaphe', '#ruavuon']);
 
-    // Mọi bậc đều chỉ "vừa chắc": giữ kết quả, không gắn sản phẩm.
+    // Luna chỉ "vừa chắc" (Terra không được gọi): "vừa chắc": giữ kết quả, không gắn sản phẩm.
     $vagueAi = fakeAnalyzer(fakeCodex(array_fill(0, 8, '{"ma":"nano-dong","chac":"vua","ly_do":"","tom_tat":"","caption":"c2"}')))->analyze($vague);
     expect($vagueAi['state'])->toBe('unsure')->and($vague->refresh()->product_code)->toBeNull();
     expect(fakeAnalyzer(fakeCodex(['{"ma":"tc01","chac":"cao","ly_do":"","tom_tat":"","caption":"c3"}']))->analyze($mine)['product_code'])->toBe('tc01')
@@ -688,7 +688,7 @@ test('the AI makes exactly two calls: newest Luna then newest Terra, effort neve
     expect($shape())->toBe([['gpt-5.5', 'high', true]]);
 });
 
-test('luna then terra with speech: stops when sure, never a third call, and retries never escalate', function () {
+test('only Luna looks; Terra runs only when the Luna call errors; retries never escalate', function () {
     ($this->gptAccount)('tk-aaaaaaaa');
     $all = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
     Cache::put('fork-rieng:chatgpt-models:tk-aaaaaaaa', [
@@ -702,19 +702,25 @@ test('luna then terra with speech: stops when sure, never a third call, and retr
     $speech = fakeSpeech('Hôm nay em giới thiệu TC01 cho bà con');
     $v = ($this->rieng)('l.mp4');
 
-    $codex = fakeCodex([$vague, '{"ma":"tc01","chac":"cao","ly_do":"nghe tên","tom_tat":"","caption":"c4"}', 'không dùng tới']);
+    // Luna trả lời (dù chưa chắc) thì dừng: Terra không chạy.
+    $codex = fakeCodex([$vague, 'không dùng tới']);
     $ai = fakeAnalyzer($codex, $speech)->analyze($v);
 
-    expect($ai['state'])->toBe('ok')->and($ai['product_code'])->toBe('tc01')->and($v->refresh()->product_code)->toBe('tc01')
-        ->and(array_map(fn ($c) => [$c[1], $c[2]], $codex->calls))->toBe([['gpt-5.6-luna', 'medium'], ['gpt-6.1-terra', 'high']])
+    expect($ai['state'])->toBe('unsure')->and($codex->calls)->toHaveCount(1)
+        ->and(array_map(fn ($c) => [$c[1], $c[2]], $codex->calls))->toBe([['gpt-5.6-luna', 'medium']])
         ->and($codex->calls[0][3])->toContain('Hôm nay em giới thiệu TC01')
-        ->and($codex->calls[1][3])->toContain('Hôm nay em giới thiệu TC01')
         ->and($speech->calls)->toBe(1)
         ->and($ai['loi'])->toBe('Hôm nay em giới thiệu TC01 cho bà con')
-        ->and($ai['buoc'])->toHaveCount(2)
-        ->and($ai['model'])->toBe('gpt-6.1-terra');
+        ->and($ai['buoc'])->toHaveCount(1);
 
-    // Cả hai bậc đều chưa chắc, rồi lỗi: mỗi lượt thử lại vẫn chỉ 2 lần hỏi, không leo model / mức nghĩ.
+    // Luna lỗi (ngoại lệ hay trả sai định dạng): Terra xem thay.
+    $codexE = fakeCodex([new RuntimeException('Luna hỏng'), '{"ma":"tc01","chac":"cao","ly_do":"nghe tên","tom_tat":"","caption":"c4"}']);
+    $e = ($this->rieng)('e.mp4');
+    $aiE = fakeAnalyzer($codexE, fakeSpeech(null))->analyze($e);
+    expect($aiE['state'])->toBe('ok')->and($aiE['model'])->toBe('gpt-6.1-terra')
+        ->and(array_map(fn ($c) => [$c[1], $c[2]], $codexE->calls))->toBe([['gpt-5.6-luna', 'medium'], ['gpt-6.1-terra', 'high']]);
+
+    // Chưa chắc rồi thử lại: mỗi lượt chỉ 1 lần hỏi Luna, không leo model / mức nghĩ.
     $w = ($this->rieng)('m2.mp4');
     $codex2 = fakeCodex(array_fill(0, 10, $vague));
     $an = fakeAnalyzer($codex2, fakeSpeech(null));
@@ -722,14 +728,18 @@ test('luna then terra with speech: stops when sure, never a third call, and retr
     $an->retryNow();
     $an->analyze($w->refresh());
 
-    expect($codex2->calls)->toHaveCount(4)
-        ->and(array_map(fn ($c) => [$c[1], $c[2]], $codex2->calls))->toBe([['gpt-5.6-luna', 'medium'], ['gpt-6.1-terra', 'high'], ['gpt-5.6-luna', 'medium'], ['gpt-6.1-terra', 'high']])
+    expect(array_map(fn ($c) => [$c[1], $c[2]], $codex2->calls))->toBe([['gpt-5.6-luna', 'medium'], ['gpt-5.6-luna', 'medium']])
         ->and(array_column($codex2->calls, 1))->not->toContain('gpt-6.1-sol');
 
     // Xem lại lần sau dùng lại lời nói đã nghe, không nghe lại.
     $speech2 = fakeSpeech('khác');
     fakeAnalyzer(fakeCodex(array_fill(0, 6, $vague)), $speech2)->analyze($v->refresh());
     expect($speech2->calls)->toBe(0);
+
+    // Hết lượt: dừng hết, Terra không được gọi.
+    $codexL = fakeCodex([new CodexLimited(90), 'không dùng tới']);
+    fakeAnalyzer($codexL, fakeSpeech(null))->analyze(($this->rieng)('lim.mp4'));
+    expect($codexL->calls)->toHaveCount(1);
 });
 
 test('an account whose only default model is Sol is never asked', function () {
@@ -762,8 +772,8 @@ test('without speech the listen step is skipped and product photos go with the g
 
     $ai = $an->analyze($v);
 
-    // Không nghe được lời nói thì vẫn hỏi đủ 2 bậc (chỉ xem hình), không hơn.
-    expect($ai['state'])->toBe('unsure')->and($codex->calls)->toHaveCount(2)
+    // Không nghe được lời nói thì chỉ xem hình; Luna trả lời rồi nên không gọi Terra.
+    expect($ai['state'])->toBe('unsure')->and($codex->calls)->toHaveCount(1)
         ->and($codex->calls[0][3])->not->toContain('LỜI NÓI trong video')
         ->and($codex->calls[0][3])->toContain('ẢNH MẪU')->toContain('Ảnh 2: sản phẩm `nano-dong`');
 });
@@ -829,15 +839,14 @@ test('asking the AI to look again queues the video right away and keeps the hear
 
 test('when the speech tool is installed the AI hears the speech from the first step', function () {
     ($this->gptAccount)('tk-aaaaaaaa');
-    $codex = fakeCodex(['{"ma":null,"chac":"thap","ly_do":"","tom_tat":"","caption":"c"}', '{"ma":"tc01","chac":"cao","ly_do":"","tom_tat":"","caption":"c"}']);
+    $codex = fakeCodex(['{"ma":"tc01","chac":"cao","ly_do":"","tom_tat":"","caption":"c"}']);
     $speech = fakeSpeech('em giới thiệu TC01', true);
 
     $ai = fakeAnalyzer($codex, $speech)->analyze(($this->rieng)('s.mp4'));
 
-    // Bậc 1 đã có lời nói; bậc "nghe thêm" bị bỏ; bậc 2 là nghĩ kỹ nhất.
+    // Luna đã có lời nói ngay lần đầu.
     expect($ai['state'])->toBe('ok')->and($speech->calls)->toBe(1)
-        ->and($codex->calls[0][3])->toContain('em giới thiệu TC01')
-        ->and($codex->calls[1][2])->not->toBe($codex->calls[0][2]);
+        ->and($codex->calls[0][3])->toContain('em giới thiệu TC01');
 });
 
 test('the AI status line tells what the AI is doing, what is missing and when it retries', function () {
@@ -920,4 +929,34 @@ test('the CLI install progress has its own GET route that a 3-second poll never 
     foreach (range(1, 12) as $i) {
         $this->actingAs($this->owner)->getJson('/auto/kho/rieng/tu-dong/codex-cli')->assertOk()->assertJsonStructure(['cli' => ['installed', 'installing']]);
     }
+});
+
+test('stopping the AI sets a persisted pause: the command does nothing, run-now and look-again are refused, resume clears it', function () {
+    $v = ($this->rieng)('p.mp4', [], ['ai' => ['state' => 'error', 'tries' => 1, 'dang' => ['buoc' => 1, 'tong' => 2, 'viec' => 'x', 'tu' => now()->toIso8601String(), 'luc' => now()->toIso8601String()]]]);
+    app()->instance(RiengAnalyzer::class, $spy = new class(app(ChatGptAccounts::class), app(CodexRunner::class), app(RiengThumbs::class)) extends RiengAnalyzer
+    {
+        public int $asked = 0;
+
+        public function pending(int $limit, ?CarbonImmutable $now = null): array
+        {
+            $this->asked++;
+
+            return [];
+        }
+    });
+
+    $r = $this->actingAs($this->owner)->postJson('/auto/kho/rieng/tu-dong/ai-dung')->assertOk()->assertJsonPath('paused', true)->assertJsonPath('title', 'AI xem video đang tạm dừng');
+    expect(RiengAiStatus::paused())->toBeTrue()
+        ->and(data_get($v->refresh()->meta, 'ai.dang'))->toBeNull()
+        ->and(data_get($v->meta, 'ai.state'))->toBe('error');
+    $this->actingAs($this->owner)->getJson('/auto/kho/rieng/tu-dong')->assertJsonPath('ai_paused', true);
+
+    $this->artisan('fork:rieng-ai')->assertSuccessful();
+    expect($spy->asked)->toBe(0);
+    $this->actingAs($this->owner)->postJson('/auto/kho/rieng/tu-dong/ai-chay-ngay')->assertStatus(422);
+    $this->actingAs($this->owner)->postJson("/auto/kho/rieng/video/{$v->id}/ai-xem-lai")->assertStatus(422);
+
+    $this->actingAs($this->owner)->postJson('/auto/kho/rieng/tu-dong/ai-tiep-tuc')->assertOk()->assertJsonPath('paused', false);
+    $this->artisan('fork:rieng-ai')->assertSuccessful();
+    expect(RiengAiStatus::paused())->toBeFalse()->and($spy->asked)->toBe(1);
 });

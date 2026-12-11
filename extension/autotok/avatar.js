@@ -26,6 +26,20 @@
     return best ? best.src : '';
   }
   if (typeof globalThis !== 'undefined') globalThis.__autotokPickAvatar = pickAvatar;
+
+  // v1.4.19: on a public profile page (/@name) the page's own embedded JSON holds the avatar. Returns the CDN URL only when the
+  // profile's uniqueId equals `username`, else ''. The service worker opens such a tab (inactive) for channels the app wants an
+  // avatar for: a real tab passes TikTok's bot check, which the service worker's own fetch does not.
+  function profileAvatarFrom(jsonText, username) {
+    try {
+      const scope = JSON.parse(jsonText).__DEFAULT_SCOPE__;
+      const u = scope && scope['webapp.user-detail'] && scope['webapp.user-detail'].userInfo && scope['webapp.user-detail'].userInfo.user;
+      if (!u || String(u.uniqueId || '').toLowerCase() !== String(username).toLowerCase()) return '';
+      const url = u.avatarLarger || u.avatarMedium || u.avatarThumb || '';
+      return typeof url === 'string' && url.length < 1900 && CDN.test(url) ? url : '';
+    } catch (_) { return ''; }
+  }
+  if (typeof globalThis !== 'undefined') globalThis.__autotokProfileAvatarFrom = profileAvatarFrom;
   if (typeof document === 'undefined' || typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) return;
   if (window.top !== window || window.__autotokAvatar) return;
   window.__autotokAvatar = true;
@@ -62,6 +76,18 @@
       out.push({ src: m[1], cls: clsChain(el), alt: '', top: r.top, w: r.width, h: r.height, own: isOwn(el, ownUser) });
     }
     return out;
+  }
+
+  const prof = /^\/@([A-Za-z0-9_.\-]{1,128})\/?$/.exec(location.pathname);
+  if (prof) {   // polls ~30 s: the page may first show TikTok's bot check, then reload with the real profile
+    let n = 0;
+    const look = () => {
+      const el = document.getElementById('__UNIVERSAL_DATA_FOR_REWIND__');
+      const url = el ? profileAvatarFrom(el.textContent, prof[1]) : '';
+      if (url) chrome.runtime.sendMessage({ type: 'profileAvatar', username: prof[1], url }).catch(() => {});
+      else if (++n < 20) setTimeout(look, 1500);
+    };
+    look();
   }
 
   let lastSent = '', timer = null, tries = 0;

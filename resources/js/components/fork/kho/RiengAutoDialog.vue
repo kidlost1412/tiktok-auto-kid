@@ -415,11 +415,44 @@ const curModel = computed(() => Object.keys(data.value?.models ?? {})[0] ?? '');
 const modelEfforts = computed(() => {
     const m = data.value?.models[curModel.value];
 
-    return (m?.efforts ?? []).map((key) => ({
+    // Chỉ các mức app cho dùng (tới High), kể cả khi Codex báo thêm xhigh/max/ultra.
+    return (m?.efforts ?? [])
+        .filter((key) => key in (data.value?.efforts ?? {}))
+        .map((key) => ({
         key,
-        label: data.value?.efforts[key] ?? key,
-    }));
+            label: data.value?.efforts[key] ?? key,
+        }));
 });
+
+// Model box: đúng 2 bậc app dùng (Luna, rồi Terra chỉ khi Luna lỗi), không phải mọi model của tài khoản.
+const modelPlan = computed(() =>
+    Object.values(data.value?.models ?? {})
+        .map((m, i) => (i === 0 ? m.name : `${m.name} (chỉ khi Luna lỗi)`))
+        .join(' → '),
+);
+
+// ---- Dừng / tiếp tục AI xem video.
+const aiToggling = ref(false);
+
+const toggleAi = async (stop: boolean) => {
+    aiToggling.value = true;
+    const r = await callJson<{ paused: boolean }>(
+        'POST',
+        `/auto/kho/rieng/tu-dong/${stop ? 'ai-dung' : 'ai-tiep-tuc'}`,
+    );
+    aiToggling.value = false;
+
+    if (r.ok && r.data && data.value) {
+        data.value.ai_paused = r.data.paused;
+        toast.success(
+            stop
+                ? 'Đã dừng AI xem video'
+                : 'AI xem video chạy lại, anh chờ chút nhé',
+        );
+    } else {
+        toast.error('Chưa làm được, anh bấm lại nhé');
+    }
+};
 
 // Fast: chỉ bật được khi model đó có Fast với gói ChatGPT của anh (gói free không có).
 const fastOk = computed(
@@ -864,17 +897,36 @@ const hintCls = 'text-sm leading-snug text-foreground/70';
                             class="rounded-xl border bg-muted/40 px-3 py-3 font-semibold"
                             data-testid="fork-rieng-model-ladder"
                         >
-                            {{
-                                Object.values(data.models)
-                                    .map((m) => m.name)
-                                    .join(' → ')
-                            }}
-                            (tối đa High)
+                            {{ modelPlan }} · tối đa High
                         </div>
                         <span :class="hintCls"
-                            >Mỗi video AI chỉ xem tối đa 2 lần: Luna trước, chưa
-                            chắc thì Terra 6.1. Không dùng model cao hơn.</span
+                            >Luna xem mọi video; chỉ khi Luna lỗi thì Terra 6.1
+                            xem lại. Không dùng model cao hơn.</span
                         >
+                    </div>
+
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-3"
+                        data-testid="fork-rieng-ai-pause"
+                    >
+                        <span :class="hintCls">{{
+                            data.ai_paused
+                                ? 'AI xem video đang tạm dừng, sẽ không tự chạy cho tới khi anh bấm tiếp tục.'
+                                : 'Cần tắt AI giữa chừng thì bấm Dừng.'
+                        }}</span>
+                        <Button
+                            size="sm"
+                            :variant="data.ai_paused ? 'default' : 'outline'"
+                            :disabled="aiToggling"
+                            data-testid="fork-rieng-ai-pause-btn"
+                            @click="toggleAi(!data.ai_paused)"
+                        >
+                            {{
+                                data.ai_paused
+                                    ? 'Tiếp tục AI xem video'
+                                    : 'Dừng AI xem video'
+                            }}
+                        </Button>
                     </div>
 
                     <div class="flex flex-col gap-1.5">
@@ -1053,7 +1105,8 @@ const hintCls = 'text-sm leading-snug text-foreground/70';
                                             v-else-if="limits[a.id] === null"
                                             :class="cn(hintCls, 'text-xs')"
                                         >
-                                            Chưa xem được hạn mức.
+                                            Codex chưa cho xem hạn mức của tài khoản
+                                            này.
                                         </div>
                                         <div
                                             v-for="(w, wi) in limits[a.id]

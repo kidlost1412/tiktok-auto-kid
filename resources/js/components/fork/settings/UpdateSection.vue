@@ -10,6 +10,7 @@ import {
     IconExternalLink,
     IconNotes,
     IconPackage,
+    IconPower,
     IconRefresh,
     IconSettings,
     IconTag,
@@ -177,6 +178,29 @@ const rollback = async (): Promise<void> => {
             opts(done, () => {
                 sawBusy = true;
                 start();
+            }),
+        ),
+    );
+};
+
+const closed = ref(false);
+const quitApp = async (): Promise<void> => {
+    if (
+        !(await confirmDialog({
+            title: 'Đóng TikTok Auto Kid?',
+            description:
+                'Tắt toàn bộ app như bấm Thoát ở khay hệ thống: không đăng bài, không làm video, AI dừng xem. Muốn chạy lại thì mở TikTok Auto Kid.',
+            confirmText: 'Đóng app',
+            destructive: true,
+        }))
+    )
+        return;
+    run('quit', (done) =>
+        router.post(
+            '/settings/cap-nhat/quit',
+            {},
+            opts(done, () => {
+                closed.value = true;
             }),
         ),
     );
@@ -483,6 +507,36 @@ const blocks = computed<Block[]>(() => {
                             />
                             <IconArrowBackUp v-else class="size-4" />
                             Quay lại bản trước
+                        </Button>
+                    </li>
+                    <li class="flex items-center gap-3 px-4 py-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[0.9375rem] font-medium">
+                                Đóng app
+                            </div>
+                            <div class="text-[0.8125rem] text-muted-foreground">
+                                {{
+                                    closed
+                                        ? 'Đang đóng app… Trang này sẽ mất kết nối, anh đóng tab được rồi.'
+                                        : 'Tắt hết mọi tiến trình của app, giống bấm Thoát ở khay hệ thống.'
+                                }}
+                            </div>
+                        </div>
+                        <Button
+                            variant="outline"
+                            class="text-destructive"
+                            :disabled="
+                                !launcher_ok ||
+                                busy === 'quit' ||
+                                working ||
+                                closed
+                            "
+                            data-testid="fork-app-quit"
+                            @click="quitApp"
+                        >
+                            <Spinner v-if="busy === 'quit'" class="size-4" />
+                            <IconPower v-else class="size-4" />
+                            Đóng app
                         </Button>
                     </li>
                 </ul>

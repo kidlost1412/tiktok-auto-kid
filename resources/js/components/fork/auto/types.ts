@@ -296,9 +296,12 @@ export interface FailedPostRow extends PostFailure {
     id: number;
     path?: string | null;
     username: string | null;
+    avatar_url?: string | null;
     product_code: string | null;
     product_label: string | null;
     product_image?: string | null;
     source?: string | null;
     caption: string | null;
+    /** Hiện giờ video này ra sao (1 câu). */
+    video_state?: string;
 }

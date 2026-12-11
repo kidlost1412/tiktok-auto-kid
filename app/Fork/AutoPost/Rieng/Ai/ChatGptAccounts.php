@@ -7,6 +7,7 @@ namespace App\Fork\AutoPost\Rieng\Ai;
 use App\Fork\AutoPost\Models\AutoSetting;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\InputStream;
@@ -335,7 +336,14 @@ final class ChatGptAccounts
             Cache::put(self::MODELS_CACHE.$id, $models, now()->addHours(12));
         }
 
-        return isset($r[2]) ? self::parseLimits($r[2]) : null;
+        $limits = isset($r[2]) ? self::parseLimits($r[2]) : null;
+
+        if ($limits === null && $r !== []) {
+            // Codex trả lời nhưng không có hạn mức (vd. gói Team/Business báo lỗi): ghi nguyên văn để biết lý do.
+            Log::info('Kho riêng: Codex không cho xem hạn mức.', ['account' => $id, 'reply' => mb_substr((string) json_encode($r[2] ?? null, JSON_UNESCAPED_UNICODE), 0, 600)]);
+        }
+
+        return $limits;
     }
 
     /**

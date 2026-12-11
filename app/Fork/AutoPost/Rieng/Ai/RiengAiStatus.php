@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Fork\AutoPost\Rieng\Ai;
 
+use App\Fork\AutoPost\Models\AutoSetting;
 use App\Fork\AutoPost\Models\AutoVideo;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -21,6 +22,20 @@ final class RiengAiStatus
     public const int STALE_MINUTES = 6;
 
     private const string TZ = 'Asia/Ho_Chi_Minh';
+
+    /** Cờ "anh đã bấm Dừng AI xem video" (lưu trong DB, giữ qua lần mở lại app). */
+    public const string PAUSED_KEY = 'rieng.ai_paused';
+
+    public static function paused(): bool
+    {
+        return AutoSetting::read(self::PAUSED_KEY, '0') === '1';
+    }
+
+    public static function setPaused(bool $paused): void
+    {
+        AutoSetting::write(self::PAUSED_KEY, $paused ? '1' : '0');
+        Cache::forget('fork-rieng:ai-status');
+    }
 
     /** @param array<string, mixed> $data */
     public static function beat(array $data): void
@@ -104,7 +119,12 @@ final class RiengAiStatus
             'unsure' => $unsure,
             'last_run' => $beat,
             'can_run' => false,
+            'paused' => self::paused(),
         ];
+
+        if ($out['paused']) {
+            return $out + ['tone' => 'warn', 'title' => 'AI xem video đang tạm dừng', 'detail' => 'Anh bấm "Tiếp tục AI xem video" thì AI mới xem tiếp.'];
+        }
 
         // Thứ tự ưu tiên: đang xem > thiếu thứ cần có > còn video chờ > video lỗi chờ thử lại > xong hết.
         if ($running !== null) {
