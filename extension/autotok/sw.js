@@ -170,6 +170,24 @@ async function tiktokAvatar(username) {
 // avatars_wanted [{username}]; the PUBLIC profile is fetched fresh (avatarCache bypassed and dropped for that username), accepted only
 // when the profile's uniqueId is that username, and POSTed to /api/ext/avatar. At most once per username per hour (success or not).
 const WANTED_AVATAR_GAP_MS = 3600 * 1000;
+// v1.4.19: the service worker's own fetch of the profile gets TikTok's bot-check page (no JSON), so the avatar never arrived.
+// Fallback: open the public profile in an inactive tab of a normal window (never a new window), let avatar.js read the page's
+// embedded JSON, close the tab. At most 30 s per channel.
+const pendingProfile = {};
+var PROFILE_TAB_MS = 30000;
+async function avatarViaTab(username) {
+  const key = username.toLowerCase();
+  let tab;
+  try {
+    if (!(await hasNormalWindow())) return '';
+    const got = new Promise((res) => { pendingProfile[key] = res; setTimeout(() => res(''), PROFILE_TAB_MS); });
+    tab = await chrome.tabs.create({ url: 'https://www.tiktok.com/@' + encodeURIComponent(username), active: false });
+    return await got;
+  } catch (e) { return ''; } finally {
+    delete pendingProfile[key];
+    if (tab && tab.id != null) { try { await chrome.tabs.remove(tab.id); } catch (_) { /* already closed */ } }
+  }
+}
 async function fetchWantedAvatars(list) {
   if (!Array.isArray(list)) return 0;
   let tried;
@@ -188,7 +206,7 @@ async function fetchWantedAvatars(list) {
       const st = (await chrome.storage.local.get('avatarCache')).avatarCache;
       if (st && String(st.username).toLowerCase() === key) await chrome.storage.local.remove('avatarCache');   // never reuse a cached (maybe wrong) URL
     } catch (_) { /* ignore */ }
-    const url = await profileAvatar(username, true);
+    const url = (await profileAvatar(username, true)) || (await avatarViaTab(username));
     if (!url) { await log(`avatar @${username}: không lấy được ảnh khớp tài khoản`, 'WARN'); continue; }
     try { await api('/api/ext/avatar', { method: 'POST', timeoutMs: 20000, body: { username, avatar_url: url } }); sent++; } catch (e) { await log(`avatar @${username}: ${e.message}`, 'WARN'); }
   }
@@ -1310,6 +1328,16 @@ const handlers = {
       await log(`đã học mẫu giỏ hàng (sản phẩm ${productId}, ${identity.username})`);
       return { ok: true };
     } catch (e) { await log('gửi mẫu giỏ hàng lỗi: ' + e.message, 'WARN'); return { ok: false, reason: 'send-failed' }; }
+  },
+
+  // v1.4.19: the profile tab opened by avatarViaTab reports the avatar it read from the page (uniqueId already checked there).
+  async profileAvatar(msg, sender) {
+    const key = typeof msg.username === 'string' ? msg.username.toLowerCase() : '';
+    const url = avatarOf({ avatar_url: msg.url });
+    const m = /^https:\/\/www\.tiktok\.com\/@([^/?#]+)/.exec((sender.tab && sender.tab.url) || '');
+    if (!url || !key || !pendingProfile[key] || !m || decodeURIComponent(m[1]).toLowerCase() !== key) return { ok: false };
+    pendingProfile[key](url);
+    return { ok: true };
   },
 
   async avatarSeen(msg, sender) {

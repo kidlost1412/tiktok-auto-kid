@@ -8,8 +8,6 @@ use App\Enums\SocialAccount\Platform;
 use App\Models\SocialAccount;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -71,56 +69,6 @@ final class ChannelAvatars
             ->where('username', '!=', '');
     }
 
-    /**
-     * Dự phòng khi tiện ích chưa kịp báo ảnh: app tự đọc trang công khai của kênh (chạy ở lịch nền, không ở request trang).
-     * Timeout ngắn, lỗi thì im lặng (giao diện dùng chữ cái đầu) và giãn dần 6h → 12h → … tối đa 3 ngày.
-     */
-    public function fetchPublic(SocialAccount $account): bool
-    {
-        $username = (string) $account->username;
-        $url = null;
-
-        try {
-            $res = Http::timeout(6)->connectTimeout(4)->withoutRedirecting()
-                ->withHeaders(['User-Agent' => RemoteImage::USER_AGENT])
-                ->get('https://www.tiktok.com/@'.rawurlencode($username));
-
-            if ($res->ok() && preg_match('#<script id="__UNIVERSAL_DATA_FOR_REWIND__"[^>]*>(.*?)</script>#s', $res->body(), $m) === 1) {
-                $user = (json_decode($m[1], true)['__DEFAULT_SCOPE__']['webapp.user-detail'] ?? [])['userInfo']['user'] ?? null;
-                $same = is_array($user) && strtolower((string) ($user['uniqueId'] ?? '')) === strtolower($username);
-                $url = $same ? ($user['avatarLarger'] ?? $user['avatarMedium'] ?? $user['avatarThumb'] ?? null) : null;
-            }
-        } catch (\Throwable) {
-            // mạng lỗi: coi như chưa lấy được
-        }
-
-        if (is_string($url) && $this->store($account, $url)) {
-            return true;
-        }
-
-        $fails = (int) data_get($account->meta, 'avatar_fetch_fails', 0) + 1;
-        $account->forceFill(['meta' => [...(array) $account->meta, 'avatar_fetch_fails' => $fails, 'avatar_fetch_at' => now()->toIso8601String()]])->save();
-
-        return false;
-    }
-
-    /** Kênh TikTok chưa có ảnh và đã qua thời gian giãn sau lần lấy lỗi trước. */
-    public static function dueForFetch(int $limit = 5): Collection
-    {
-        return SocialAccount::query()->withoutGlobalScopes()
-            ->where('platform', Platform::TikTok->value)->whereNull('archived_at')
-            ->whereNotNull('username')->where('username', '!=', '')
-            ->where(fn ($q) => $q->whereNull('avatar_url')->orWhere('avatar_url', ''))
-            ->get()
-            ->filter(function (SocialAccount $a): bool {
-                $at = data_get($a->meta, 'avatar_fetch_at');
-                $wait = min(72, 6 * 2 ** max(0, (int) data_get($a->meta, 'avatar_fetch_fails', 0) - 1));
-
-                return ! is_string($at) || now()->diffInHours($at, false) <= -$wait;
-            })
-            ->take($limit)->values();
-    }
-
     public function store(SocialAccount $account, ?string $url): bool
     {
         if (! RemoteImage::allowed($url)) {
@@ -144,7 +92,7 @@ final class ChannelAvatars
         }
 
         $meta = [...(array) $account->meta, 'avatar_synced_at' => now()->toIso8601String()];
-        unset($meta['avatar_wanted_at'], $meta['avatar_fetch_fails'], $meta['avatar_fetch_at']);
+        unset($meta['avatar_wanted_at']);
 
         $account->forceFill(['avatar_url' => $path, 'meta' => $meta])->save();
 

@@ -41,6 +41,7 @@ function loadSw({ server, settings, store0 }) {
   vm.createContext(ctx);
   store.settings = Object.assign({ server: 'http://localhost:8000', token: 'T', clientId: 3, polling: false, windowStrategy: 'tab' }, settings);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), ctx);
+  ctx.PROFILE_TAB_MS = 30;   // the profile-tab fallback must not stall tests that expect "no avatar"
   const send = (msg, tab) => new Promise((resolve) => {
     const sender = { tab: Object.assign({ id: 9, url: 'https://www.tiktok.com/tiktokstudio/upload#autotok=sync-req1', windowId: 1 }, tab) };
     for (const f of onMsg) if (f(msg, sender, resolve) === true) return;
@@ -343,6 +344,21 @@ test('avatars_wanted: a profile whose uniqueId is another user is rejected (API 
     '/@congchuanpk49': () => ({ ok: true, status: 200, text: async () => page }) }), store0: {} });
   await sw.ctx.fetchWantedAvatars([{ username: 'congchuanpk49' }]);
   assert.equal(sw.calls.some((c) => c.path === '/api/ext/avatar'), false);
+});
+
+test('avatars_wanted (v1.4.19): when the worker fetch gets only a bot-check page, the profile opens in an inactive tab, avatar.js reports it, tab closes', async () => {
+  const sw = loadSw({ server: baseServer({ '/api/user/detail/': () => json({}), '/@congchuanpk49': () => ({ ok: true, status: 200, text: async () => '<html></html>' }) }), store0: {} });
+  sw.ctx.PROFILE_TAB_MS = 5000;
+  const run = sw.ctx.fetchWantedAvatars([{ username: 'congchuanpk49' }]);
+  await waitFor(() => sw.created.length === 1);
+  assert.equal(JSON.stringify(sw.created[0]), JSON.stringify({ url: 'https://www.tiktok.com/@congchuanpk49', active: false }));
+  const tab = { id: 9, url: 'https://www.tiktok.com/@congchuanpk49' };
+  assert.equal((await sw.send({ type: 'profileAvatar', username: 'someone.else', url: 'https://p16.tiktokcdn.com/x.jpeg' }, tab)).ok, false);
+  assert.equal((await sw.send({ type: 'profileAvatar', username: 'congchuanpk49', url: 'https://p16.tiktokcdn.com/cc.jpeg' }, { id: 9, url: 'https://www.tiktok.com/@other' })).ok, false);
+  assert.equal((await sw.send({ type: 'profileAvatar', username: 'congchuanpk49', url: 'https://p16.tiktokcdn.com/cc.jpeg' }, tab)).ok, true);
+  await run;
+  assert.deepEqual(sw.calls.find((c) => c.path === '/api/ext/avatar').body, { username: 'congchuanpk49', avatar_url: 'https://p16.tiktokcdn.com/cc.jpeg' });
+  assert.deepEqual(sw.removed, [9]);
 });
 
 test('avatars_wanted: avatarCache is bypassed and dropped for that username (a cached wrong URL is never sent)', async () => {
