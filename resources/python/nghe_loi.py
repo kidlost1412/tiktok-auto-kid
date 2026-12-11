@@ -27,6 +27,15 @@ def main() -> int:
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
+    # Chạy nền: ưu tiên thấp + nửa số nhân CPU, để máy không ì khi AI nghe video (model lớn ăn hết CPU).
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+        except Exception:  # noqa: BLE001
+            pass
+    threads = max(1, (os.cpu_count() or 2) // 2)
+
     from faster_whisper import WhisperModel
 
     start = time.time()
@@ -34,7 +43,7 @@ def main() -> int:
 
     for device, compute in (("cuda", "float16"), ("cpu", "int8")):
         try:
-            model = WhisperModel(name, device=device, compute_type=compute, download_root=cache)
+            model = WhisperModel(name, device=device, compute_type=compute, download_root=cache, cpu_threads=threads)
             segments, _info = model.transcribe(
                 video,
                 language="vi",
