@@ -109,7 +109,7 @@ final class RetryFailed
             }
 
             $meta = (array) $locked->meta;
-            unset($meta['hub_claimed_at']);
+            unset($meta['hub_claimed_at'], $meta[FailedPosts::RESOLVED]);
 
             if ($ownerChecked && $this->refusal($locked) !== null) {
                 $meta['owner_confirmed_not_posted_at'] = now()->toIso8601String();

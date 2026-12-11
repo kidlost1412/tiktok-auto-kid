@@ -295,4 +295,6 @@ export interface FailedPostRow extends PostFailure {
     product_image?: string | null;
     source?: string | null;
     caption: string | null;
+    /** Hiện giờ video này ra sao (1 câu). */
+    video_state?: string;
 }
