@@ -897,7 +897,7 @@ const hintCls = 'text-sm leading-snug text-foreground/70';
                             class="rounded-xl border bg-muted/40 px-3 py-3 font-semibold"
                             data-testid="fork-rieng-model-ladder"
                         >
-                            {{ modelPlan }} (tối đa High)
+                            {{ modelPlan }} · tối đa High
                         </div>
                         <span :class="hintCls"
                             >Luna xem mọi video; chỉ khi Luna lỗi thì Terra 6.1
