@@ -8,7 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-defineProps<{ count: number | null }>();
+defineProps<{
+    count: number | null;
+    folderWants?: { wants: number; total: number } | null;
+}>();
 const model = defineModel<BatchMusicCfg>({ required: true });
 const emit = defineEmits<{ dir: [] }>();
 
@@ -48,6 +51,28 @@ const gainLabel = computed(() =>
 <template>
     <div class="flex flex-col gap-2" data-testid="fork-rieng-music">
         <span class="text-sm font-medium">Nhạc</span>
+        <label
+            v-if="folderWants && folderWants.wants > 0"
+            class="flex items-start gap-2 text-sm"
+        >
+            <input
+                type="radio"
+                class="mt-1"
+                :checked="model.kind === 'folder'"
+                data-testid="fork-rieng-music-folder"
+                @change="patch({ kind: 'folder' })"
+            />
+            <span>
+                Theo cài đặt từng thư mục
+                <span class="block text-xs text-muted-foreground">
+                    {{
+                        folderWants.wants === folderWants.total
+                            ? `Cả ${folderWants.total} video đều ghép nhạc, mỗi video bốc bài từ kho nhạc của thư mục nó.`
+                            : `${folderWants.wants}/${folderWants.total} video ghép nhạc theo thư mục của nó, còn lại không ghép.`
+                    }}
+                </span>
+            </span>
+        </label>
         <label class="flex items-center gap-2 text-sm">
             <input
                 type="radio"

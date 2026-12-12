@@ -8,9 +8,9 @@ export interface MusicTrack {
     rel: string;
 }
 
-/** Cách ghép nhạc của lượt đăng: none = không ghép; random = bốc từ thư mục nhạc (seed cố định thứ tự bốc). */
+/** Cách ghép nhạc của lượt đăng: none = không ghép; random = bốc từ thư mục nhạc (seed cố định thứ tự bốc); folder = mỗi video theo cài đặt thư mục của nó. */
 export interface BatchMusicCfg {
-    kind: 'none' | 'random';
+    kind: 'none' | 'random' | 'folder';
     dir: string;
     mode: 'replace' | 'mix';
     gain_db: number;

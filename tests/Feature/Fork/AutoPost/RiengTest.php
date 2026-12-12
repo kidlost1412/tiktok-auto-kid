@@ -1083,6 +1083,17 @@ test('rule A: a "ghép nhạc" path segment (any case/accent) gets music; a per-
         // chọn riêng từng video thắng quy tắc thư mục
         ->and(RiengMusic::wants($mk('tc01/ghép nhạc/y.mp4', false)))->toBeFalse()
         ->and(RiengMusic::wants($mk('tc01/z.mp4', true)))->toBeTrue();
+
+    // thư mục con đã gắn kho nhạc riêng = muốn ghép nhạc, không cần thư mục "ghép nhạc"; vẫn tắt được từng video
+    $music = $this->own.'/_nhac-rieng';
+    File::ensureDirectoryExists($music);
+    file_put_contents($music.'/a.mp3', 'x');
+    $f = RiengFolder::create(['path' => $this->own.'/goc2', 'sub_music' => ['Kích rễ - xoay' => ['dir' => $music, 'mode' => 'mix', 'gain_db' => -12]]]);
+    $in = fn (string $rel, ?bool $own = null): AutoVideo => ($this->rieng)($rel, null, ['meta' => ['folder_id' => $f->id, 'rel_path' => $rel] + ($own === null ? [] : ['music' => $own])]);
+    expect(RiengMusic::wants($in('Kích rễ - xoay/x.mp4')))->toBeTrue()
+        ->and(RiengMusic::wants($in('Kích rễ - xoay/sau/y.mp4')))->toBeTrue()
+        ->and(RiengMusic::wants($in('Bọ trĩ/x.mp4')))->toBeFalse()
+        ->and(RiengMusic::wants($in('Kích rễ - xoay/z.mp4', false)))->toBeFalse();
 });
 
 test('selection bar sets the music choice of many videos (true / false / back to the folder rule)', function () {
@@ -1290,6 +1301,30 @@ test('batch music: "no music" posts without music even if the video is set to ge
 
     expect($done['done'])->toBe(1)->and($post->meta)->not->toHaveKey('fork_music')
         ->and(Storage::path(Media::query()->where('post_id', $post->id)->value('path')))->toBeFile();
+});
+
+test('batch music defaults follow each folder: a subfolder with its own music library gets music; mixed picks use "folder" mode', function () {
+    $owner = ownerUser();
+    $music = $this->own.'/_nhac-xoay';
+    File::ensureDirectoryExists($music);
+    file_put_contents($music.'/a.mp3', 'x');
+    $folder = RiengFolder::create(['path' => $this->own, 'sub_music' => ['xoay' => ['dir' => $music, 'mode' => 'mix', 'gain_db' => -12]]]);
+    $mk = fn (string $rel): AutoVideo => ($this->rieng)(basename($rel), null, ['meta' => ['folder_id' => $folder->id, 'rel_path' => $rel]]);
+    $x1 = $mk('xoay/1.mp4');
+    $x2 = $mk('xoay/2.mp4');
+    $plain = $mk('bo-tri/3.mp4');
+
+    // Chỉ video thư mục "xoay": một kho nhạc chung cho cả lượt -> hộp mở sẵn "ngẫu nhiên" từ kho đó.
+    $one = $this->actingAs($owner)->postJson('/auto/kho/rieng/nhac/mac-dinh', ['ids' => [$x1->id, $x2->id]])->assertOk()->json();
+    expect($one['music']['dir'])->toBe($music)->and($one['wants'])->toBe(2)->and($one['total'])->toBe(2);
+
+    // Lẫn video không ghép nhạc: không áp một kho cho cả lượt, mà theo từng thư mục.
+    $mixed = $this->actingAs($owner)->postJson('/auto/kho/rieng/nhac/mac-dinh', ['ids' => [$x1->id, $plain->id]])->assertOk()->json();
+    expect($mixed['music'])->toBeNull()->and($mixed['wants'])->toBe(1)->and($mixed['total'])->toBe(2);
+
+    $preview = ($this->batch)()->preview(($this->input)(($this->account)(), [$x1, $plain], ['music' => ['kind' => 'folder']]), $this->now);
+    $kinds = collect($preview['rows'])->mapWithKeys(fn (array $r): array => [$r['id'] => $r['music']['kind']]);
+    expect($preview['ok'])->toBeTrue()->and($kinds[$x1->id])->toBe('folder')->and($kinds[$plain->id])->toBe('none');
 });
 
 test('music listen route streams only audio files inside the chosen music folder', function () {
