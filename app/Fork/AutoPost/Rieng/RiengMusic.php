@@ -110,7 +110,7 @@ final class RiengMusic
         return false;
     }
 
-    /** Video này có được ghép nhạc không: meta.music (anh chọn) thắng, không thì theo thư mục "ghép nhạc". */
+    /** Video này có được ghép nhạc không: meta.music (anh chọn) thắng; không thì nằm trong thư mục "ghép nhạc" hoặc thư mục con đã gắn kho nhạc riêng. */
     public static function wants(AutoVideo $v): bool
     {
         if (! $v->isRieng()) {
@@ -119,7 +119,7 @@ final class RiengMusic
 
         $own = data_get($v->meta, 'music');
 
-        return is_bool($own) ? $own : self::inMusicFolder($v);
+        return is_bool($own) ? $own : (self::inMusicFolder($v) || self::library($v)['own']);
     }
 
     /**

@@ -1057,7 +1057,7 @@ final class RiengController extends Controller
             'mix' => ['nullable', 'boolean'],
             // Nhạc: không gửi = theo thư mục; none = không ghép; random = bốc từ thư mục nhạc (items.*.music = bài chọn riêng, đường dẫn tương đối).
             'music' => ['nullable', 'array'],
-            'music.kind' => ['required_with:music', 'in:none,random'],
+            'music.kind' => ['required_with:music', 'in:none,random,folder'],
             'music.dir' => ['nullable', 'string', 'max:500'],
             'music.mode' => ['nullable', 'in:replace,mix'],
             'music.gain_db' => ['nullable', 'integer', 'between:-40,0'],

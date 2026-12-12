@@ -121,7 +121,7 @@ interface PlanRow {
         from: 'video' | 'chosen' | 'shared';
     } | null;
     music?: {
-        kind: 'none' | 'random';
+        kind: 'none' | 'random' | 'folder';
         rel: string | null;
         name: string | null;
     };
@@ -312,6 +312,8 @@ const music = ref<BatchMusicCfg>({
 const tracks = ref<MusicTrack[] | null>(null);
 const musicPlan = ref<string[]>([]);
 const rowMusic = ref<Record<number, string>>({});
+/** Số video trong lượt mà thư mục của nó bật ghép nhạc (null = chưa biết). */
+const folderWants = ref<{ wants: number; total: number } | null>(null);
 
 async function loadTracks() {
     tracks.value = null;
@@ -343,15 +345,29 @@ async function initMusic() {
         gain_db: -12,
         seed: Math.floor(Math.random() * 1_000_000_000),
     };
+    folderWants.value = null;
     void loadTracks();
-    const r = await callJson<{ music: FolderMusic | null }>(
+    const r = await callJson<{
+        music: FolderMusic | null;
+        wants?: number;
+        total?: number;
+    }>(
         'POST',
         '/auto/kho/rieng/nhac/mac-dinh',
         { ids: props.items.map((i) => i.id) },
     );
     const m = r.data?.music;
+    const wants = r.data?.wants ?? 0;
+    folderWants.value = { wants, total: r.data?.total ?? 0 };
 
-    if (m?.dir && music.value.dir === '' && music.value.kind === 'none') {
+    if (music.value.dir !== '' || music.value.kind !== 'none') {
+        return;
+    }
+
+    // Lẫn video có và không ghép nhạc, hoặc nhiều kho nhạc: mặc định theo từng thư mục (đúng như tự đăng).
+    if (!m?.dir && wants > 0) {
+        music.value = { ...music.value, kind: 'folder' };
+    } else if (m?.dir) {
         music.value = {
             ...music.value,
             kind: 'random',
@@ -754,7 +770,7 @@ const payload = (acceptWarnings: boolean) => ({
     music:
         music.value.kind === 'random'
             ? { ...music.value }
-            : { kind: 'none', seed: music.value.seed },
+            : { kind: music.value.kind, seed: music.value.seed },
     items: ordered.value.map((it) => {
         const o = overrides.value[it.id];
         const at = times.value[it.id];
@@ -1408,6 +1424,7 @@ const areaCls =
 
                         <BatchMusicSection
                             v-model="music"
+                            :folder-wants="folderWants"
                             :count="tracks?.length ?? null"
                             @dir="loadTracks"
                         />
@@ -2136,6 +2153,16 @@ const areaCls =
                                                 : `trộn, nhỏ hơn ${-music.gain_db} dB`
                                         }})
                                     </span>
+                                    <span
+                                        v-else-if="r.music?.kind === 'folder'"
+                                        class="block text-xs font-normal text-muted-foreground"
+                                        :data-testid="`fork-rieng-preview-music-${r.id}`"
+                                        >Nhạc: bốc ngẫu nhiên từ kho nhạc
+                                        <b class="text-foreground">{{
+                                            r.music.name
+                                        }}</b>
+                                        của thư mục video</span
+                                    >
                                     <span
                                         v-else-if="r.music?.kind === 'none'"
                                         class="block text-xs font-normal text-muted-foreground"

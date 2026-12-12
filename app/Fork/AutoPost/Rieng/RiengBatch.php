@@ -270,8 +270,8 @@ final class RiengBatch
             return $fail('Chưa chọn video nào.');
         }
 
-        // Nhạc: không gửi `music` = theo cài đặt từng thư mục (như tự đăng); kind none = không ghép; kind random = bốc từ thư mục nhạc đã chọn.
-        $musicIn = is_array($in['music'] ?? null) ? $in['music'] : null;
+        // Nhạc: không gửi `music` hoặc kind folder = theo cài đặt từng thư mục (như tự đăng); kind none = không ghép; kind random = bốc từ thư mục nhạc đã chọn.
+        $musicIn = is_array($in['music'] ?? null) && ($in['music']['kind'] ?? null) !== 'folder' ? $in['music'] : null;
         $musicCfg = null;
         $musicPlan = [];
         $musicI = 0;
@@ -366,7 +366,7 @@ final class RiengBatch
             // Bìa sản phẩm: mỗi dòng nhận ảnh kế tiếp của vòng xoay theo thứ tự danh sách (giống giao diện), lúc đăng dùng đúng ảnh đó.
             $planned = $coverMode === self::COVER_PRODUCT && $ownToken === null ? ($coverInfo[$ck]['plan'][$coverInfo[$ck]['i']++] ?? null) : null;
             $row['cover'] = $this->coverFor($coverMode, $ownToken, $batchToken, $video, ['planned' => $planned] + $coverInfo[$ck], $row);
-            $row['music'] = $this->musicFor($musicIn, $musicCfg, $musicPlan, $musicI, $item, $row);
+            $row['music'] = $this->musicFor($musicIn, $musicCfg, $musicPlan, $musicI, $item, $row, $video);
             $row['_at'] = $this->parseAt($item['at'] ?? null);
             $rows[] = $row;
         }
@@ -390,19 +390,30 @@ final class RiengBatch
 
     /**
      * Bài nhạc của một dòng: bài chủ app chọn riêng cho video (items.*.music), không thì bài kế tiếp của thứ tự bốc cố định
-     * (giống giao diện). null = không gửi cách chọn nhạc (theo cài đặt thư mục).
+     * (giống giao diện). Theo cài đặt thư mục: kind folder (bốc bài lúc đăng từ kho nhạc của thư mục video) hoặc none.
      *
      * @param  array<string, mixed>|null  $in
      * @param  array{dir: string, mode: string, gain_db: int}|null  $cfg
      * @param  list<string>  $plan
      * @param  array<string, mixed>  $item
      * @param  array<string, mixed>  $row
-     * @return array{kind: string, rel: ?string, name: ?string}|null
+     * @return array{kind: string, rel: ?string, name: ?string, mode?: string, gain_db?: int}|null
      */
-    private function musicFor(?array $in, ?array $cfg, array $plan, int &$i, array $item, array &$row): ?array
+    private function musicFor(?array $in, ?array $cfg, array $plan, int &$i, array $item, array &$row, AutoVideo $video): ?array
     {
         if ($in === null) {
-            return null;
+            if (! RiengMusic::wants($video)) {
+                return ['kind' => 'none', 'rel' => null, 'name' => null];
+            }
+
+            $lib = RiengMusic::library($video);
+
+            if (! app(RiengMusic::class)->hasTracks($lib['dir'])) {
+                $row['status'] = 'error';
+                $row['messages'][] = RiengMusic::NO_TRACKS;
+            }
+
+            return ['kind' => 'folder', 'rel' => null, 'name' => basename((string) $lib['dir']), 'mode' => $lib['mode'], 'gain_db' => $lib['gain_db']];
         }
 
         if ($cfg === null) {
@@ -433,6 +444,7 @@ final class RiengBatch
         return match ($row['music']['kind'] ?? null) {
             'none' => false,
             'random' => $cfg + ['rel' => (string) $row['music']['rel']],
+            // folder: null = PostBuilder bốc bài từ kho nhạc của thư mục video lúc đăng
             default => null,
         };
     }

@@ -27,11 +27,19 @@ final class RiengMusicController extends Controller
     {
         $this->authorizeOwner($request);
         $ids = $request->validate(['ids' => ['required', 'array', 'max:200'], 'ids.*' => ['integer']])['ids'];
-        $first = AutoVideo::query()->whereIn('id', $ids)->where('source', AutoVideo::SOURCE_RIENG)->orderBy('id')->get()
-            ->first(fn (AutoVideo $v): bool => RiengMusic::wants($v));
-        $lib = $first !== null ? RiengMusic::library($first) : null;
+        $videos = AutoVideo::query()->whereIn('id', $ids)->where('source', AutoVideo::SOURCE_RIENG)->orderBy('id')->get();
+        $wanting = $videos->filter(fn (AutoVideo $v): bool => RiengMusic::wants($v));
+        $libs = $wanting->map(fn (AutoVideo $v): array => RiengMusic::library($v))->unique('dir');
+        $lib = $libs->first();
+        // Một kho nhạc cho cả lượt: chỉ khi mọi video đều ghép nhạc và chung một kho; lẫn lộn thì để từng video theo thư mục của nó.
+        $single = $wanting->count() === $videos->count() && $libs->count() === 1 && $lib['dir'] !== null;
 
-        return response()->json(['ok' => true, 'music' => $lib !== null && $lib['dir'] !== null ? ['enabled' => true] + $lib : null]);
+        return response()->json([
+            'ok' => true,
+            'music' => $single ? ['enabled' => true] + $lib : null,
+            'wants' => $wanting->count(),
+            'total' => $videos->count(),
+        ]);
     }
 
     /** Kho nhạc chung + số bài trong đó. */
