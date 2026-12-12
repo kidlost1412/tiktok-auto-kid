@@ -1544,13 +1544,13 @@ class H(BaseHTTPRequestHandler):
             except ValueError:
                 toi_da = 300
             ma_sp, ten_sp = dieu_phoi.lo_gan_nhat(), None            # lô bắt đầu gần nhất (trường cũ); các lô đang chạy ở "cac_lo"
-            lines = nhat_ky_lo(ma_sp); td = tien_do(lines, ma_sp); chay = bool(dang_chay())
+            lines = nhat_ky_lo(ma_sp); td = tien_do(lines, ma_sp); con_chay = bool(dang_chay())
             try:
                 if ma_sp:
                     ten_sp = next((p.get("ten_ngan") or p.get("ten") for p in san_pham_ds() if p.get("ma") == ma_sp), None)
             except Exception:
                 pass
-            return self._json({"ok": True, "dang_chay": chay, "tien_do": td, "san_pham": {"ma": ma_sp, "ten": ten_sp or ma_sp},
+            return self._json({"ok": True, "dang_chay": con_chay, "tien_do": td, "san_pham": {"ma": ma_sp, "ten": ten_sp or ma_sp},
                                "cac_lo": [{"ma": x["ma"], "ten": x["ten"], "so_video": x["so_video"], "tien_do": x["tien_do"], "dang_chay": x["dang_chay"]}
                                           for x in dieu_phoi.tom_tat_cac_lo() if x["dang_chay"]],
                                "su_kien": su_kien.doc(sau, toi_da), "bay_gio": time.time(),
@@ -1869,11 +1869,11 @@ class H(BaseHTTPRequestHandler):
                     r = tk_agy.bo(c, p)
                 else:
                     hop_le = {t["ma"] for t in tk_agy.ds_tk(c)} | {"tu_dong"}
-                    dung, gk = b.get("dung"), b.get("giam_khao")
-                    if (dung is not None and dung not in hop_le) or (gk is not None and gk not in hop_le | {"app", "tat", "claude", "gpt"}):
+                    tk_dung, gk = b.get("dung"), b.get("giam_khao")      # đừng đặt tên "dung": che hàm dung() → nút Dừng hỏng
+                    if (tk_dung is not None and tk_dung not in hop_le) or (gk is not None and gk not in hop_le | {"app", "tat", "claude", "gpt"}):
                         return self._json({"ok": False, "loi": "Không có tài khoản này"})
-                    if dung is not None:
-                        c["tai_khoan_agy_dung"] = dung
+                    if tk_dung is not None:
+                        c["tai_khoan_agy_dung"] = tk_dung
                     if gk is not None:
                         g = dict(c.get("giam_khao") or {})
                         if gk in ("tat", "claude", "gpt"):

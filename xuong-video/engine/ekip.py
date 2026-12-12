@@ -171,6 +171,15 @@ def _ten_ngan():
     return ten_nao()
 
 
+def _ten_gu():
+    """'gu <tên> (v<phiên bản>)' của lô này — để nhật ký nói rõ đang dựng bằng gói nào."""
+    try:
+        g = _gu.hien_tai().goi
+        return f"gu {g.get('ten') or g.get('id')} (v{g.get('phien_ban')})"
+    except Exception:
+        return "gu ?"
+
+
 def _ten_nao():
     """Tên bộ não AI đang dùng cho nhật ký lô."""
     from ai import mo_ta_nao
@@ -333,7 +342,7 @@ def _chay(ma_sp, so_video, log, music_pick, lam_lai=None):
     else:
         so_loi = {}
         log(f"BẮT ĐẦU (ê-kíp AI · {_ten_nao()}) {ma_sp}: {so_video} video ← "
-            f"{math.ceil(so_video / per)} lời × {per} đạo diễn")
+            f"{math.ceil(so_video / per)} lời × {per} đạo diễn · {_ten_gu()}")
         SK.ghi("bien-kich", "bat-dau", "Đang viết lời đọc", so=math.ceil(so_video / per))
         try:
             n_loi = math.ceil(so_video / per)

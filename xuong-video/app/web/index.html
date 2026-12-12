@@ -524,6 +524,8 @@ svg.i:has(use[href="#i-loader"]){animation:spin 1s linear infinite}
 .gg-ds{display:grid;gap:16px}
 .gg-it{display:flex;flex-direction:column;gap:10px}
 .gg-it h2{margin:0;font-size:16px}
+.gg-it.dang{border:2px solid var(--green);background:color-mix(in srgb,var(--green-soft) 45%,var(--card,transparent))}
+.gg-dang{margin:0;font-size:13px;font-weight:600;color:var(--green)}
 .gg-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .gg-act{display:flex;flex-wrap:wrap;gap:8px}
 .gg-cb{margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--ink2)}
@@ -1709,7 +1711,7 @@ function moMuc(tab, muc) {
 const GG = {ds: [], mo: new Set()};
 const ggSlug = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
 function ggVe() {
-  setH($('#ggDs'), GG.ds.map(g => {
+  setH($('#ggDs'), [...GG.ds].sort((a, b) => !!b.mac_dinh - !!a.mac_dinh).map(g => {   // gói đang mặc định lên đầu
     const cb = g.canh_bao || [], mo = GG.mo.has(g.id);
     const pills = (g.mac_dinh ? '<span class="pill g">Mặc định</span>' : '') + (g.la_khoi_dau ? '<span class="pill">Gói khởi đầu</span>' : '') +
       (g.phien_ban ? `<span class="pill">Phiên bản ${esc(g.phien_ban)}</span>` : '') + (g.van_tay ? `<span class="pill" title="Đổi khi nội dung gói đổi">Vân tay ${esc(g.van_tay)}</span>` : '') +
@@ -1717,7 +1719,8 @@ function ggVe() {
       (cb.length ? `<a href="#" class="pill y" data-gg-cb="${esc(g.id)}">${cb.length} cảnh báo</a>` : '<span class="pill g">Không cảnh báo</span>') +
       (g.de_rieng && g.de_rieng.length ? `<span class="pill p" title="Đề AI trong gói thắng tab Đề bài AI">Đề riêng: ${esc(g.de_rieng.join(', '))}</span>` : '');
     const nut = (v, ten, i, c = 'ghi') => `<button class="btn sm ${c === 'ghi' ? 'ghost' : c}" data-gg="${v}" data-id="${esc(g.id)}">${ic(i)}${ten}</button>`;
-    return `<div class="card gg-it"><div class="row" style="justify-content:space-between"><h2>${esc(g.ten || g.id)} <span class="note">(${esc(g.id)})</span></h2></div>
+    return `<div class="card gg-it${g.mac_dinh ? ' dang' : ''}"><div class="row" style="justify-content:space-between"><h2>${esc(g.ten || g.id)} <span class="note">(${esc(g.id)})</span></h2></div>
+      ${g.mac_dinh ? `<p class="gg-dang">${ic('checkc')} Đang dùng làm mặc định: lô nào không chọn gu riêng sẽ dựng bằng gói này, phiên bản ${esc(g.phien_ban)}.</p>` : ''}
       <div class="gg-pills">${pills}</div>${g.mo_ta ? `<p class="sub" style="margin:0">${esc(g.mo_ta)}</p>` : ''}
       ${g.loi ? `<div class="errbox">${esc(g.loi)}</div>` : ''}
       <div class="gg-kq${mo ? '' : ' hidden'}" id="ggKq-${esc(g.id)}">${mo ? ggCanhBao(g) : ''}</div>
