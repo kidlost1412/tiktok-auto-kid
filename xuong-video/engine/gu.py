@@ -83,6 +83,13 @@ def _sach(o):
     return [_sach(v) for v in o] if isinstance(o, list) else o
 
 
+def _bo_tat(o):
+    """Mục có "bat": false (kiểu mới máy thêm sau 3.0.0, mặc định TẮT) → bỏ hẳn khỏi bảng; gói ghi "bat": true mới dùng."""
+    if isinstance(o, dict):
+        return {k: _bo_tat(v) for k, v in o.items() if not (isinstance(v, dict) and v.get("bat") is False)}
+    return [_bo_tat(v) for v in o] if isinstance(o, list) else o
+
+
 def _doc_json(f, cb):
     try:
         return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
@@ -319,7 +326,7 @@ def nap(goi):
     for mang in MANG:
         md = _doc_json(MAC_DINH / f"{mang}.json", cb)
         gia_tri = _sach(_tron(md, _doc_json(thu_muc / f"{mang}.json", cb), mang, cb))
-        ra[mang.replace("-", "_")] = _kiem_schema(mang, gia_tri, _sach(md), cb)
+        ra[mang.replace("-", "_")] = _bo_tat(_kiem_schema(mang, gia_tri, _sach(md), cb))
     _kep(ra, cb)
     _kiem_khai_bao(ra["chu"], cb)
     ra["goi"] = {**ly_lich, "van_tay": van_tay(thu_muc), "thu_muc": str(thu_muc)}

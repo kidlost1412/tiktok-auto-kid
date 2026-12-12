@@ -108,6 +108,7 @@ class GuTrangTest(unittest.TestCase):
         ten = set(z.namelist())
         self.assertIn("goi.json", ten); self.assertIn("duyet.json", ten); self.assertIn("ai/dao-dien.md", ten)
         self.assertIn("tai-nguyen/f.ttf", ten); self.assertIn(gu_goi.HUONG_DAN, ten)
+        self.assertIn(gu_goi.PROMPT, ten); self.assertIn("_mac-dinh/duyet.json", ten)   # đủ đồ để đưa AI làm gu
         self.assertFalse([t for t in ten if t.startswith((".git", "lich-su"))], ten)
         self.assertIsNone(gu_goi.xuat_zip("khong-co"))
 
@@ -120,6 +121,7 @@ class GuTrangTest(unittest.TestCase):
         moi = self.data / "gu" / "kid-nhap"
         self.assertEqual(json.loads((moi / "goi.json").read_text(encoding="utf-8"))["id"], "kid-nhap")
         self.assertFalse((moi / gu_goi.HUONG_DAN).exists())
+        self.assertFalse((moi / gu_goi.PROMPT).exists()); self.assertFalse((moi / "_mac-dinh").exists())
         self.assertTrue(gu.nap("kid-nhap").goi.id == "kid-nhap")
 
     def test_nhap_zip_slip_va_tuyet_doi(self):

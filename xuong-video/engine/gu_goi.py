@@ -10,7 +10,8 @@ import gu
 
 HUONG_DAN = "HUONG-DAN-SUA-GU.md"
 DUOI_CHO_PHEP = {".json", ".md", ".otf", ".ttf", ".woff2", ".wav", ".mp3", ".m4a", ".png"}   # nghiên cứu §8.1
-IM_LANG = {".gitattributes", ".gitignore", HUONG_DAN}      # bỏ qua không báo (máy tự kèm hướng dẫn bản của mình)
+PROMPT, THAM_KHAO = "PROMPT-LAM-GU.md", "_mac-dinh"         # kèm trong zip xuất để đưa AI làm gu; nhập thì bỏ
+IM_LANG = {".gitattributes", ".gitignore", HUONG_DAN, PROMPT}   # bỏ qua không báo (máy tự kèm bản của mình)
 TOI_DA_BYTE, TOI_DA_FILE = 200 * 1024 * 1024, 2000
 MA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
@@ -154,7 +155,7 @@ def dat_mac_dinh(id_goi):
 
 # ---------- xuất zip
 def xuat_zip(id_goi):
-    """Bytes zip: nội dung gói (không .git/, lich-su/) + HUONG-DAN-SUA-GU.md của bản app này, file ở gốc zip."""
+    """Bytes zip: nội dung gói (không .git/, lich-su/) + HUONG-DAN-SUA-GU.md, PROMPT-LAM-GU.md và _mac-dinh/*.json của bản app này."""
     try:
         nguon = gu.thu_muc_goi(id_goi)
     except ValueError:
@@ -165,12 +166,14 @@ def xuat_zip(id_goi):
     with zipfile.ZipFile(bo, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(nguon.rglob("*")):
             ten = f.relative_to(nguon)
-            if f.is_symlink() or not f.is_file() or set(ten.parts) & set(gu.BO_VAN_TAY) or ten.name == HUONG_DAN:
+            if f.is_symlink() or not f.is_file() or set(ten.parts) & set(gu.BO_VAN_TAY) or ten.name in IM_LANG or ten.parts[0] == THAM_KHAO:
                 continue
             z.write(f, ten.as_posix())
-        hd = gu.GOC / HUONG_DAN
-        if hd.is_file():
-            z.write(hd, HUONG_DAN)
+        for ten in (HUONG_DAN, PROMPT):
+            if (gu.GOC / ten).is_file():
+                z.write(gu.GOC / ten, ten)
+        for f in sorted(gu.MAC_DINH.glob("*.json")):        # thông số mặc định của máy, để AI biết tên khoá
+            z.write(f, f"{THAM_KHAO}/{f.name}")
     return bo.getvalue()
 
 
@@ -222,7 +225,7 @@ def nhap_zip(du_lieu, che_do=None, id_moi=None):
                 if p.parent != tien and tien not in p.parents:
                     continue
                 rel = p.relative_to(tien)
-                if set(rel.parts) & set(gu.BO_VAN_TAY) or rel.name in IM_LANG:
+                if set(rel.parts) & set(gu.BO_VAN_TAY) or rel.name in IM_LANG or rel.parts[0] == THAM_KHAO:
                     continue
                 if rel.suffix.lower() not in DUOI_CHO_PHEP:
                     bo_qua.append(rel.as_posix())               # .py, .tsx, .exe… — không nhận

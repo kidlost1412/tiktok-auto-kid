@@ -47,7 +47,7 @@ CHIA_MIN, LUOI_MIN, KIEU_TOI_DA = _LU["chia_toi_thieu_s"], _LU["luoi_toi_thieu_s
 VIEN_TEN = _K["vien_mau"]
 _CR, _NM, _NAY = _K["chong_reup"], _K["nen_mo"], _K["nay_vao"]
 MAT_O = _K["mat_trong_o"]              # tâm mặt nằm ở chừng này chiều cao ô
-MO_TA = {k: (m, SO_PHU[k]) for k, m in _K["mo_ta_cho_dao_dien"].items()}   # kiểu → (mô tả 1 dòng cho đạo diễn, số cảnh phụ cần)
+MO_TA = {k: (m, SO_PHU[k]) for k, m in _K["mo_ta_cho_dao_dien"].items() if m}   # kiểu → (mô tả 1 dòng cho đạo diễn, số cảnh phụ cần); mô tả rỗng = kiểu tắt
 
 
 def mo_ta_bo_cuc():

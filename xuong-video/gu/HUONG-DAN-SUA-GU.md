@@ -117,10 +117,21 @@ Gói không đổi được các thứ sau, dù ghi vào file cũng bị bỏ qu
 
 ## 9. Xuất, nhập và gỡ gói
 
-Xuất zip cho ra một file chứa nội dung gói cùng bản hướng dẫn này, không có `.git/` và `lich-su/`. Nhập zip chỉ nhận các đuôi `.json .md .otf .ttf .woff2 .wav .mp3 .m4a .png`; file khác bị bỏ qua và được liệt kê cho anh biết. Zip có đường dẫn lạ thì bị từ chối cả file. Nếu mã gói trong zip trùng một gói đang có, máy không ghi đè âm thầm mà hỏi: nhập thành gói mới (đặt mã khác) hay thay gói cũ. Thay thì gói cũ được cất vào `gu/_cu/<id>-<giờ>`. Gói khởi đầu không bao giờ bị thay.
+Xuất zip cho ra một file chứa nội dung gói cùng bản hướng dẫn này, file `PROMPT-LAM-GU.md` (prompt để nhờ Claude hay ChatGPT làm gu) và thư mục `_mac-dinh/` (thông số mặc định của máy, để AI biết tên khoá), không có `.git/` và `lich-su/`. Khi nhập, ba thứ kèm theo này được bỏ qua. Nhập zip chỉ nhận các đuôi `.json .md .otf .ttf .woff2 .wav .mp3 .m4a .png`; file khác bị bỏ qua và được liệt kê cho anh biết. Zip có đường dẫn lạ thì bị từ chối cả file. Nếu mã gói trong zip trùng một gói đang có, máy không ghi đè âm thầm mà hỏi: nhập thành gói mới (đặt mã khác) hay thay gói cũ. Thay thì gói cũ được cất vào `gu/_cu/<id>-<giờ>`. Gói khởi đầu không bao giờ bị thay.
 
 Xoá một gói cũng chỉ là cất vào `gu/_cu/`, muốn lấy lại thì chép thư mục về `gu/` và đặt đúng tên theo `id`. Gói đang là mặc định và gói khởi đầu không xoá được.
 
 ## 10. Gói khởi đầu mới
 
 Khi app có bản gói khởi đầu mới hơn bản mà gói của anh nhân bản từ đó (số `phien_ban` trong `goc_tu` nhỏ hơn), trang Gu hiện nhãn "Có gói khởi đầu mới". Đây chỉ là thông tin: máy không tự đổi gì trong gói của anh. Nếu muốn, so hai bản rồi tự lấy phần anh thích sang gói của mình, sau đó tăng `phien_ban`.
+
+## 11. Bản cập nhật app không đổi gu của anh
+
+Gói gu nằm trong thư mục dữ liệu, tách khỏi thư mục cài app, nên cập nhật app không ghi vào gói. Thông số mặc định của máy chỉ được thêm khoá mới, không được đổi giá trị cũ (có test chặn). Riêng gói khởi đầu do app quản và được thay khi có bản mới.
+
+Khi bản cập nhật thêm một **kiểu mới** vào bảng mà máy tự bốc (bố cục trong `khung.json` → `trong_so` và `mo_ta_cho_dao_dien`, quỹ đạo trong `khung.json` → `quy_dao`, bộ màu trong `chu.json` → `bang_mau`, phong cách trong `dao-dien.json` → `phong_cach`), kiểu đó vào ở trạng thái **tắt**, nên video của gói cũ không tự có thêm kiểu lạ. Muốn dùng thì bật trong gói của mình:
+
+- Bố cục mới: trong `khung.json`, ghi trọng số lớn hơn 0 ở `trong_so` (để máy tự chọn) và/hoặc ghi một dòng mô tả ở `mo_ta_cho_dao_dien` (để đạo diễn AI được chọn).
+- Quỹ đạo, bộ màu, phong cách mới: ghi `{"<tên kiểu>": {"bat": true}}` vào đúng bảng đó.
+
+Ghi chú phát hành của app sẽ nêu tên các kiểu mới để anh biết mà bật.

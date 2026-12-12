@@ -124,6 +124,40 @@ class GuThatTest(unittest.TestCase):
         moi = [k for k in hien if k not in ghim]
         self.assertEqual((doi, mat, moi), ([], [], []), "đổi/mất khoá mặc định là cấm; khoá mới thì ghim thêm")
 
+    def test_kieu_moi_mac_dinh_tat(self):
+        """Cập nhật app không được tự chen kiểu mới vào video của gói cũ: kiểu máy thêm sau khi ghim phải mặc định TẮT."""
+        ghim = json.loads((Path(__file__).parent / "gu_mac_dinh_ghim.json").read_text(encoding="utf-8"))
+        loi = []
+        for f in sorted(gu.MAC_DINH.glob("*.json")):
+            md = json.loads(f.read_text(encoding="utf-8"))
+            for bang, tat in KIEU_TAT.items():
+                file, *duong = bang.split(".")
+                if file != f.stem:
+                    continue
+                o = md
+                for k in duong:
+                    o = o[k]
+                for ten, v in o.items():
+                    if ten.startswith("_") or any(p == f"{bang}.{ten}" or p.startswith(f"{bang}.{ten}.") for p in ghim):
+                        continue                                            # kiểu đã có từ trước
+                    if not tat(v):
+                        loi.append(f"{bang}.{ten}")
+        self.assertEqual(loi, [], "kiểu mới phải mặc định tắt (trọng số 0 / mô tả rỗng / \"bat\": false); gói muốn dùng thì tự bật")
+
+    def test_bat_kieu_moi_trong_goi(self):
+        md = {"_mo": True, "cu": {"x": 1}, "moi": {"x": 2, "bat": False}}
+        self.assertEqual(gu._bo_tat(gu._tron(md, {}, "t", [])), {"cu": {"x": 1}})
+        self.assertEqual(gu._bo_tat(gu._tron(md, {"moi": {"bat": True}}, "t", []))["moi"], {"x": 2, "bat": True})
+
+
+KIEU_TAT = {                       # bảng mà máy tự bốc kiểu trong đó → kiểu mới thêm vào phải tắt sẵn
+    "khung.trong_so": lambda v: v == 0,
+    "khung.mo_ta_cho_dao_dien": lambda v: v == "",
+    "khung.quy_dao": lambda v: isinstance(v, dict) and v.get("bat") is False,
+    "chu.bang_mau": lambda v: isinstance(v, dict) and v.get("bat") is False,
+    "dao-dien.phong_cach": lambda v: isinstance(v, dict) and v.get("bat") is False,
+}
+
 
 class GuDataTest(unittest.TestCase):
     """Pha 2: gói nằm ở <DATA>/gu, mỗi lô chọn gói qua XUONG_GU."""
