@@ -1205,14 +1205,17 @@ test('posting a private video from a music folder uploads a new file with the mu
     $silent = $make('khong-tieng.MOV', $folder->id, false);
     $replaced = $make('q/thay.mp4', $folder->id, true);
     $replaced->forceFill(['meta' => [...$replaced->meta, 'rel_path' => 'q/ghép nhạc/thay.mp4']])->save();
+    // thư mục con "q" có kho nhạc riêng: video nằm thẳng trong "q" (không có thư mục "ghép nhạc") vẫn được ghép, như tự đăng
+    $subOnly = $make('q/xoay.mp4', $folder->id, true);
+    $subOnly->forceFill(['meta' => [...$subOnly->meta, 'rel_path' => 'q/xoay.mp4']])->save();
     $before = md5_file($mixed->path);
 
-    $done = ($this->batch)()->commit(($this->input)(($this->account)(), [$mixed, $silent, $replaced]), false, $this->now);
-    expect($done['done'])->toBe(3);
+    $done = ($this->batch)()->commit(($this->input)(($this->account)(), [$mixed, $silent, $replaced, $subOnly]), false, $this->now);
+    expect($done['done'])->toBe(4);
 
     $postOf = fn (AutoVideo $v): Post => Post::query()->get()->first(fn (Post $p) => $p->meta['fork_auto_video_id'] === $v->id);
 
-    foreach ([$mixed, $silent, $replaced] as $v) {
+    foreach ([$mixed, $silent, $replaced, $subOnly] as $v) {
         $media = Media::query()->where('post_id', $postOf($v)->id)->firstOrFail();
         $info = $run(['-i', Storage::path($media->path)]);
 
@@ -1223,8 +1226,16 @@ test('posting a private video from a music folder uploads a new file with the mu
 
     expect(md5_file($mixed->path))->toBe($before)
         ->and($postOf($replaced)->meta['fork_music_mode'])->toBe('replace')
+        ->and($postOf($subOnly)->meta['fork_music_mode'])->toBe('replace')
         ->and(Media::query()->where('post_id', $postOf($silent)->id)->value('original_filename'))->toBe('khong-tieng.mp4')
         ->and(glob(storage_path('app/rieng-music/*')) ?: [])->toBe([]);
+});
+
+test('auto-post blocks a video in a subfolder whose own music library is empty instead of posting it without music', function () {
+    $folder = RiengFolder::create(['path' => $this->own, 'sub_music' => ['xoay' => ['dir' => $this->own.'/rong', 'mode' => 'mix', 'gain_db' => -12]]]);
+    $v = ($this->rieng)('a.mp4', null, ['meta' => ['folder_id' => $folder->id, 'rel_path' => 'xoay/a.mp4']]);
+
+    expect(app(RiengMusic::class)->blocker($v))->toBe(RiengMusic::NO_TRACKS);
 });
 
 test('a video that should get music but has an empty music library never posts without music', function () {
