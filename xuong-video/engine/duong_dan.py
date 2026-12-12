@@ -155,6 +155,21 @@ def khung_am_tiet(sp=None, c=None):
     return lo, hi, max(20, lo - 8), hi + 5, c_lo, c_hi
 
 
+KHONG_THAY_CLAUDE = ("Máy chưa cài Claude CLI (hoặc cài từ trong app Claude nên Xưởng không thấy). "
+                     "Mở PowerShell từ menu Start, chạy: npm i -g @anthropic-ai/claude-code rồi bấm Làm mới.")
+
+
+def _tim_claude():
+    """PATH → thư mục npm / ~/.local/bin của người dùng (app mở từ launcher có thể mang PATH thiếu các thư mục này)."""
+    p = shutil.which("claude")
+    if p:
+        return p
+    for f in (os.path.expandvars(r"%APPDATA%\npm\claude.cmd"), str(Path.home() / ".local" / "bin" / "claude.exe")):
+        if os.path.isfile(f):
+            return f
+    return "claude"
+
+
 def cfg():
     """config.json + các đường dẫn đã giải (trống -> mặc định; tương đối -> so với DATA). Mã remotion luôn lấy từ CODE."""
     c = cfg_tho()
@@ -165,7 +180,7 @@ def cfg():
         dd[k] = str(_tuyet_doi(dd[k])) if dd.get(k) else str(d)
     dd["remotion"] = os.environ.get("XUONG_REMOTION") or str(CODE / "remotion")
     dd["python"] = dd.get("python") if dd.get("python") and Path(dd["python"]).exists() else _python_mac_dinh()
-    dd["claude"] = dd.get("claude") or shutil.which("claude") or "claude"
+    dd["claude"] = dd.get("claude") or _tim_claude()
     c["duong_dan"] = dd
     return c
 

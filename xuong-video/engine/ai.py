@@ -10,7 +10,7 @@ from pathlib import Path
 
 import sys as _s0; from pathlib import Path as _P0
 _s0.path.insert(0, str(_P0(__file__).resolve().parents[1] / "engine"))
-from duong_dan import CODE, DATA as HUB, cfg as cfg_hub, cfg_tho, ghi_json
+from duong_dan import CODE, DATA as HUB, KHONG_THAY_CLAUDE, cfg as cfg_hub, cfg_tho, ghi_json
 F_TK = HUB / "lich-su" / "tai-khoan.json"
 _lock = threading.RLock()
 
@@ -300,8 +300,11 @@ def _goi_1(tk, vai, prompt, anh, model, effort, timeout, nhung=False):
             cmd += ["--add-dir", d]
     else:
         cmd += ["--tools", ""]
-    pr = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                          errors="replace", cwd=str(HUB), env=env_tk(tk))
+    try:
+        pr = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                              errors="replace", cwd=str(HUB), env=env_tk(tk))
+    except FileNotFoundError:
+        raise RuntimeError(KHONG_THAY_CLAUDE) from None
     if live:
         out, err = _doc_luong(pr, stdin, timeout, vai, model)
     else:
