@@ -174,6 +174,35 @@ def doc_usage(txt):
     return ra.get("5h"), ra.get("weekly")
 
 
+KHONG_DU_DK = ("Google chưa cho Gmail này dùng Antigravity (cần xác minh tài khoản). "
+               "Bấm Đăng nhập để chọn Gmail khác, hoặc mở link Google đưa ra để xác minh.")
+
+
+def loi_de_doc(text):
+    """Lỗi agy → 1 câu đọc được: bỏ link và mẩu link (dòng dài không dấu cách); lỗi 'not eligible' → câu tiếng Việt."""
+    if re.search(r"not eligible|verify your account", text, re.I):
+        return KHONG_DU_DK
+    dong = [re.sub(r"https?://\S+", "", d).strip(" ⎿⚠│┃") for d in text.splitlines()]
+    dong = [d for d in dong if d and (" " in d or len(d) < 30)]
+    return " ".join(dong)[-160:] or "agy không trả lời"
+
+
+def dang_xuat(tk):
+    """Thoát đăng nhập của tài khoản có thư mục riêng: cất file đăng nhập + mã dự án/onboarding (gắn với Gmail cũ) vào
+    antigravity-cli/_dang-xuat/<giờ>/ (không xoá). Đăng nhập chính của máy (a1, kho khoá Windows) → False, không đụng."""
+    if not tk.get("thu_muc"):
+        return False
+    goc = _goc_cli(tk)
+    cat = goc / "_dang-xuat" / time.strftime("%Y%m%d-%H%M%S")
+    for rel in ("antigravity-oauth-token", "cache/default_project_id.txt", "cache/onboarding.json"):
+        f = goc / rel
+        if f.is_file():
+            (cat / rel).parent.mkdir(parents=True, exist_ok=True)
+            os.replace(f, cat / rel)
+    quen(tk["ma"])
+    return True
+
+
 def trang_thai(tk, timeout=40):
     t = {"dang_nhap": False, "email": None, "five_hour": None, "seven_day": None, "cap_nhat": int(time.time()), "loi": None}
     if tk.get("thu_muc") and not co_file_dang_nhap(tk["thu_muc"]):
@@ -183,7 +212,7 @@ def trang_thai(tk, timeout=40):
         r = _chay(tk, ["models"], timeout)
         if "gemini-" not in (r.stdout or ""):
             if not re.search(r"sign in|log ?in|not authenticated", (r.stdout or "") + (r.stderr or ""), re.I):
-                t.update(dang_nhap=None, loi=((r.stderr or r.stdout or "").strip()[-160:] or "agy không trả lời"))
+                t.update(dang_nhap=None, loi=loi_de_doc(r.stderr or r.stdout or ""))
             return t
         t.update(dang_nhap=True, email=_email(tk))
         # `agy usage` (lệnh riêng): 0 token, không tạo hội thoại. `-p /usage` cũ gửi "/usage" như câu hỏi cho Gemini (~11k token + 1 hội thoại mỗi lần)
@@ -311,6 +340,7 @@ def mo_dang_nhap(ma):
     pr = _DANG_NHAP.get("pr")
     if pr is not None and pr.poll() is None:
         return {"ok": False, "loi": "Đang có một cửa sổ đăng nhập Antigravity — xong thì đóng nó rồi thử lại"}
+    dang_xuat(tk)                          # Kid 17/12: bấm Đăng nhập = đăng nhập lại từ đầu (không kẹt Gmail cũ trong thư mục)
     try:
         _DANG_NHAP["pr"] = subprocess.Popen(["cmd", "/k", agy_exe()], cwd=str(HUB), env=env(tk),
                                             creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
