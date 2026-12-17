@@ -10,6 +10,7 @@ from duong_dan import DATA as HUB, cfg, ghi_json
 
 MAC_DINH = {"ma": "a1", "ten": "Antigravity 1", "thu_muc": None}
 CO_FILE = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE"
+FILE_DANG_NHAP = ("antigravity-oauth-token", "antigravity-oauth-token-unified")   # agy 12/2026 đổi sang tên -unified
 CACHE_GIAY = 300
 GAN_HET = 0.99                      # đã dùng từ mức này (và chưa tới giờ mở lại) → bỏ qua tài khoản
 _lock = threading.RLock()
@@ -39,7 +40,8 @@ def _goc_cli(tk):
 
 
 def co_file_dang_nhap(thu_muc):
-    return (Path(thu_muc) / ".gemini" / "antigravity-cli" / "antigravity-oauth-token").is_file()
+    goc = Path(thu_muc) / ".gemini" / "antigravity-cli"
+    return any((goc / f).is_file() for f in FILE_DANG_NHAP)
 
 
 def _email(tk):
@@ -194,7 +196,7 @@ def dang_xuat(tk):
         return False
     goc = _goc_cli(tk)
     cat = goc / "_dang-xuat" / time.strftime("%Y%m%d-%H%M%S")
-    for rel in ("antigravity-oauth-token", "cache/default_project_id.txt", "cache/onboarding.json"):
+    for rel in (*FILE_DANG_NHAP, "antigravity-oauth-token-unified-session", "cache/default_project_id.txt", "cache/onboarding.json"):
         f = goc / rel
         if f.is_file():
             (cat / rel).parent.mkdir(parents=True, exist_ok=True)

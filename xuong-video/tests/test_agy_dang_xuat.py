@@ -43,6 +43,16 @@ class DangXuat(unittest.TestCase):
             quen.assert_called_once_with("a4")
             self.assertFalse(tk_agy.dang_xuat({"ma": "a1", "thu_muc": None}))       # đăng nhập chính của máy: không đụng
 
+    def test_nhan_file_dang_nhap_ten_moi(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(tk_agy, "quen"):
+            goc = Path(d) / ".gemini" / "antigravity-cli"; goc.mkdir(parents=True)
+            self.assertFalse(tk_agy.co_file_dang_nhap(d))
+            (goc / "antigravity-oauth-token-unified").write_text("x"); (goc / "antigravity-oauth-token-unified-session").write_text("")
+            self.assertTrue(tk_agy.co_file_dang_nhap(d))                            # agy mới lưu tên -unified
+            tk_agy.dang_xuat({"ma": "a4", "thu_muc": d})
+            self.assertFalse(tk_agy.co_file_dang_nhap(d))
+            self.assertFalse((goc / "antigravity-oauth-token-unified-session").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
