@@ -66,7 +66,8 @@ def tim_link(man, hosts):
 def link_cua(pid, hosts):
     try:
         r = subprocess.run([sys.executable, __file__, str(pid)], capture_output=True, timeout=10,
-                           creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))   # DETACHED: python của venv bật cửa sổ console mới mỗi 2 s
+                                                                                       # (nhấp nháy, giành focus khi đăng nhập)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return tim_link(r.stdout.decode("utf-8", "replace"), hosts)
