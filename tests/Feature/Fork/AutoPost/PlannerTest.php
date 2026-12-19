@@ -13,8 +13,10 @@ use App\Fork\AutoPost\Models\ShopProduct;
 use App\Fork\AutoPost\Scheduling\Planner;
 use App\Fork\AutoPost\Scheduling\PostBuilder;
 use App\Fork\AutoPost\Scheduling\ResultWatcher;
+use App\Fork\Chrome\ChromeJobs;
 use App\Fork\Chrome\Models\ChromeAccount;
 use App\Fork\Chrome\Models\ChromeJob;
+use App\Fork\Chrome\Support\ChromeRefusal;
 use App\Models\Post;
 use App\Models\SocialAccount;
 use App\Models\User;
@@ -398,6 +400,40 @@ test('product-check-failed returns the video to new without pausing the link', f
 
     expect($video->status)->toBe('new')->and($video->post_id)->toBeNull()->and($video->product_name)->toBeNull()
         ->and($link->paused_reason)->toBeNull();
+});
+
+test('19/12: cart block is retried at most CART_RETRY_MAX times, then Chrome is not asked again', function () {
+    $account = ($this->account)(auto: ['daily_cap' => 8]);
+    ($this->videos)(10);
+    ($this->planner)()->planAll($this->now);
+    $post = Post::query()->findOrFail(AutoVideo::query()->where('status', 'scheduled')->firstOrFail()->post_id);
+
+    foreach (range(1, ChromeJobs::CART_RETRY_MAX) as $i) {
+        ChromeJob::create([
+            'id' => 'ej_'.bin2hex(random_bytes(8)), 'post_id' => $post->id, 'social_account_id' => $account->id, 'attempt' => $i, 'mode' => 'now',
+            'expect_user_id' => '777123', 'media_path' => 'x.mp4', 'video_name' => 'x.mp4', 'video_size' => 1, 'state' => 'failed', 'options' => [],
+            'result' => ['outcome' => 'failed', 'reason' => 'product-check-failed', 'not_sent' => true], 'nonce' => 'n', 'deliver_by' => now(),
+        ]);
+    }
+
+    expect(fn () => app(ChromeJobs::class)->queueForPost($post, 'now'))->toThrow(ChromeRefusal::class, 'giỏ hàng');
+});
+
+test('19/12: channel with auto-post off: auto post is not handed to Chrome and its video goes back to the library', function () {
+    $account = ($this->account)(auto: ['daily_cap' => 8]);
+    ($this->videos)(10);
+    ($this->planner)()->planAll($this->now);
+    $video = AutoVideo::query()->where('status', 'scheduled')->firstOrFail();
+    $post = Post::query()->findOrFail($video->post_id);
+    AutoAccount::query()->whereKey($account->id)->update(['enabled' => false]);
+
+    expect(fn () => app(ChromeJobs::class)->queueForPost($post, 'now'))->toThrow(ChromeRefusal::class, ChromeJobs::AUTO_OFF_TEXT);
+    expect(ChromeJob::query()->where('post_id', $post->id)->count())->toBe(0);
+
+    Post::query()->whereKey($post->id)->update(['status' => PostStatus::Failed, 'error_message' => ChromeJobs::AUTO_OFF_TEXT]);
+    app(ResultWatcher::class)->sync();
+
+    expect($video->refresh()->status)->toBe('new')->and($video->post_id)->toBeNull();
 });
 
 // ---------------------------------------------------------------- quy cách + lệch giờ giữa các kênh

@@ -41,14 +41,15 @@ def co_khoa_giong():
 
 
 def client():
+    """Client theo khoá hiện tại: đổi khoá trong app là lần gọi sau dùng khoá mới (19/12 Kid: trước phải tắt app mở lại)."""
     global _client
-    if _client is None:
-        key = _khoa_giong()
-        if not key:
-            raise ThieuKhoaGiong("Chưa điền khoá ElevenLabs (ELEVENLABS_API_KEY) trong file .env của thư mục dữ liệu hub "
-                                 f"({CFG['duong_dan']['env_file']}) - điền khoá rồi chạy lại.")
-        _client = ElevenLabs(api_key=key, timeout=120)
-    return _client
+    key = _khoa_giong()
+    if not key:
+        raise ThieuKhoaGiong("Chưa điền khoá ElevenLabs (ELEVENLABS_API_KEY) trong file .env của thư mục dữ liệu hub "
+                             f"({CFG['duong_dan']['env_file']}) - điền khoá rồi chạy lại.")
+    if _client is None or _client[0] != key:
+        _client = (key, ElevenLabs(api_key=key, timeout=120))
+    return _client[1]
 
 
 def han_muc_giong(timeout=10):

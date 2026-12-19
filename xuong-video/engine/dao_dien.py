@@ -1269,6 +1269,11 @@ _GK_SEM = {"n": 0, "sem": None}
 _GK_DA_BAO = set()                  # mỗi lý do chuyển sang Claude chỉ báo 1 lần / tiến trình
 
 
+def _duyet_het():
+    td = cfg_hub().get("tu_duyet") or {}
+    return bool(td.get("bat") and td.get("tat_ca"))    # Kid 19/12: duyệt hết không chấm → giám khảo AI không chạy (đỡ tốn lượt)
+
+
 def _gk_cau_hinh():
     c = cfg_hub().get("giam_khao") or {}
     c = c if isinstance(c, dict) else {}
@@ -1283,7 +1288,7 @@ def _gk_cau_hinh():
         han = GK_HAN_S
     return {"may": "gemini", "model": str(c.get("model") or GK_MODEL), "song_song": n, "han_s": han,
             "tk": str(c.get("tk") or "app"),           # "app" = qua app Antigravity; "tu_dong" / mã tài khoản = qua agy
-            "nao": str(c.get("nao") or "gemini") if str(c.get("nao") or "gemini") in ("gemini", "claude", "gpt", "tat") else "gemini",
+            "nao": "tat" if _duyet_het() else str(c.get("nao") or "gemini") if str(c.get("nao") or "gemini") in ("gemini", "claude", "gpt", "tat") else "gemini",
             "claude_model": str(c.get("claude_model") or "sonnet")}
 
 

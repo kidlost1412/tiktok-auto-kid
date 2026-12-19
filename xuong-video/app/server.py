@@ -155,6 +155,7 @@ def khoa_giong_luu(k):
         moi.append(f"{KHOA_GIONG}={k}")
     f.write_bytes(("\n".join(moi) + "\n").encode("utf-8"))      # UTF-8 không BOM, giữ các dòng khác
     os.environ.pop(KHOA_GIONG, None)                                # lần chạy sau đọc lại từ file
+    _HM_GIONG["t"] = 0                                              # hạn mức nhớ 5 phút là của khoá cũ
     return khoa_giong_trang_thai()
 
 
@@ -1778,6 +1779,10 @@ class H(BaseHTTPRequestHandler):
             c = cfg(); td = c.setdefault("tu_duyet", {"bat": False, "dat_tu": 7, "bo_duoi": 0})
             for k in ("bat",):
                 if k in b: td[k] = bool(b[k])
+            if "tat_ca" in b:                    # duyệt hết không chấm: nhớ lúc bật để không dồn duyệt video cũ
+                if bool(b["tat_ca"]) and not td.get("tat_ca"):
+                    td["tat_ca_tu"] = time.time()
+                td["tat_ca"] = bool(b["tat_ca"])
             for k in ("dat_tu", "bo_duoi"):
                 if k in b: td[k] = max(0, min(10, float(b[k])))
             luu_cfg(c)

@@ -541,6 +541,28 @@ class KhoaDanhGiaTest(unittest.TestCase):
                 self.assertEqual(duyet.tu_duyet(log.append), 1)           # hết bận → ghi bình thường
             self.assertEqual(json.loads(f.read_text(encoding="utf-8"))["a.mp4"]["ket_qua"], "dat")
 
+    def test_duyet_het_khong_cham(self):
+        """19/12 Kid: duyệt hết không chấm — video mới (không điểm, điểm thấp) đều ✅; video có trước lúc bật để nguyên; giám khảo AI tắt."""
+        import dao_dien
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td); (d / "lich-su").mkdir()
+            ra = d / "ra" / "2026-01-01"; (ra / "_kem").mkdir(parents=True)
+            for ten, diem in (("cu.mp4", None), ("moi.mp4", None), ("thap.mp4", 2)):
+                (ra / ten).write_bytes(b"x")
+                (ra / "_kem" / ten.replace(".mp4", ".json")).write_text(json.dumps({"diem": diem}), encoding="utf-8")
+            os.utime(ra / "cu.mp4", (1000, 1000))
+            cfg = {"tu_duyet": {"bat": True, "tat_ca": True, "tat_ca_tu": 5000, "dat_tu": 7}, "duong_dan": {"ra": str(d / "ra")}}
+            f = d / "lich-su" / "danh-gia.json"
+            with mock.patch.object(duyet, "cfg_hub", lambda: cfg), mock.patch.object(duyet, "HUB", d):
+                self.assertEqual(duyet.tu_duyet(lambda *_: None), 2)
+            dg = json.loads(f.read_text(encoding="utf-8"))
+            self.assertEqual(sorted(dg), ["moi.mp4", "thap.mp4"])
+            self.assertTrue(all(x["ket_qua"] == "dat" for x in dg.values()))
+            with mock.patch.object(dao_dien, "cfg_hub", lambda: cfg):
+                self.assertEqual(dao_dien._gk_cau_hinh()["nao"], "tat")
+                cfg["tu_duyet"]["tat_ca"] = False
+                self.assertNotEqual(dao_dien._gk_cau_hinh()["nao"], "tat")
+
 
 # ======================================================================== #20 #22 nhỏ
 class NhoTest(unittest.TestCase):

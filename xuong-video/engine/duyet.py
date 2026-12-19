@@ -1,5 +1,6 @@
 """TỰ DUYỆT THEO ĐIỂM (Kid 10/11/2026): video chưa được anh đánh giá mà giám khảo chấm ≥ dat_tu → tự ✅ (TryPost lấy đăng);
-nếu đặt bo_duoi > 0: điểm < bo_duoi → tự ❌. Không bao giờ đè đánh giá anh đã bấm tay. Cài trong config "tu_duyet"."""
+nếu đặt bo_duoi > 0: điểm < bo_duoi → tự ❌. Không bao giờ đè đánh giá anh đã bấm tay. Cài trong config "tu_duyet".
+Kid 19/12 "tat_ca": duyệt hết không chấm — mọi video ra từ lúc bật (tat_ca_tu) đều tự ✅, giám khảo AI không chạy (dao_dien._gk_cau_hinh)."""
 import datetime, json
 from pathlib import Path
 
@@ -21,6 +22,12 @@ def _dat_tu_goi(goi_id, may, nho):
     return nho[goi_id]
 
 
+def duyet_het():
+    """Mốc (unix) bật "duyệt hết không chấm", hoặc None khi không dùng."""
+    td = cfg_hub().get("tu_duyet") or {}
+    return float(td.get("tat_ca_tu") or 0) if td.get("bat") and td.get("tat_ca") else None
+
+
 def tu_duyet(log=print):
     cfg = cfg_hub()
     td = cfg.get("tu_duyet") or {}
@@ -32,6 +39,7 @@ def tu_duyet(log=print):
     dg = doc()
     ra = Path(cfg["duong_dan"]["ra"]); n_dat = n_bo = 0
     nho_goi = {}
+    het_tu = duyet_het()
     moi = {}                                   # quyết định tự duyệt (chưa ghi) — quét mất thời gian nên KHÔNG giữ khoá lúc này
     for v in ra.glob("*/*.mp4"):
         if v.parent.name.startswith("_") or v.name.endswith(".part.mp4") or v.name in dg:      # .part.mp4 = đang ghi dở
@@ -44,9 +52,16 @@ def tu_duyet(log=print):
             diem, goi_id = j.get("diem"), (j.get("gu") or {}).get("id")
         except Exception:
             continue
+        luc = datetime.datetime.now().isoformat(timespec="minutes")
+        if het_tu is not None:                 # duyệt hết: chỉ video ra từ lúc bật (không dồn duyệt video cũ đang chờ anh xem)
+            try:
+                if v.stat().st_mtime >= het_tu:
+                    moi[v.name] = {"ket_qua": "dat", "gop_y": "", "luc": luc, "tu_dong": "duyệt hết, không chấm"}
+            except OSError:
+                pass
+            continue
         if diem is None:
             continue
-        luc = datetime.datetime.now().isoformat(timespec="minutes")
         nguong = _dat_tu_goi(goi_id, dat_tu, nho_goi)
         if diem >= nguong:
             moi[v.name] = {"ket_qua": "dat", "gop_y": "", "luc": luc, "tu_dong": f"điểm {diem} ≥ {nguong:g}"}
@@ -68,5 +83,6 @@ def tu_duyet(log=print):
             n_dat = n_bo = 0
             log("  (tự duyệt: file đánh giá đang bận — để lô sau)")
     if n_dat or n_bo:
-        log(f"  ✅ Tự duyệt theo điểm: {n_dat} video đạt (≥ {dat_tu:g})" + (f", {n_bo} video bỏ (< {bo_duoi:g})" if n_bo else ""))
+        log(f"  ✅ Tự duyệt hết (không chấm): {n_dat} video" if het_tu is not None else
+            f"  ✅ Tự duyệt theo điểm: {n_dat} video đạt (≥ {dat_tu:g})" + (f", {n_bo} video bỏ (< {bo_duoi:g})" if n_bo else ""))
     return n_dat + n_bo

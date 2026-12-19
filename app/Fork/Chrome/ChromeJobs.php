@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Fork\Chrome;
 
+use App\Fork\AutoPost\Models\AutoAccount;
 use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Persona\CoverStore;
 use App\Fork\AutoPost\SentArchive;
@@ -75,6 +76,11 @@ final class ChromeJobs
 
     /** Số lần tối đa giao cùng một bài cho Chrome. */
     public const int MAX_ATTEMPTS = 3;
+
+    /** Số lần tối đa giao lại MỘT bài khi tiện ích chặn vì giỏ hàng (chưa gửi gì). 19/12: không trần → thử mỗi phút suốt 7 giờ. */
+    public const int CART_RETRY_MAX = 5;
+
+    public const string AUTO_OFF_TEXT = 'Kênh đã tắt tự động đăng — chưa đăng.';
 
     /** Số lần TikTok từ chối mã 5 tối đa cho MỘT bài trước khi app thôi gửi lại. */
     public const int PARAM_RETRY_MAX = 3;
@@ -329,6 +335,12 @@ final class ChromeJobs
             throw new ChromeRefusal('Đăng qua Chrome chỉ nhận video mp4, mov hoặc webm — chưa đăng.');
         }
 
+        // Bài của "Tự động đăng" trên kênh đã tắt tự động đăng: không giao cho Chrome nữa (bài đăng tay không bị chặn).
+        if (AutoVideo::query()->where('post_id', $post->id)->exists()
+            && AutoAccount::query()->where('social_account_id', $account->id)->where('enabled', false)->exists()) {
+            throw new ChromeRefusal(self::AUTO_OFF_TEXT);
+        }
+
         $latest = $this->latestForPost($post);
 
         if ($latest !== null && in_array($latest->state, ['authorized', 'uncertain', 'posted'], true)) {
@@ -341,6 +353,13 @@ final class ChromeJobs
 
         if ($tries >= self::MAX_ATTEMPTS) {
             throw new ChromeRefusal('Đã thử giao cho Chrome '.self::MAX_ATTEMPTS.' lần mà chưa đăng được — kiểm tra Chrome rồi bấm thử lại bằng cách nhân bản bài.');
+        }
+
+        $cartBlocks = ChromeJob::query()->where('post_id', $post->id)->where('state', 'failed')->get(['state', 'result'])
+            ->filter(fn (ChromeJob $j): bool => self::isCartBlock($j))->count();
+
+        if ($cartBlocks >= self::CART_RETRY_MAX) {
+            throw new ChromeRefusal('Tiện ích đã chặn bài này '.self::CART_RETRY_MAX.' lần vì giỏ hàng TikTok Shop — app dừng gửi lại, video về kho.');
         }
 
         // Lỗi tham số không tính vào số lần thử (lỗi của app), nhưng có trần để không gửi lại vô hạn.

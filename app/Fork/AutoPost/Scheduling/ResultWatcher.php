@@ -10,6 +10,7 @@ use App\Fork\AutoPost\Models\AutoVideo;
 use App\Fork\AutoPost\Models\ProductLink;
 use App\Fork\AutoPost\Shop\CartRules;
 use App\Fork\AutoPost\VideoLibrary;
+use App\Fork\Chrome\ChromeJobs;
 use App\Fork\Chrome\Models\ChromeJob;
 use App\Models\Post;
 use Illuminate\Support\Facades\DB;
@@ -135,6 +136,11 @@ final class ResultWatcher
         if ($video->status === 'scheduled' && $post->status === PostStatus::Failed) {
             if (ChromeJob::query()->where('post_id', $post->id)->where('state', 'posted')->exists()) {
                 return null; // chờ fork:chrome-dispatch sửa bài thành Published
+            }
+
+            // Kênh đã tắt tự động đăng (ChromeJobs chặn, chưa gửi gì): video về kho, không tính là hỏng.
+            if (str_contains((string) $post->error_message, ChromeJobs::AUTO_OFF_TEXT)) {
+                return $this->requeueForRetry($video);
             }
 
             // K4: Chrome chặn vì giỏ hàng (chắc chắn chưa đăng) thì video về kho, mã hub bị tạm dừng trên kênh.
